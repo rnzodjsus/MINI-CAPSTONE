@@ -27,7 +27,7 @@ public class UserActivityFilter : IAsyncActionFilter
         int? userId = context.HttpContext.Session.GetInt32("UserId");
         int activeUserId = userId.GetValueOrDefault();
         string? role = context.HttpContext.Session.GetString("UserRole");
-        bool signedIn = userId.HasValue && (role == "Customer" || role == "Staff");
+        bool signedIn = userId.HasValue && (role == "Customer" || role == "Staff" || role == "Admin");
         var services = context.HttpContext.RequestServices;
 
         if (signedIn)

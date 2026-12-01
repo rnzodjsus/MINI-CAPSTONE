@@ -22,6 +22,8 @@ namespace AMRTechHub.Controllers
             _messenger = messenger;
         }
 
+        private static bool IsStaffOrAdmin(string? role) => role == "Staff" || role == "Admin";
+
         private void SignInUser(UserAccount user)
         {
             HttpContext.Session.SetInt32("UserId", user.UserId);
@@ -33,7 +35,7 @@ namespace AMRTechHub.Controllers
 
         private IActionResult ResumeOrEnterPortal(UserAccount user)
         {
-            string defaultPath = user.Role == "Staff" ? "/Home/StaffInbox" : "/Home/Index";
+            string defaultPath = DatabaseHelper.DefaultPortalPath(user.Role);
             string? path = user.ResumePath;
             if (!string.IsNullOrEmpty(path) && path.StartsWith("/Home/") && !path.StartsWith("//"))
                 return Redirect(path);
@@ -47,6 +49,7 @@ namespace AMRTechHub.Controllers
             string? role = HttpContext.Session.GetString("UserRole");
             if (!string.IsNullOrEmpty(role))
             {
+                if (role == "Admin") return RedirectToAction("AdminConsole");
                 return role == "Staff" ? RedirectToAction("StaffInbox") : RedirectToAction("Index");
             }
             return View();
@@ -55,6 +58,8 @@ namespace AMRTechHub.Controllers
         [HttpPost]
         public IActionResult Login(string email, string password, string role)
         {
+            string cleanRole = DatabaseHelper.NormalizeRole(role);
+
             if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
             {
                 TempData["Error"] = "Please enter both email and password.";
@@ -63,12 +68,12 @@ namespace AMRTechHub.Controllers
 
             try
             {
-                UserAccount? user = _db.AuthenticateUser(email, password, role);
+                UserAccount? user = _db.AuthenticateUser(email, password, cleanRole);
                 if (user == null)
                 {
-                    TempData["Error"] = $"Invalid {role} credentials. Verify your role tab and password.";
+                    TempData["Error"] = $"Invalid {cleanRole} credentials. Verify your role and password.";
                     TempData["RegisteredEmail"] = email.Trim();
-                    TempData["RegisteredRole"] = role;
+                    TempData["RegisteredRole"] = cleanRole;
                     return View();
                 }
 
@@ -78,7 +83,7 @@ namespace AMRTechHub.Controllers
                     : $"Welcome back, {user.FullName}! Your recovered account has been returned to your last saved activity.";
 
                 return string.IsNullOrEmpty(user.ResumePath)
-                    ? RedirectToAction(user.Role == "Staff" ? "StaffInbox" : "Index")
+                    ? Redirect(DatabaseHelper.DefaultPortalPath(user.Role))
                     : ResumeOrEnterPortal(user);
             }
             catch (Exception ex)
@@ -89,15 +94,26 @@ namespace AMRTechHub.Controllers
         }
 
         [HttpPost]
-        public IActionResult Register(string lastName, string firstName, string? middleName, string email, string phone, string? address, string? staffPosition, string password, string role)
+        public IActionResult Register(string lastName, string firstName, string? middleName, string email, string phone, string? address, string? staffPosition, string password, string role, bool terms = false)
         {
-            string cleanRole = role == "Staff" ? "Staff" : "Customer";
+            // Public signup always creates a Customer; Staff and Admin accounts are
+            // provisioned from the Admin Console by an Administrator.
+            const string cleanRole = "Customer";
+
+            if (!terms)
+            {
+                TempData["Error"] = "Please agree to the Terms & Conditions and Privacy Policy to create an account.";
+                TempData["ShowCreateAccount"] = "true";
+                TempData["RegisteredEmail"] = email?.Trim() ?? string.Empty;
+                return RedirectToAction("Login");
+            }
 
             if (string.IsNullOrWhiteSpace(lastName) || string.IsNullOrWhiteSpace(firstName) ||
                 string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
             {
                 TempData["Error"] = "Last name, first name, email, and password are required to create an account.";
                 TempData["ShowCreateAccount"] = "true";
+                TempData["RegisteredEmail"] = email?.Trim() ?? string.Empty;
                 return RedirectToAction("Login");
             }
 
@@ -106,6 +122,7 @@ namespace AMRTechHub.Controllers
             {
                 TempData["Error"] = "Name Exception: First, Middle, and Last Name may contain letters and spaces only. Numbers and symbols are not allowed.";
                 TempData["ShowCreateAccount"] = "true";
+                TempData["RegisteredEmail"] = email?.Trim() ?? string.Empty;
                 return RedirectToAction("Login");
             }
 
@@ -114,6 +131,7 @@ namespace AMRTechHub.Controllers
             {
                 TempData["Error"] = "Invalid Phone Number: must be exactly 11 numeric digits only (e.g., 09171234567). Letters, spaces, and symbols are not allowed.";
                 TempData["ShowCreateAccount"] = "true";
+                TempData["RegisteredEmail"] = email?.Trim() ?? string.Empty;
                 return RedirectToAction("Login");
             }
 
@@ -124,6 +142,7 @@ namespace AMRTechHub.Controllers
                 {
                     TempData["Error"] = result.Message;
                     TempData["ShowCreateAccount"] = "true";
+                    TempData["RegisteredEmail"] = email?.Trim() ?? string.Empty;
                     return RedirectToAction("Login");
                 }
 
@@ -137,6 +156,7 @@ namespace AMRTechHub.Controllers
             {
                 TempData["Error"] = "Registration error: " + ex.Message;
                 TempData["ShowCreateAccount"] = "true";
+                TempData["RegisteredEmail"] = email?.Trim() ?? string.Empty;
                 return RedirectToAction("Login");
             }
         }
@@ -144,7 +164,7 @@ namespace AMRTechHub.Controllers
         [HttpPost]
         public IActionResult ForgotPassword(string email, string role, string newPassword, string confirmPassword)
         {
-            string cleanRole = role == "Staff" ? "Staff" : "Customer";
+            string cleanRole = DatabaseHelper.NormalizeRole(role);
 
             if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(newPassword) || string.IsNullOrWhiteSpace(confirmPassword))
             {
@@ -244,7 +264,7 @@ namespace AMRTechHub.Controllers
         [HttpGet]
         public IActionResult RecoverAccounts()
         {
-            if (HttpContext.Session.GetString("UserRole") != "Staff")
+            if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
                 return RedirectToAction("Login");
             return View(_db.GetDeletedUsers());
         }
@@ -253,13 +273,14 @@ namespace AMRTechHub.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult RecoverUserAccount(int userId)
         {
-            if (HttpContext.Session.GetString("UserRole") != "Staff")
+            if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
                 return RedirectToAction("Login");
             try
             {
                 int staffId = HttpContext.Session.GetInt32("UserId") ?? 0;
                 string staffName = HttpContext.Session.GetString("UserName") ?? "Staff";
-                var result = _db.RecoverUserAccount(userId, staffId, staffName);
+                string actorRole = HttpContext.Session.GetString("UserRole") ?? "Staff";
+                var result = _db.RecoverUserAccount(userId, staffId, staffName, actorRole);
                 TempData[result.Success ? "Success" : "Error"] = result.Message;
             }
             catch (Exception ex)
@@ -274,7 +295,7 @@ namespace AMRTechHub.Controllers
         {
             int? userId = HttpContext.Session.GetInt32("UserId");
             string? role = HttpContext.Session.GetString("UserRole");
-            if (!userId.HasValue || (role != "Customer" && role != "Staff"))
+            if (!userId.HasValue || (role != "Customer" && !IsStaffOrAdmin(role)))
                 return RedirectToAction("Login");
 
             var paged = _db.GetNotificationsPage(userId.Value, page, 20);
@@ -328,9 +349,9 @@ namespace AMRTechHub.Controllers
         {
             int? currentUserId = HttpContext.Session.GetInt32("UserId");
             string? role = HttpContext.Session.GetString("UserRole");
-            if (!currentUserId.HasValue || (role != "Customer" && role != "Staff"))
+            if (!currentUserId.HasValue || (role != "Customer" && !IsStaffOrAdmin(role)))
             {
-                TempData["Error"] = "Sign in to a Customer or Staff account to use chat.";
+                TempData["Error"] = "Sign in to a Customer, Staff, or Admin account to use chat.";
                 return RedirectToAction("Login");
             }
 
@@ -359,7 +380,7 @@ namespace AMRTechHub.Controllers
         {
             int? userId = HttpContext.Session.GetInt32("UserId");
             string? role = HttpContext.Session.GetString("UserRole");
-            if (!userId.HasValue || (role != "Customer" && role != "Staff"))
+            if (!userId.HasValue || (role != "Customer" && !IsStaffOrAdmin(role)))
                 return RedirectToAction("Login");
             try
             {
@@ -379,7 +400,7 @@ namespace AMRTechHub.Controllers
         {
             int? userId = HttpContext.Session.GetInt32("UserId");
             string? role = HttpContext.Session.GetString("UserRole");
-            if (!userId.HasValue || (role != "Customer" && role != "Staff"))
+            if (!userId.HasValue || (role != "Customer" && !IsStaffOrAdmin(role)))
                 return Unauthorized();
 
             try
@@ -406,7 +427,7 @@ namespace AMRTechHub.Controllers
         {
             int? currentUserId = HttpContext.Session.GetInt32("UserId");
             string? role = HttpContext.Session.GetString("UserRole");
-            if (!currentUserId.HasValue || (role != "Customer" && role != "Staff"))
+            if (!currentUserId.HasValue || (role != "Customer" && !IsStaffOrAdmin(role)))
                 return Unauthorized();
             if (!_db.GetChatParticipants(currentUserId.Value, role).Any(p => p.UserId == userId))
                 return BadRequest("Invalid chat participant.");
@@ -428,6 +449,10 @@ namespace AMRTechHub.Controllers
         public IActionResult Index()
         {
             string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
+            if (role == "Admin")
+            {
+                return RedirectToAction("AdminConsole");
+            }
             if (role == "Staff")
             {
                 return RedirectToAction("StaffInbox");
@@ -506,7 +531,7 @@ namespace AMRTechHub.Controllers
             string userEmail = HttpContext.Session.GetString("UserEmail") ?? string.Empty;
             string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
 
-            var tickets = (role == "Staff")
+            var tickets = IsStaffOrAdmin(role)
                 ? _db.GetTickets()
                 : (userId.HasValue || !string.IsNullOrEmpty(userEmail))
                     ? _db.GetTickets(userId: userId, customerEmail: userEmail)
@@ -515,7 +540,7 @@ namespace AMRTechHub.Controllers
             RepairTicket? selected = null;
             if (!string.IsNullOrWhiteSpace(ticketCode))
             {
-                selected = role == "Staff"
+                selected = IsStaffOrAdmin(role)
                     ? _db.GetTicketByCode(ticketCode)
                     : tickets.FirstOrDefault(t => string.Equals(t.TicketCode, ticketCode.Trim(), StringComparison.OrdinalIgnoreCase));
             }
@@ -558,7 +583,7 @@ namespace AMRTechHub.Controllers
         public async Task<IActionResult> RespondQuote(string ticketCode, string decision)
         {
             string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
-            if (role == "Staff")
+            if (IsStaffOrAdmin(role))
             {
                 TempData["Error"] = "Permission denied: Staff can only send add-on quote requests. Only the customer can approve or decline additional repair costs.";
                 return RedirectToAction("LiveTracker", new { ticketCode });
@@ -627,7 +652,7 @@ namespace AMRTechHub.Controllers
         public async Task<IActionResult> SubmitPayment(string ticketCode, string paymentMethod, string? paymentReference, decimal? cashAmount, decimal? digitalAmount, string? ewalletRefDigits, string? cardholderName)
         {
             string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
-            if (role == "Staff")
+            if (IsStaffOrAdmin(role))
             {
                 TempData["Error"] = "Checkout payment submission belongs on the customer side. Manage order settlement in Staff Workspace.";
                 return RedirectToAction("StaffInbox", new { search = ticketCode });
@@ -751,7 +776,7 @@ namespace AMRTechHub.Controllers
         [HttpPost]
         public async Task<IActionResult> ConfirmCashPayment(int ticketId)
         {
-            if (HttpContext.Session.GetString("UserRole") != "Staff")
+            if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
                 return RedirectToAction("Login");
 
             try
@@ -781,9 +806,9 @@ namespace AMRTechHub.Controllers
         public IActionResult StaffInbox(string? search, string? statusFilter, string? tab, int page = 1)
         {
             string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
-            if (role != "Staff")
+            if (!IsStaffOrAdmin(role))
             {
-                TempData["Error"] = "Staff workspace requires a Staff account sign-in.";
+                TempData["Error"] = "Staff workspace requires a Staff or Admin account sign-in.";
                 return RedirectToAction("Login");
             }
 
@@ -835,14 +860,15 @@ namespace AMRTechHub.Controllers
         [HttpPost]
         public IActionResult DeleteUserAccount(int userId)
         {
-            if (HttpContext.Session.GetString("UserRole") != "Staff")
+            if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
                 return RedirectToAction("Login");
 
             try
             {
                 int currentStaffId = HttpContext.Session.GetInt32("UserId") ?? 0;
                 string staffName = HttpContext.Session.GetString("UserName") ?? "AMR Staff";
-                var result = _db.DeleteUserAccount(userId, currentStaffId, staffName);
+                string actorRole = HttpContext.Session.GetString("UserRole") ?? "Staff";
+                var result = _db.DeleteUserAccount(userId, currentStaffId, staffName, actorRole);
                 if (result.Success)
                 {
                     TempData["Success"] = result.Message;
@@ -851,6 +877,9 @@ namespace AMRTechHub.Controllers
                 {
                     TempData["Error"] = result.Message;
                 }
+                return actorRole == "Admin"
+                    ? RedirectToAction("AdminConsole", new { tab = "users" })
+                    : RedirectToAction("StaffInbox");
             }
             catch (Exception ex)
             {
@@ -862,7 +891,7 @@ namespace AMRTechHub.Controllers
         [HttpPost]
         public async Task<IActionResult> UpdateTicket(int ticketId, string status, string technicianNotes, string? quoteDescription, decimal quoteAmount)
         {
-            if (HttpContext.Session.GetString("UserRole") != "Staff")
+            if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
                 return RedirectToAction("Login");
 
             try
@@ -902,14 +931,15 @@ namespace AMRTechHub.Controllers
         [HttpPost]
         public IActionResult DeleteTicket(int ticketId)
         {
-            if (HttpContext.Session.GetString("UserRole") != "Staff")
+            if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
                 return RedirectToAction("Login");
 
             try
             {
                 int? staffId = HttpContext.Session.GetInt32("UserId");
                 string staffName = HttpContext.Session.GetString("UserName") ?? "Staff";
-                _db.CancelOrDeleteTicket(ticketId, permanentDelete: true, staffId, staffName, "Staff");
+                string actorRole = HttpContext.Session.GetString("UserRole") ?? "Staff";
+                _db.CancelOrDeleteTicket(ticketId, permanentDelete: true, staffId, staffName, actorRole);
                 TempData["Success"] = "Ticket permanently deleted from database.";
             }
             catch (Exception ex)
@@ -922,7 +952,7 @@ namespace AMRTechHub.Controllers
         [HttpPost]
         public IActionResult AddDeviceModel(string deviceType, string brand, string modelName)
         {
-            if (HttpContext.Session.GetString("UserRole") != "Staff")
+            if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
                 return RedirectToAction("Login");
 
             try
@@ -947,7 +977,7 @@ namespace AMRTechHub.Controllers
         [HttpPost]
         public IActionResult AddService(string serviceName, string deviceCategory, string brandScope, string description, decimal basePrice, string turnaroundEstimate, int warrantyDays)
         {
-            if (HttpContext.Session.GetString("UserRole") != "Staff")
+            if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
                 return RedirectToAction("Login");
 
             try
@@ -972,7 +1002,7 @@ namespace AMRTechHub.Controllers
         [HttpPost]
         public IActionResult UpdateService(int serviceId, decimal basePrice, string turnaroundEstimate, bool isActive)
         {
-            if (HttpContext.Session.GetString("UserRole") != "Staff")
+            if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
                 return RedirectToAction("Login");
 
             try
@@ -997,7 +1027,7 @@ namespace AMRTechHub.Controllers
         [HttpPost]
         public IActionResult DeleteService(int serviceId)
         {
-            if (HttpContext.Session.GetString("UserRole") != "Staff")
+            if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
                 return RedirectToAction("Login");
 
             try
@@ -1013,5 +1043,146 @@ namespace AMRTechHub.Controllers
             }
             return RedirectToAction("StaffInbox");
         }
+
+        // ==================== ADMIN CONSOLE ====================
+        [HttpGet]
+        public IActionResult AdminConsole(string? tab, string? search)
+        {
+            string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
+            if (role != "Admin")
+            {
+                TempData["Error"] = "The Admin Console requires an Administrator sign-in.";
+                return RedirectToAction("Login");
+            }
+
+            try
+            {
+                var allTickets = _db.GetTickets();
+                var users = _db.GetAllUsers();
+                var vm = new AdminConsoleViewModel
+                {
+                    ActiveUsers = users,
+                    ArchivedUsers = _db.GetDeletedUsers(),
+                    Tickets = allTickets.Take(150).ToList(),
+                    RecentLogins = _db.GetRecentLoginHistory(40),
+                    AuditLogs = _db.GetAuditLogs(100),
+                    SearchQuery = search ?? string.Empty,
+                    CurrentAdminId = HttpContext.Session.GetInt32("UserId") ?? 0,
+                    CurrentAdminName = HttpContext.Session.GetString("UserName") ?? "Administrator",
+                    InitialTab = string.IsNullOrWhiteSpace(tab) ? "overview" : tab,
+                    CustomerCount = users.Count(u => u.Role == "Customer"),
+                    StaffCount = users.Count(u => u.Role == "Staff"),
+                    AdminCount = users.Count(u => u.Role == "Admin"),
+                    TotalTickets = allTickets.Count,
+                    ActiveRepairs = allTickets.Count(t => t.Status != "Completed" && t.Status != "Cancelled"),
+                    PendingQuotes = allTickets.Count(t => t.QuoteStatus == "Pending"),
+                    ProjectedRevenue = allTickets.Where(t => t.Status != "Cancelled" && t.PaymentStatus == "Paid").Sum(t => t.EstimatedTotal),
+                    PendingUnpaidAmount = allTickets.Where(t => t.Status != "Cancelled" && t.PaymentStatus != "Paid").Sum(t => t.RemainingBalance)
+                };
+                return View(vm);
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Error loading Admin Console: " + ex.Message;
+                return View(new AdminConsoleViewModel());
+            }
+        }
+
+        [HttpPost]
+        public IActionResult AdminSetRole(int userId, string newRole)
+        {
+            if (HttpContext.Session.GetString("UserRole") != "Admin")
+                return RedirectToAction("Login");
+
+            try
+            {
+                int actorId = HttpContext.Session.GetInt32("UserId") ?? 0;
+                string actorName = HttpContext.Session.GetString("UserName") ?? "Administrator";
+                var result = _db.AdminSetUserRole(userId, newRole, actorId, actorName);
+                TempData[result.Success ? "Success" : "Error"] = result.Message;
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Unable to update role: " + ex.Message;
+            }
+            return RedirectToAction("AdminConsole", new { tab = "users" });
+        }
+
+        [HttpPost]
+        public IActionResult AdminResetPassword(int userId, string newPassword)
+        {
+            if (HttpContext.Session.GetString("UserRole") != "Admin")
+                return RedirectToAction("Login");
+
+            try
+            {
+                int actorId = HttpContext.Session.GetInt32("UserId") ?? 0;
+                string actorName = HttpContext.Session.GetString("UserName") ?? "Administrator";
+                var result = _db.AdminResetUserPassword(userId, newPassword, actorId, actorName);
+                TempData[result.Success ? "Success" : "Error"] = result.Message;
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Unable to reset password: " + ex.Message;
+            }
+            return RedirectToAction("AdminConsole", new { tab = "users" });
+        }
+
+        [HttpPost]
+        public IActionResult AdminCreateTeamAccount(string lastName, string firstName, string? middleName, string email, string phone, string? staffPosition, string password, string role)
+        {
+            if (HttpContext.Session.GetString("UserRole") != "Admin")
+                return RedirectToAction("Login");
+
+            string cleanRole = role == "Admin" ? "Admin" : "Staff";
+
+            if (string.IsNullOrWhiteSpace(lastName) || string.IsNullOrWhiteSpace(firstName) ||
+                string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+            {
+                TempData["Error"] = "Last name, first name, email, and password are required.";
+                return RedirectToAction("AdminConsole", new { tab = "team" });
+            }
+            if (!DatabaseHelper.IsValidName(lastName) || !DatabaseHelper.IsValidName(firstName) ||
+                (!string.IsNullOrWhiteSpace(middleName) && !DatabaseHelper.IsValidName(middleName)))
+            {
+                TempData["Error"] = "Name Exception: First, Middle, and Last Name may contain letters and spaces only.";
+                return RedirectToAction("AdminConsole", new { tab = "team" });
+            }
+
+            string cleanPhone = (phone ?? string.Empty).Trim();
+            if (!Regex.IsMatch(cleanPhone, @"^\d{11}$"))
+            {
+                TempData["Error"] = "Phone number must be exactly 11 numeric digits (e.g., 09171234567).";
+                return RedirectToAction("AdminConsole", new { tab = "team" });
+            }
+            if (password.Length < 6)
+            {
+                TempData["Error"] = "The password must be at least 6 characters long.";
+                return RedirectToAction("AdminConsole", new { tab = "team" });
+            }
+
+            try
+            {
+                var result = _db.RegisterUser(lastName, firstName, middleName, email, cleanPhone, "AMR Main Branch", staffPosition, password, cleanRole);
+                TempData[result.Success ? "Success" : "Error"] = result.Success
+                    ? $"{cleanRole} account created for {email.Trim()}."
+                    : result.Message;
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Unable to create account: " + ex.Message;
+            }
+            return RedirectToAction("AdminConsole", new { tab = "team" });
+        }
+
+        // ==================== PUBLIC PAGES ====================
+        [HttpGet]
+        public IActionResult Terms() => View();
+
+        [HttpGet]
+        public IActionResult Privacy() => View();
+
+        [HttpGet]
+        public IActionResult Error() => View();
     }
 }

@@ -21,16 +21,22 @@
             <form asp-action="RecoverAccount" method="post">
                 <div class="bg-light p-1 rounded-3 mb-3 border">
                     <div class="row g-1">
-                        <div class="col-6">
+                        <div class="col-4">
                             <input type="radio" class="btn-check" name="role" id="recoverRoleCustomer" value="Customer" checked>
                             <label class="btn w-100 rounded-3 py-2 fw-semibold role-toggle-btn" for="recoverRoleCustomer">
                                 <i class="bi bi-person me-1"></i> Customer
                             </label>
                         </div>
-                        <div class="col-6">
+                        <div class="col-4">
                             <input type="radio" class="btn-check" name="role" id="recoverRoleStaff" value="Staff">
                             <label class="btn w-100 rounded-3 py-2 fw-semibold role-toggle-btn" for="recoverRoleStaff">
                                 <i class="bi bi-person-badge me-1"></i> Staff
+                            </label>
+                        </div>
+                        <div class="col-4">
+                            <input type="radio" class="btn-check" name="role" id="recoverRoleAdmin" value="Admin">
+                            <label class="btn w-100 rounded-3 py-2 fw-semibold role-toggle-btn" for="recoverRoleAdmin">
+                                <i class="bi bi-shield-lock me-1"></i> Admin
                             </label>
                         </div>
                     </div>

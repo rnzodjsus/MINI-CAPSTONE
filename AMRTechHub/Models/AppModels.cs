@@ -207,4 +207,25 @@ namespace AMRTechHub.Models
         public int FilteredTotal { get; set; }
         public int TotalPages => Math.Max(1, (int)Math.Ceiling(FilteredTotal / (double)PageSize));
     }
+
+    public class AdminConsoleViewModel
+    {
+        public List<UserAccount> ActiveUsers { get; set; } = new();
+        public List<UserAccount> ArchivedUsers { get; set; } = new();
+        public List<RepairTicket> Tickets { get; set; } = new();
+        public List<LoginLogEntry> RecentLogins { get; set; } = new();
+        public List<AuditLogEntry> AuditLogs { get; set; } = new();
+        public string SearchQuery { get; set; } = string.Empty;
+        public string InitialTab { get; set; } = "overview";
+        public int CurrentAdminId { get; set; }
+        public string CurrentAdminName { get; set; } = "Administrator";
+        public int CustomerCount { get; set; }
+        public int StaffCount { get; set; }
+        public int AdminCount { get; set; }
+        public int TotalTickets { get; set; }
+        public int ActiveRepairs { get; set; }
+        public int PendingQuotes { get; set; }
+        public decimal ProjectedRevenue { get; set; }
+        public decimal PendingUnpaidAmount { get; set; }
+    }
 }

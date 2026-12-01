@@ -15,5 +15,19 @@ namespace AMRTechHub.Data
             _connectionString = configuration.GetConnectionString("DefaultConnection")
                 ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
         }
+
+        public static string NormalizeRole(string? role) => role switch
+        {
+            "Admin" => "Admin",
+            "Staff" => "Staff",
+            _ => "Customer"
+        };
+
+        public static string DefaultPortalPath(string role) => role switch
+        {
+            "Admin" => "/Home/AdminConsole",
+            "Staff" => "/Home/StaffInbox",
+            _ => "/Home/Index"
+        };
     }
 }

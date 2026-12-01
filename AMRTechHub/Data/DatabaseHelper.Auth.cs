@@ -53,7 +53,7 @@ namespace AMRTechHub.Data
         public (bool Success, string Message) ResetUserPassword(string email, string role, string newPassword)
         {
             EnsureDatabaseInitialized();
-            string cleanRole = role == "Staff" ? "Staff" : "Customer";
+            string cleanRole = NormalizeRole(role);
             string hashed = PasswordHashing.Hash(newPassword);
 
             using NpgsqlConnection conn = new(_connectionString);
@@ -205,6 +205,8 @@ namespace AMRTechHub.Data
             string lastName, string firstName, string? middleName, string email, string phone, string? address, string? staffPosition, string password, string role)
         {
             EnsureDatabaseInitialized();
+            role = NormalizeRole(role);
+            string portalPath = DefaultPortalPath(role);
 
             if (string.IsNullOrWhiteSpace(lastName) || string.IsNullOrWhiteSpace(firstName))
             {
@@ -254,7 +256,7 @@ namespace AMRTechHub.Data
             cmd.Parameters.AddWithValue("@Email", email.Trim());
             cmd.Parameters.AddWithValue("@Phone", cleanPhone);
             cmd.Parameters.AddWithValue("@Address", string.IsNullOrWhiteSpace(address) ? DBNull.Value : address.Trim());
-            cmd.Parameters.AddWithValue("@StaffPosition", role == "Staff" && !string.IsNullOrWhiteSpace(staffPosition) ? staffPosition.Trim() : DBNull.Value);
+            cmd.Parameters.AddWithValue("@StaffPosition", role != "Customer" && !string.IsNullOrWhiteSpace(staffPosition) ? staffPosition.Trim() : DBNull.Value);
             cmd.Parameters.AddWithValue("@PasswordHash", hashed);
             cmd.Parameters.AddWithValue("@Role", role);
 
@@ -263,13 +265,13 @@ namespace AMRTechHub.Data
             InsertAuditLog(conn, newId, formattedFull, role, "Account Registered", "Account", email.Trim(),
                 $"Created new {role} account: {cleanLast}, {cleanFirst} {cleanMiddle ?? ""} ({email.Trim()}, Phone: {cleanPhone}).");
             InsertNotification(conn, null, newId, "Welcome to AMR Tech Hub",
-                $"Your {role} account is ready. Book a repair or open the staff workspace to get started.",
-                "Account", role == "Staff" ? "/Home/StaffInbox" : "/Home/Index");
+                $"Your {role} account is ready. Book a repair or open the workspace to get started.",
+                "Account", portalPath);
             using (NpgsqlCommand saveCmd = new(@"INSERT INTO UserSavePoints (UserId, LastPath, LastAction)
                                              VALUES (@UserId, @Path, 'Account created')", conn))
             {
                 saveCmd.Parameters.AddWithValue("@UserId", newId);
-                saveCmd.Parameters.AddWithValue("@Path", role == "Staff" ? "/Home/StaffInbox" : "/Home/Index");
+                saveCmd.Parameters.AddWithValue("@Path", portalPath);
                 saveCmd.ExecuteNonQuery();
             }
             if (role == "Customer")
@@ -290,11 +292,11 @@ namespace AMRTechHub.Data
             });
         }
 
-        public (bool Success, string Message) DeleteUserAccount(int targetUserId, int currentStaffId, string staffName)
+        public (bool Success, string Message) DeleteUserAccount(int targetUserId, int currentStaffId, string staffName, string actorRole = "Staff")
         {
             EnsureDatabaseInitialized();
             if (targetUserId == currentStaffId)
-                return (false, "You cannot delete the Staff account you are currently signed in with.");
+                return (false, "You cannot delete the account you are currently signed in with.");
 
             using NpgsqlConnection conn = new(_connectionString);
             conn.Open();
@@ -310,6 +312,15 @@ namespace AMRTechHub.Data
                 targetName = r.GetString(0);
                 targetEmail = r.GetString(1);
                 targetRole = r.GetString(2);
+            }
+
+            if (targetRole == "Admin")
+            {
+                if (actorRole != "Admin")
+                    return (false, "Only an Administrator can delete an Admin account.");
+                using NpgsqlCommand countAdminCmd = new("SELECT COUNT(1) FROM Users WHERE Role = 'Admin' AND IsActive = TRUE", conn);
+                if (Convert.ToInt32(countAdminCmd.ExecuteScalar()) <= 1)
+                    return (false, "Cannot delete the last remaining Admin account in AMRTechHubDB.");
             }
 
             if (targetRole == "Staff")
@@ -330,7 +341,7 @@ namespace AMRTechHub.Data
                 if (archiveCmd.ExecuteNonQuery() == 0) throw new InvalidOperationException("Account could not be archived. It may already be deleted.");
             }
 
-            InsertAuditLog(conn, currentStaffId, staffName, "Staff", "Account Deleted", "Account", targetEmail,
+            InsertAuditLog(conn, currentStaffId, staffName, actorRole, "Account Deleted", "Account", targetEmail,
                 $"Staff {staffName} deleted (archived for recovery) {targetRole} account '{targetName}' ({targetEmail}, UserId #{targetUserId}). Tickets, payments, chat, and save point were preserved.", transaction);
             NotifyRole(conn, transaction, "Staff", "Account deleted — recovery available",
                 $"Staff {staffName} deleted {targetRole} account '{targetName}' ({targetEmail}). Restore it from Recover Accounts.",
@@ -345,7 +356,7 @@ namespace AMRTechHub.Data
 
         public (bool Success, string Message, UserAccount? User) RecoverDeletedAccount(string email, string phone, string lastName, string role)
         {
-            string cleanRole = role == "Staff" ? "Staff" : "Customer";
+            string cleanRole = NormalizeRole(role);
             string cleanPhone = (phone ?? string.Empty).Trim();
             string cleanLastName = (lastName ?? string.Empty).Trim();
             if (!Regex.IsMatch(cleanPhone, @"^\d{11}$") || !IsValidName(cleanLastName))
@@ -362,11 +373,11 @@ namespace AMRTechHub.Data
             return RestoreArchivedAccount(archived, null, "Self-Service Recovery", "System");
         }
 
-        public (bool Success, string Message) RecoverUserAccount(int targetUserId, int currentStaffId, string staffName)
+        public (bool Success, string Message) RecoverUserAccount(int targetUserId, int currentStaffId, string staffName, string actorRole = "Staff")
         {
             UserAccount? archived = GetDeletedUsers().FirstOrDefault(u => u.UserId == targetUserId);
             if (archived == null) return (false, "Account not found in the deleted accounts archive.");
-            var result = RestoreArchivedAccount(archived, currentStaffId, staffName, "Staff");
+            var result = RestoreArchivedAccount(archived, currentStaffId, staffName, actorRole);
             return (result.Success, result.Message);
         }
 

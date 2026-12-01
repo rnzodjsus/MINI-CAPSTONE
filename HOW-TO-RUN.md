@@ -54,13 +54,23 @@ On first start you will see the console log the database being created and seede
 
 ## 4. Log in
 
-- **Customer:** use **Create account** on the login page — register any email you like.
-- **Staff:** four demo accounts are seeded (`renzo@amrtechhub.com`, `staff@amrtechhub.com`,
-  `alex.rivera@example.com`, `maria.santos@example.com`), but their original passwords are unknown.
-  Right after the first successful start, open **Supabase → SQL Editor** and run
-  [`SQL-set-demo-passwords.sql`](file:///C:/Users/cabuh/Documents/Qoder/2026-11-30/deb1f5b4/SQL-set-demo-passwords.sql) once.
-  It sets all four accounts to the password `AmrTech123!`
-  (the app upgrades the hash to PBKDF2 on the first successful login).
+The sign-in page has three tabs: **Customer**, **Staff**, and **Admin**. Pick the tab that matches the account.
+
+- **Admin (manage everything):** `admin@amrtechhub.com` / `AmrTech123!`
+  Opens the **Admin Console**: user and role management, password resets, deactivate/restore,
+  Staff/Admin account creation, sign-in history, and audit log.
+- **Staff:** `renzo@amrtechhub.com` or `staff@amrtechhub.com` / `AmrTech123!`
+  Opens the Staff Workspace (tickets, catalog, accounts, reports). Admins can open it too.
+- **Customer:** `alex.rivera@example.com` or `maria.santos@example.com` / `AmrTech123!`,
+  or use **Create account** on the sign-in page — public signup creates Customer accounts only.
+
+If a seeded account rejects the password, open **Supabase → SQL Editor** and run
+[`SQL-set-demo-passwords.sql`](file:///C:/Users/cabuh/Documents/Qoder/2026-11-30/deb1f5b4/SQL-set-demo-passwords.sql) once.
+It resets all five seeded accounts to `AmrTech123!`
+(the app upgrades the hash to PBKDF2 on the first successful login).
+
+> Staff and Admin accounts are never created from the public sign-up form. An Administrator
+> creates them under **Admin Console → Team Accounts**, which keeps privileged access controlled.
 
 ## Open it from your phone (same Wi-Fi)
 
@@ -79,6 +89,7 @@ For a public link that works on any network, deploy it once — see [README-DEPL
 |---|---|
 | Console: `Database initialization note: ...` | The connection string is wrong. Check host, password, and that you used the **Session pooler** string. The app still starts, but login will fail. |
 | Login says invalid password for a demo account | Run `SQL-set-demo-passwords.sql` in the Supabase SQL Editor (only needed once). |
+| Admin tab says invalid credentials | Make sure you picked the **Admin** tab, not Staff, for `admin@amrtechhub.com`. |
 | `dotnet` not recognised | Use Visual Studio instead of the command line. |
 | Supabase project "paused" | Free projects pause after ~1 week idle — open the dashboard and click **Restore**. |
 | Page loads but styling is missing | Bootstrap comes from a CDN; check the internet connection. |

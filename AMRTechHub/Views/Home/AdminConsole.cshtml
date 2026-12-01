@@ -1,0 +1,520 @@
+@model AMRTechHub.Models.AdminConsoleViewModel
+@{
+    ViewData["Title"] = "Admin Console";
+    string tab = Model.InitialTab;
+    if (tab != "users" && tab != "team" && tab != "activity") tab = "overview";
+    int totalUsers = Model.ActiveUsers.Count;
+    var teamMembers = Model.ActiveUsers.Where(u => u.Role != "Customer").ToList();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+        <span class="badge rounded-pill px-3 py-2 mb-2 fw-semibold" style="background:#EDE9FE; color:#5B21B6;">
+            <i class="bi bi-shield-lock-fill me-1"></i> Administrator
+        </span>
+        <h2 class="fw-800 mb-1">System Administration</h2>
+        <p class="text-muted mb-0">Manage accounts, roles, catalog access, and system activity for AMR Tech Hub.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="StaffInbox" class="btn btn-outline-dark rounded-pill px-3">
+            <i class="bi bi-kanban me-1"></i> Staff Workspace
+        </a>
+        <a asp-action="LiveTracker" class="btn btn-outline-dark rounded-pill px-3">
+            <i class="bi bi-broadcast me-1"></i> Live Tickets
+        </a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="admin-kpi">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-value">@totalUsers</div>
+                    <div class="kpi-label">Active users</div>
+                </div>
+                <span class="kpi-icon" style="background:#E6F4F1;color:#0F5C54;"><i class="bi bi-people-fill"></i></span>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="admin-kpi">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-value">@Model.CustomerCount</div>
+                    <div class="kpi-label">Customers</div>
+                </div>
+                <span class="kpi-icon" style="background:#EEF2FF;color:#4338CA;"><i class="bi bi-person-fill"></i></span>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="admin-kpi">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-value">@Model.StaffCount</div>
+                    <div class="kpi-label">Staff</div>
+                </div>
+                <span class="kpi-icon" style="background:#F1F5F9;color:#0F172A;"><i class="bi bi-person-badge-fill"></i></span>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="admin-kpi">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-value">@Model.AdminCount</div>
+                    <div class="kpi-label">Admins</div>
+                </div>
+                <span class="kpi-icon" style="background:#EDE9FE;color:#5B21B6;"><i class="bi bi-shield-lock-fill"></i></span>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="admin-kpi">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-value">@Model.ActiveRepairs</div>
+                    <div class="kpi-label">Active repairs</div>
+                </div>
+                <span class="kpi-icon" style="background:#FFF7ED;color:#C2410C;"><i class="bi bi-tools"></i></span>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="admin-kpi">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-value">₱@Model.ProjectedRevenue.ToString("N0")</div>
+                    <div class="kpi-label">Revenue paid</div>
+                </div>
+                <span class="kpi-icon" style="background:#ECFDF5;color:#047857;"><i class="bi bi-cash-stack"></i></span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<ul class="nav nav-pills admin-tabs gap-2 mb-4" id="adminTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link @(tab == "overview" ? "active" : "")" id="tab-overview-btn"
+                data-bs-toggle="tab" data-bs-target="#pane-overview" type="button" role="tab">
+            <i class="bi bi-speedometer2 me-1"></i> Overview
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link @(tab == "users" ? "active" : "")" id="tab-users-btn"
+                data-bs-toggle="tab" data-bs-target="#pane-users" type="button" role="tab">
+            <i class="bi bi-people me-1"></i> Users &amp; Roles
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link @(tab == "team" ? "active" : "")" id="tab-team-btn"
+                data-bs-toggle="tab" data-bs-target="#pane-team" type="button" role="tab">
+            <i class="bi bi-person-plus me-1"></i> Team Accounts
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link @(tab == "activity" ? "active" : "")" id="tab-activity-btn"
+                data-bs-toggle="tab" data-bs-target="#pane-activity" type="button" role="tab">
+            <i class="bi bi-journal-text me-1"></i> Activity &amp; Audit
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content">
+    <!-- ==================== OVERVIEW ==================== -->
+    <div class="tab-pane fade @(tab == "overview" ? "show active" : "")" id="pane-overview" role="tabpanel">
+        <div class="row g-3">
+            <div class="col-lg-7">
+                <div class="card border-0 shadow-sm rounded-4 h-100">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="fw-bold mb-0">Recent repair tickets</h5>
+                            <a asp-action="StaffInbox" class="small text-decoration-none">Open all</a>
+                        </div>
+                        @if (Model.Tickets.Count == 0)
+                        {
+                            <p class="text-muted small mb-0">No repair tickets yet.</p>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-sm align-middle admin-table mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Ticket</th>
+                                            <th>Customer</th>
+                                            <th>Status</th>
+                                            <th class="text-end">Amount</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var ticket in Model.Tickets.Take(8))
+                                        {
+                                            <tr>
+                                                <td class="fw-semibold">@ticket.TicketCode</td>
+                                                <td>
+                                                    @ticket.CustomerName
+                                                    <div class="text-muted" style="font-size:.72rem;">@ticket.DeviceModel</div>
+                                                </td>
+                                                <td><span class="badge bg-light text-dark border">@ticket.Status</span></td>
+                                                <td class="text-end">₱@ticket.EstimatedTotal.ToString("N2")</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-5">
+                <div class="card border-0 shadow-sm rounded-4 mb-3">
+                    <div class="card-body">
+                        <h5 class="fw-bold mb-3">Operational snapshot</h5>
+                        <div class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted small">Open repairs</span>
+                            <strong>@Model.ActiveRepairs</strong>
+                        </div>
+                        <div class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted small">Pending add-on quotes</span>
+                            <strong>@Model.PendingQuotes</strong>
+                        </div>
+                        <div class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted small">Unpaid balance</span>
+                            <strong class="text-danger">₱@Model.PendingUnpaidAmount.ToString("N2")</strong>
+                        </div>
+                        <div class="d-flex justify-content-between py-2">
+                            <span class="text-muted small">Archived accounts</span>
+                            <strong>@Model.ArchivedUsers.Count</strong>
+                        </div>
+                    </div>
+                </div>
+                <div class="card border-0 shadow-sm rounded-4">
+                    <div class="card-body">
+                        <h5 class="fw-bold mb-3">Latest sign-ins</h5>
+                        @if (Model.RecentLogins.Count == 0)
+                        {
+                            <p class="text-muted small mb-0">No sign-in activity recorded.</p>
+                        }
+                        else
+                        {
+                            <ul class="list-unstyled mb-0 small">
+                                @foreach (var login in Model.RecentLogins.Take(6))
+                                {
+                                    <li class="d-flex justify-content-between py-1 border-bottom">
+                                        <span class="text-truncate me-2">@login.AttemptedEmail</span>
+                                        <span class="text-muted text-nowrap">@login.LoginStatus</span>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== USERS ==================== -->
+    <div class="tab-pane fade @(tab == "users" ? "show active" : "")" id="pane-users" role="tabpanel">
+        <div class="card border-0 shadow-sm rounded-4 mb-3">
+            <div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <h5 class="fw-bold mb-0">Active accounts</h5>
+                    <input type="search" id="adminUserSearch" class="form-control form-control-sm admin-user-search"
+                           placeholder="Search name, email, or role..." aria-label="Search users" />
+                </div>
+                <div class="table-responsive">
+                    <table class="table align-middle admin-table mb-0">
+                        <thead>
+                            <tr>
+                                <th>Account</th>
+                                <th>Role</th>
+                                <th>Position</th>
+                                <th>Last sign-in</th>
+                                <th>Change role</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="usersTableBody">
+                            @foreach (var user in Model.ActiveUsers)
+                            {
+                                <tr data-search="@($"{user.FullName} {user.Email} {user.Role}".ToLowerInvariant())">
+                                    <td>
+                                        <div class="fw-semibold">@user.FullName</div>
+                                        <div class="text-muted" style="font-size:.75rem;">@user.Email</div>
+                                    </td>
+                                    <td><span class="role-badge @user.Role.ToLowerInvariant()">@user.Role</span></td>
+                                    <td class="small text-muted">@(string.IsNullOrWhiteSpace(user.StaffPosition) ? "—" : user.StaffPosition)</td>
+                                    <td class="small text-muted">@(user.LastLoginAt?.ToString("MMM dd, yyyy hh:mm tt") ?? "Never")</td>
+                                    <td>
+                                        <form asp-action="AdminSetRole" method="post" class="d-flex gap-1">
+                                            <input type="hidden" name="userId" value="@user.UserId" />
+                                            <select name="newRole" class="form-select form-select-sm" style="width:auto;" aria-label="New role for @user.FullName">
+                                                <option value="Customer" selected="@(user.Role == "Customer" ? "selected" : null)">Customer</option>
+                                                <option value="Staff" selected="@(user.Role == "Staff" ? "selected" : null)">Staff</option>
+                                                <option value="Admin" selected="@(user.Role == "Admin" ? "selected" : null)">Admin</option>
+                                            </select>
+                                            <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+                                        </form>
+                                    </td>
+                                    <td class="text-end">
+                                        <details class="small d-inline-block text-start">
+                                            <summary class="text-primary" style="cursor:pointer;">Reset password</summary>
+                                            <form asp-action="AdminResetPassword" method="post" class="d-flex gap-1 mt-2" style="min-width:240px;">
+                                                <input type="hidden" name="userId" value="@user.UserId" />
+                                                <input type="text" name="newPassword" class="form-control form-control-sm"
+                                                       placeholder="New password (min 6)" minlength="6" required />
+                                                <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+                                            </form>
+                                        </details>
+                                        @if (user.UserId == Model.CurrentAdminId)
+                                        {
+                                            <span class="badge bg-light text-muted border ms-2">You</span>
+                                        }
+                                        else
+                                        {
+                                            <form asp-action="DeleteUserAccount" method="post" class="d-inline-block ms-1"
+                                                  onsubmit="return confirm('Archive @user.FullName? Tickets and records are preserved and the account can be restored.');">
+                                                <input type="hidden" name="userId" value="@user.UserId" />
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">Deactivate</button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-body">
+                <h5 class="fw-bold mb-1">Archived accounts</h5>
+                <p class="text-muted small mb-3">Deactivated accounts keep their tickets, payments, and chat history. Restore them at any time.</p>
+                @if (Model.ArchivedUsers.Count == 0)
+                {
+                    <p class="text-muted small mb-0">No archived accounts.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table align-middle admin-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Account</th>
+                                    <th>Role</th>
+                                    <th>Deleted</th>
+                                    <th>Deleted by</th>
+                                    <th class="text-end">Restore</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var user in Model.ArchivedUsers)
+                                {
+                                    <tr>
+                                        <td>
+                                            <div class="fw-semibold">@user.FullName</div>
+                                            <div class="text-muted" style="font-size:.75rem;">@user.Email</div>
+                                        </td>
+                                        <td><span class="role-badge @user.Role.ToLowerInvariant()">@user.Role</span></td>
+                                        <td class="small text-muted">@(user.DeletedAt?.ToString("MMM dd, yyyy") ?? "—")</td>
+                                        <td class="small text-muted">@(user.DeletedByStaffName ?? "—")</td>
+                                        <td class="text-end">
+                                            <form asp-action="RecoverUserAccount" method="post" class="d-inline-block">
+                                                <input type="hidden" name="userId" value="@user.UserId" />
+                                                <button type="submit" class="btn btn-sm btn-outline-success">Restore</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TEAM ==================== -->
+    <div class="tab-pane fade @(tab == "team" ? "show active" : "")" id="pane-team" role="tabpanel">
+        <div class="row g-3">
+            <div class="col-lg-6">
+                <div class="card border-0 shadow-sm rounded-4 h-100">
+                    <div class="card-body">
+                        <h5 class="fw-bold mb-1">Create a team account</h5>
+                        <p class="text-muted small mb-3">Staff and Admin accounts are provisioned here; public signup only creates customers.</p>
+                        <form asp-action="AdminCreateTeamAccount" method="post" class="row g-2 admin-team-form">
+                            <div class="col-6">
+                                <label class="form-label" for="teamFirstName">First name</label>
+                                <input type="text" name="firstName" id="teamFirstName" class="form-control" placeholder="Juan" required />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label" for="teamLastName">Last name</label>
+                                <input type="text" name="lastName" id="teamLastName" class="form-control" placeholder="Dela Cruz" required />
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="teamMiddleName">Middle name <span class="text-muted fw-normal">(optional)</span></label>
+                                <input type="text" name="middleName" id="teamMiddleName" class="form-control" placeholder="Santos" />
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="teamEmail">Email</label>
+                                <input type="email" name="email" id="teamEmail" class="form-control" placeholder="tech@amrtechhub.com" required />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label" for="teamPhone">Mobile number</label>
+                                <input type="text" name="phone" id="teamPhone" class="form-control" inputmode="numeric" maxlength="11" placeholder="09171234567" required />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label" for="teamRole">Account type</label>
+                                <select name="role" id="teamRole" class="form-select">
+                                    <option value="Staff" selected>Staff</option>
+                                    <option value="Admin">Admin</option>
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="teamPosition">Position</label>
+                                <input type="text" name="staffPosition" id="teamPosition" class="form-control" placeholder="e.g., Lead Repair Technician" />
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="teamPassword">Temporary password</label>
+                                <input type="text" name="password" id="teamPassword" class="form-control" minlength="6"
+                                       placeholder="Min. 6 characters" required />
+                                <div class="form-text">Share this with the team member; they can change it after signing in.</div>
+                            </div>
+                            <div class="col-12 mt-3">
+                                <button type="submit" class="btn w-100 rounded-3 fw-bold text-white" style="background-color:#0F5C54;">
+                                    <i class="bi bi-person-plus me-1"></i> Create account
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="card border-0 shadow-sm rounded-4 h-100">
+                    <div class="card-body">
+                        <h5 class="fw-bold mb-3">Current team</h5>
+                        @if (teamMembers.Count == 0)
+                        {
+                            <p class="text-muted small mb-0">No staff or admin accounts yet.</p>
+                        }
+                        else
+                        {
+                            <ul class="list-unstyled mb-0">
+                                @foreach (var member in teamMembers)
+                                {
+                                    <li class="d-flex align-items-center justify-content-between gap-2 py-2 border-bottom">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="brand-badge" style="width:34px;height:34px;font-size:.9rem;">
+                                                <i class="bi @(member.Role == "Admin" ? "bi-shield-lock-fill" : "bi-person-badge-fill")"></i>
+                                            </span>
+                                            <div>
+                                                <div class="fw-semibold">@member.FullName</div>
+                                                <div class="text-muted" style="font-size:.75rem;">
+                                                    @member.Email @(string.IsNullOrWhiteSpace(member.StaffPosition) ? "" : "• " + member.StaffPosition)
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <span class="role-badge @member.Role.ToLowerInvariant()">@member.Role</span>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== ACTIVITY ==================== -->
+    <div class="tab-pane fade @(tab == "activity" ? "show active" : "")" id="pane-activity" role="tabpanel">
+        <div class="row g-3">
+            <div class="col-lg-5">
+                <div class="card border-0 shadow-sm rounded-4 h-100">
+                    <div class="card-body">
+                        <h5 class="fw-bold mb-3">Recent sign-ins</h5>
+                        @if (Model.RecentLogins.Count == 0)
+                        {
+                            <p class="text-muted small mb-0">No sign-in activity recorded.</p>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-sm admin-table mb-0">
+                                    <thead>
+                                        <tr><th>Email</th><th>Role</th><th>Status</th><th>Time</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var login in Model.RecentLogins)
+                                        {
+                                            <tr>
+                                                <td class="small">@login.AttemptedEmail</td>
+                                                <td class="small text-muted">@login.RoleSelected</td>
+                                                <td class="small">
+                                                    <span class="badge @(login.LoginStatus == "Failed" ? "bg-danger-subtle text-danger" : "bg-success-subtle text-success")">@login.LoginStatus</span>
+                                                </td>
+                                                <td class="small text-muted text-nowrap">@login.LoginTime.ToString("MMM dd hh:mm tt")</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-7">
+                <div class="card border-0 shadow-sm rounded-4 h-100">
+                    <div class="card-body">
+                        <h5 class="fw-bold mb-3">Audit log</h5>
+                        @if (Model.AuditLogs.Count == 0)
+                        {
+                            <p class="text-muted small mb-0">No audit entries recorded.</p>
+                        }
+                        else
+                        {
+                            <div class="table-responsive" style="max-height:520px;">
+                                <table class="table table-sm admin-table mb-0">
+                                    <thead>
+                                        <tr><th>When</th><th>Actor</th><th>Action</th><th>Details</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var entry in Model.AuditLogs)
+                                        {
+                                            <tr>
+                                                <td class="small text-muted text-nowrap">@entry.CreatedAt.ToString("MMM dd hh:mm tt")</td>
+                                                <td class="small">
+                                                    <div class="fw-semibold">@entry.ActorName</div>
+                                                    <div class="text-muted" style="font-size:.72rem;">@entry.ActorRole</div>
+                                                </td>
+                                                <td class="small"><span class="badge bg-light text-dark border">@entry.ActionType</span></td>
+                                                <td class="small text-muted">@entry.Details</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    (function () {
+        const search = document.getElementById('adminUserSearch');
+        if (!search) return;
+        search.addEventListener('input', function () {
+            const query = this.value.trim().toLowerCase();
+            document.querySelectorAll('#usersTableBody tr[data-search]').forEach(function (row) {
+                row.classList.toggle('d-none', query.length > 0 && !row.dataset.search.includes(query));
+            });
+        });
+    })();
+</script>
+}

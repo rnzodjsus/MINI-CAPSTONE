@@ -1,407 +1,448 @@
 @{
-    ViewData["Title"] = "Sign In - AMR Tech Hub";
+    ViewData["Title"] = "Sign In";
+    Layout = "_AuthLayout";
     var preEmail = TempData["RegisteredEmail"]?.ToString() ?? "";
     var preRole = TempData["RegisteredRole"]?.ToString() ?? "Customer";
     var showForgot = TempData["ShowForgotPassword"]?.ToString() == "true";
     var showCreate = TempData["ShowCreateAccount"]?.ToString() == "true";
 }
 
-<div class="row justify-content-center align-items-center py-4">
-    <div class="col-md-7 col-lg-5">
-        <div class="card border-0 shadow-lg rounded-4 p-4 p-md-5 bg-white">
-            <!-- ==================== 1. SIGN IN SECTION ==================== -->
-            <div id="signInSection" class="@(showForgot || showCreate ? "d-none" : "")">
-                <div class="d-flex justify-content-between align-items-start mb-3">
-                    <div>
-                        <span class="badge rounded-pill px-3 py-2 mb-2 fw-semibold" style="background-color:#E6F4F1; color:#0F5C54;">
-                            <i class="bi bi-cpu me-1"></i> AMR Tech Hub
-                        </span>
-                        <h2 class="fw-800 mb-1 text-dark">Sign in to continue</h2>
-                        <p class="text-muted small mb-0">Select Customer or Staff member to enter your portal.</p>
-                    </div>
-                    <button type="button" class="btn btn-link text-decoration-none fw-bold p-0 text-end"
-                            style="color:#0F5C54;" onclick="showCreateAccount()">
-                        Create<br/>account
-                    </button>
-                </div>
-
-                <form asp-action="Login" method="post" class="mt-3">
-                    <div class="bg-light p-1 rounded-3 mb-3 border">
-                        <div class="row g-1">
-                            <div class="col-6">
-                                <input type="radio" class="btn-check" name="role" id="loginRoleCust" value="Customer"
-                                       @(preRole == "Customer" ? "checked" : "") onchange="updateLoginBtnText()">
-                                <label class="btn w-100 rounded-3 py-2 fw-semibold role-toggle-btn" for="loginRoleCust">
-                                    <i class="bi bi-person me-1"></i> Customer
-                                </label>
-                            </div>
-                            <div class="col-6">
-                                <input type="radio" class="btn-check" name="role" id="loginRoleStaff" value="Staff"
-                                       @(preRole == "Staff" ? "checked" : "") onchange="updateLoginBtnText()">
-                                <label class="btn w-100 rounded-3 py-2 fw-semibold role-toggle-btn" for="loginRoleStaff">
-                                    <i class="bi bi-person-badge me-1"></i> Staff member
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold small text-dark">Email</label>
-                        <div class="input-group">
-                            <span class="input-group-text bg-white text-muted"><i class="bi bi-envelope"></i></span>
-                            <input type="email" name="email" id="loginEmailInput" class="form-control py-2"
-                                   value="@preEmail" placeholder="alex.rivera@example.com" required />
-                        </div>
-                    </div>
-
-                    <div class="mb-4">
-                        <label class="form-label fw-semibold small text-dark">Password</label>
-                        <div class="input-group">
-                            <span class="input-group-text bg-white text-muted"><i class="bi bi-lock"></i></span>
-                            <input type="password" name="password" id="loginPassInput" class="form-control py-2"
-                                   placeholder="••••••••" required />
-                            <button class="btn btn-outline-secondary" type="button" onclick="togglePass('loginPassInput')">
-                                <i class="bi bi-eye"></i>
-                            </button>
-                        </div>
-                    </div>
-
-                    <button type="submit" id="loginSubmitBtn" class="btn btn-lg w-100 rounded-3 fw-bold text-white shadow-sm"
-                            style="background-color:#0F5C54;">
-                        @(preRole == "Staff" ? "Enter staff portal" : "Enter customer portal") <i class="bi bi-arrow-right ms-1"></i>
-                    </button>
-                </form>
-
-                <div class="mt-3 d-flex justify-content-between align-items-center">
-                    <button type="button" class="btn btn-link btn-sm fw-semibold text-decoration-none p-0"
-                            style="color:#0F5C54;" onclick="showForgotPassword()">
-                        <i class="bi bi-key me-1"></i> Forgot password?
-                    </button>
-                    <a asp-action="RecoverAccount" class="btn btn-link btn-sm fw-semibold text-decoration-none p-0"
-                       style="color:#0F5C54;">
-                        <i class="bi bi-arrow-counterclockwise me-1"></i> Recover account?
-                    </a>
-                </div>
-
+<div class="auth-shell">
+    <aside class="auth-art">
+        <div class="auth-art-inner">
+            <div class="auth-art-top">
+                <a class="auth-logo" asp-controller="Home" asp-action="Index">
+                    AMR<span class="auth-logo-dot"></span>
+                </a>
+                <a class="auth-back" asp-controller="Home" asp-action="Index">
+                    Back to website <i class="bi bi-arrow-right"></i>
+                </a>
             </div>
-
-            <!-- ==================== 2. FORGOT / RESET PASSWORD SECTION ==================== -->
-            <div id="forgotPasswordSection" class="@(showForgot ? "" : "d-none")">
-                <div class="d-flex justify-content-between align-items-start mb-3">
-                    <div>
-                        <span class="badge rounded-pill px-3 py-2 mb-2 fw-semibold" style="background-color:#E6F4F1; color:#0F5C54;">
-                            <i class="bi bi-shield-lock me-1"></i> Account Recovery
-                        </span>
-                        <h2 class="fw-800 mb-1 text-dark">Reset your password</h2>
-                        <p class="text-muted small mb-0">Select your portal role and enter your new password below.</p>
-                    </div>
-                    <button type="button" class="btn btn-link text-decoration-none fw-bold p-0 text-end"
-                            style="color:#0F5C54;" onclick="showSignIn()">
-                        Back to sign<br/>in
-                    </button>
+            <div class="auth-art-caption">
+                <h2 id="authTagline">Precision Repairs,<br />Restored Performance</h2>
+                <p id="authTaglineSub">Phones, laptops, and computers &mdash; diagnosed and repaired by certified technicians.</p>
+                <div class="auth-dots" role="tablist" aria-label="Highlights">
+                    <button type="button" class="auth-dot active" data-tag="0" aria-label="Highlight 1"></button>
+                    <button type="button" class="auth-dot" data-tag="1" aria-label="Highlight 2"></button>
+                    <button type="button" class="auth-dot" data-tag="2" aria-label="Highlight 3"></button>
                 </div>
-
-                <form asp-action="ForgotPassword" method="post" class="mt-3" onsubmit="return validateResetPasswordForm()">
-                    <div class="bg-light p-1 rounded-3 mb-3 border">
-                        <div class="row g-1">
-                            <div class="col-6">
-                                <input type="radio" class="btn-check" name="role" id="fpRoleCust" value="Customer"
-                                       @(preRole == "Customer" ? "checked" : "")>
-                                <label class="btn w-100 rounded-3 py-2 fw-semibold role-toggle-btn" for="fpRoleCust">
-                                    <i class="bi bi-person me-1"></i> Customer
-                                </label>
-                            </div>
-                            <div class="col-6">
-                                <input type="radio" class="btn-check" name="role" id="fpRoleStaff" value="Staff"
-                                       @(preRole == "Staff" ? "checked" : "")>
-                                <label class="btn w-100 rounded-3 py-2 fw-semibold role-toggle-btn" for="fpRoleStaff">
-                                    <i class="bi bi-person-badge me-1"></i> Staff member
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold small text-dark">Registered Email Address</label>
-                        <div class="input-group">
-                            <span class="input-group-text bg-white text-muted"><i class="bi bi-envelope"></i></span>
-                            <input type="email" name="email" id="fpEmailInput" class="form-control py-2"
-                                   value="@preEmail" placeholder="Enter your registered email" required />
-                        </div>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold small text-dark">New Password</label>
-                        <div class="input-group">
-                            <span class="input-group-text bg-white text-muted"><i class="bi bi-lock"></i></span>
-                            <input type="password" name="newPassword" id="fpNewPassInput" class="form-control py-2"
-                                   placeholder="Enter new password (min. 6 characters)" minlength="6" required
-                                   oninput="checkPasswordMatchLive()" />
-                            <button class="btn btn-outline-secondary" type="button" onclick="togglePass('fpNewPassInput')">
-                                <i class="bi bi-eye"></i>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="mb-4">
-                        <label class="form-label fw-semibold small text-dark">Re-type New Password</label>
-                        <div class="input-group">
-                            <span class="input-group-text bg-white text-muted"><i class="bi bi-lock-fill"></i></span>
-                            <input type="password" name="confirmPassword" id="fpConfirmPassInput" class="form-control py-2"
-                                   placeholder="Re-type your new password" minlength="6" required
-                                   oninput="checkPasswordMatchLive()" />
-                            <button class="btn btn-outline-secondary" type="button" onclick="togglePass('fpConfirmPassInput')">
-                                <i class="bi bi-eye"></i>
-                            </button>
-                        </div>
-                        <div id="fpMatchFeedback" class="small mt-1 d-none"></div>
-                    </div>
-
-                    <button type="submit" class="btn btn-lg w-100 rounded-3 fw-bold text-white shadow-sm"
-                            style="background-color:#0F5C54;">
-                        Save New Password <i class="bi bi-check2-circle ms-1"></i>
-                    </button>
-                </form>
-            </div>
-
-            <!-- ==================== 3. CREATE ACCOUNT SECTION ==================== -->
-            <div id="createAccountSection" class="@(showCreate ? "" : "d-none")">
-                <div class="d-flex justify-content-between align-items-start mb-3">
-                    <div>
-                        <span class="badge rounded-pill px-3 py-2 mb-2 fw-semibold" style="background-color:#E6F4F1; color:#0F5C54;">
-                            <i class="bi bi-cpu me-1"></i> AMR Tech Hub
-                        </span>
-                        <h2 class="fw-800 mb-1 text-dark">Create your account</h2>
-                        <p class="text-muted small mb-0">Register a new portal account in AMRTechHubDB.</p>
-                    </div>
-                    <button type="button" class="btn btn-link text-decoration-none fw-bold p-0 text-end"
-                            style="color:#0F5C54;" onclick="showSignIn()">
-                        Back to sign<br/>in
-                    </button>
-                </div>
-
-                <form asp-action="Register" method="post" class="mt-3" onsubmit="return validateRegisterForm()">
-                    <div class="bg-light p-1 rounded-3 mb-3 border">
-                        <div class="row g-1">
-                            <div class="col-6">
-                                <input type="radio" class="btn-check" name="role" id="regRoleCust" value="Customer" checked onchange="updateRegRoleUI()">
-                                <label class="btn w-100 rounded-3 py-2 fw-semibold role-toggle-btn" for="regRoleCust">
-                                    <i class="bi bi-person me-1"></i> Customer
-                                </label>
-                            </div>
-                            <div class="col-6">
-                                <input type="radio" class="btn-check" name="role" id="regRoleStaff" value="Staff" onchange="updateRegRoleUI()">
-                                <label class="btn w-100 rounded-3 py-2 fw-semibold role-toggle-btn" for="regRoleStaff">
-                                    <i class="bi bi-person-badge me-1"></i> Staff member
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="row g-2 mb-3">
-                        <div class="col-12">
-                            <label class="form-label fw-semibold small text-dark">Last Name *</label>
-                            <input type="text" name="lastName" id="regLastName" class="form-control py-2" placeholder="Dela Cruz"
-                                   oninput="validateRegisterNameInput(this)" title="Letters and spaces only" required />
-                        </div>
-                        <div class="col-sm-6">
-                            <label class="form-label fw-semibold small text-dark">First Name *</label>
-                            <input type="text" name="firstName" id="regFirstName" class="form-control py-2" placeholder="Juan"
-                                   oninput="validateRegisterNameInput(this)" title="Letters and spaces only" required />
-                        </div>
-                        <div class="col-sm-6">
-                            <label class="form-label fw-semibold small text-dark">Middle Name <span class="text-muted fw-normal">(Optional)</span></label>
-                            <input type="text" name="middleName" id="regMiddleName" class="form-control py-2" placeholder="Santos"
-                                   oninput="validateRegisterNameInput(this)" title="Letters and spaces only" />
-                        </div>
-                    </div>
-                    <div id="regNameError" class="text-danger fw-semibold small mb-3 d-none">
-                        <i class="bi bi-exclamation-circle-fill me-1"></i>Name Exception: names may contain letters and spaces only. Numbers and symbols are not allowed.
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold small text-dark">Email Address *</label>
-                        <input type="email" name="email" class="form-control py-2" placeholder="juan@example.com" required />
-                    </div>
-
-                    <div class="mb-3">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <label class="form-label fw-semibold small text-dark mb-1">Phone Number *</label>
-                            <span id="regPhoneCount" class="small text-muted">0 / 11 digits</span>
-                        </div>
-                        <input type="text" name="phone" id="regPhoneInput" inputmode="numeric" maxlength="11"
-                               class="form-control py-2" placeholder="09171234567"
-                               oninput="validatePhoneLive(this)" required />
-                        <div id="regPhoneError" class="text-danger fw-semibold small mt-1 d-none">
-                            <i class="bi bi-exclamation-circle-fill me-1"></i> Numbers only (0–9) and must be exactly 11 digits.
-                        </div>
-                    </div>
-
-                    <div class="mb-3 d-none" id="staffPositionDiv">
-                        <label class="form-label fw-semibold small text-dark">Staff Position</label>
-                        <input type="text" name="staffPosition" class="form-control py-2" placeholder="e.g., Mobile Technician, Laptop Specialist" />
-                    </div>
-
-                    <div class="mb-4">
-                        <label class="form-label fw-semibold small text-dark">Password *</label>
-                        <input type="password" name="password" class="form-control py-2" placeholder="Create password (min. 6 chars)" minlength="6" required />
-                    </div>
-
-                    <button type="submit" id="regSubmitBtn" class="btn btn-lg w-100 rounded-3 fw-bold text-white shadow-sm"
-                            style="background-color:#0F5C54;">
-                        Create customer account <i class="bi bi-person-plus ms-1"></i>
-                    </button>
-                </form>
             </div>
         </div>
-    </div>
+    </aside>
+
+    <section class="auth-panel">
+        <div class="auth-mobile-bar">
+            <a class="auth-logo auth-logo-dark" asp-controller="Home" asp-action="Index">AMR<span class="auth-logo-dot"></span></a>
+            <a class="auth-back auth-back-dark" asp-controller="Home" asp-action="Index">Website <i class="bi bi-arrow-right"></i></a>
+        </div>
+
+        <!-- ============ SIGN IN ============ -->
+        <div id="signInSection" class="auth-state @(showCreate || showForgot ? "d-none" : "")">
+            <h1 class="auth-title">Sign in to your account</h1>
+            <p class="auth-sub">New to AMR Tech Hub?
+                <button type="button" class="auth-link" onclick="showCreateAccount()">Create an account</button>
+            </p>
+
+            <form asp-action="Login" method="post" class="auth-form">
+                <div class="auth-field">
+                    <label class="auth-label">Sign in as</label>
+                    <div class="auth-segment" role="radiogroup" aria-label="Account type">
+                        <input type="radio" class="btn-check" name="role" id="loginRoleCust" value="Customer"
+                               checked="@(preRole == "Customer" ? "checked" : null)" onchange="updateLoginBtnText()">
+                        <label class="auth-segment-item" for="loginRoleCust"><i class="bi bi-person"></i> Customer</label>
+
+                        <input type="radio" class="btn-check" name="role" id="loginRoleStaff" value="Staff"
+                               checked="@(preRole == "Staff" ? "checked" : null)" onchange="updateLoginBtnText()">
+                        <label class="auth-segment-item" for="loginRoleStaff"><i class="bi bi-person-badge"></i> Staff</label>
+
+                        <input type="radio" class="btn-check" name="role" id="loginRoleAdmin" value="Admin"
+                               checked="@(preRole == "Admin" ? "checked" : null)" onchange="updateLoginBtnText()">
+                        <label class="auth-segment-item" for="loginRoleAdmin"><i class="bi bi-shield-lock"></i> Admin</label>
+                    </div>
+                </div>
+
+                <div class="auth-field">
+                    <label class="auth-label" for="loginEmailInput">Email</label>
+                    <input type="email" name="email" id="loginEmailInput" class="auth-input"
+                           value="@preEmail" placeholder="you@example.com" autocomplete="username" required />
+                </div>
+
+                <div class="auth-field">
+                    <label class="auth-label" for="loginPassInput">Password</label>
+                    <div class="auth-pass">
+                        <input type="password" name="password" id="loginPassInput" class="auth-input"
+                               placeholder="Enter your password" autocomplete="current-password" required />
+                        <button type="button" class="auth-eye" onclick="togglePass('loginPassInput')" aria-label="Show password">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="auth-row-between">
+                    <button type="button" class="auth-link" onclick="showForgotPassword()">Forgot password?</button>
+                    <a class="auth-link" asp-controller="Home" asp-action="RecoverAccount">Recover deleted account</a>
+                </div>
+
+                <button type="submit" id="loginSubmitBtn" class="auth-submit">
+                    <span>Sign in</span> <i class="bi bi-arrow-right"></i>
+                </button>
+            </form>
+
+            <div id="socialNotice" class="auth-notice d-none" role="status"></div>
+
+            <div class="auth-divider"><span>Or continue with</span></div>
+            <div class="auth-social">
+                <button type="button" class="auth-social-btn" onclick="socialNotice('Google')">
+                    <i class="bi bi-google"></i> Google
+                </button>
+                <button type="button" class="auth-social-btn" onclick="socialNotice('Apple')">
+                    <i class="bi bi-apple"></i> Apple
+                </button>
+            </div>
+
+            <p class="auth-legal">
+                By signing in you agree to our
+                <a asp-controller="Home" asp-action="Terms">Terms &amp; Conditions</a> and
+                <a asp-controller="Home" asp-action="Privacy">Privacy Policy</a>.
+            </p>
+        </div>
+
+        <!-- ============ CREATE ACCOUNT ============ -->
+        <div id="createAccountSection" class="auth-state @(showCreate ? "" : "d-none")">
+            <h1 class="auth-title">Create an account</h1>
+            <p class="auth-sub">Already have an account?
+                <button type="button" class="auth-link" onclick="showSignIn()">Log in</button>
+            </p>
+
+            <form asp-action="Register" method="post" class="auth-form" onsubmit="return validateRegisterForm()">
+                <input type="hidden" name="role" value="Customer" />
+
+                <div class="auth-grid-2">
+                    <div class="auth-field">
+                        <label class="auth-label" for="regFirstName">First name</label>
+                        <input type="text" name="firstName" id="regFirstName" class="auth-input"
+                               placeholder="Juan" oninput="validateNameInput(this)" required />
+                    </div>
+                    <div class="auth-field">
+                        <label class="auth-label" for="regLastName">Last name</label>
+                        <input type="text" name="lastName" id="regLastName" class="auth-input"
+                               placeholder="Dela Cruz" oninput="validateNameInput(this)" required />
+                    </div>
+                </div>
+
+                <div class="auth-field">
+                    <label class="auth-label" for="regMiddleName">Middle name <span class="auth-optional">(optional)</span></label>
+                    <input type="text" name="middleName" id="regMiddleName" class="auth-input"
+                           placeholder="Santos" oninput="validateNameInput(this)" />
+                </div>
+
+                <div class="auth-field">
+                    <label class="auth-label" for="regEmail">Email</label>
+                    <input type="email" name="email" id="regEmail" class="auth-input"
+                           value="@preEmail" placeholder="you@example.com" autocomplete="email" required />
+                </div>
+
+                <div class="auth-field">
+                    <div class="auth-row-between">
+                        <label class="auth-label mb-0" for="regPhoneInput">Mobile number</label>
+                        <span id="regPhoneCount" class="auth-hint">0 / 11 digits</span>
+                    </div>
+                    <input type="text" name="phone" id="regPhoneInput" inputmode="numeric" maxlength="11"
+                           class="auth-input" placeholder="09171234567" oninput="validatePhoneLive(this)" required />
+                    <div id="regPhoneError" class="auth-error d-none"></div>
+                </div>
+
+                <div class="auth-field">
+                    <label class="auth-label" for="regPassInput">Password</label>
+                    <div class="auth-pass">
+                        <input type="password" name="password" id="regPassInput" class="auth-input"
+                               placeholder="Create a password (min. 6 characters)" minlength="6"
+                               autocomplete="new-password" required />
+                        <button type="button" class="auth-eye" onclick="togglePass('regPassInput')" aria-label="Show password">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <label class="auth-check">
+                    <input type="checkbox" name="terms" value="true" id="regTerms" required />
+                    <span>I agree to the
+                        <a asp-controller="Home" asp-action="Terms" target="_blank">Terms &amp; Conditions</a> and
+                        <a asp-controller="Home" asp-action="Privacy" target="_blank">Privacy Policy</a>.
+                    </span>
+                </label>
+
+                <div id="regNameError" class="auth-error d-none">
+                    Names may contain letters and spaces only. Numbers and symbols are not allowed.
+                </div>
+
+                <button type="submit" class="auth-submit">
+                    <span>Create account</span> <i class="bi bi-person-plus"></i>
+                </button>
+            </form>
+
+            <div class="auth-divider"><span>Or register with</span></div>
+            <div class="auth-social">
+                <button type="button" class="auth-social-btn" onclick="socialNotice('Google')">
+                    <i class="bi bi-google"></i> Google
+                </button>
+                <button type="button" class="auth-social-btn" onclick="socialNotice('Apple')">
+                    <i class="bi bi-apple"></i> Apple
+                </button>
+            </div>
+
+            <p class="auth-legal">Staff and Admin accounts are created by an Administrator from the Admin Console.</p>
+        </div>
+
+        <!-- ============ RESET PASSWORD ============ -->
+        <div id="forgotPasswordSection" class="auth-state @(showForgot ? "" : "d-none")">
+            <h1 class="auth-title">Reset your password</h1>
+            <p class="auth-sub">Enter your registered email and choose a new password.
+                <button type="button" class="auth-link" onclick="showSignIn()">Back to sign in</button>
+            </p>
+
+            <form asp-action="ForgotPassword" method="post" class="auth-form" onsubmit="return validateResetPasswordForm()">
+                <div class="auth-field">
+                    <label class="auth-label">Account type</label>
+                    <div class="auth-segment" role="radiogroup" aria-label="Account type">
+                        <input type="radio" class="btn-check" name="role" id="fpRoleCust" value="Customer"
+                               checked="@(preRole == "Customer" ? "checked" : null)">
+                        <label class="auth-segment-item" for="fpRoleCust"><i class="bi bi-person"></i> Customer</label>
+
+                        <input type="radio" class="btn-check" name="role" id="fpRoleStaff" value="Staff"
+                               checked="@(preRole == "Staff" ? "checked" : null)">
+                        <label class="auth-segment-item" for="fpRoleStaff"><i class="bi bi-person-badge"></i> Staff</label>
+
+                        <input type="radio" class="btn-check" name="role" id="fpRoleAdmin" value="Admin"
+                               checked="@(preRole == "Admin" ? "checked" : null)">
+                        <label class="auth-segment-item" for="fpRoleAdmin"><i class="bi bi-shield-lock"></i> Admin</label>
+                    </div>
+                </div>
+
+                <div class="auth-field">
+                    <label class="auth-label" for="fpEmailInput">Registered email</label>
+                    <input type="email" name="email" id="fpEmailInput" class="auth-input"
+                           value="@preEmail" placeholder="you@example.com" required />
+                </div>
+
+                <div class="auth-field">
+                    <label class="auth-label" for="fpNewPassInput">New password</label>
+                    <div class="auth-pass">
+                        <input type="password" name="newPassword" id="fpNewPassInput" class="auth-input"
+                               placeholder="Min. 6 characters" minlength="6" oninput="checkPasswordMatchLive()" required />
+                        <button type="button" class="auth-eye" onclick="togglePass('fpNewPassInput')" aria-label="Show password">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="auth-field">
+                    <label class="auth-label" for="fpConfirmPassInput">Re-type new password</label>
+                    <div class="auth-pass">
+                        <input type="password" name="confirmPassword" id="fpConfirmPassInput" class="auth-input"
+                               placeholder="Re-type your new password" minlength="6" oninput="checkPasswordMatchLive()" required />
+                        <button type="button" class="auth-eye" onclick="togglePass('fpConfirmPassInput')" aria-label="Show password">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
+                    <div id="fpMatchFeedback" class="auth-hint d-none"></div>
+                </div>
+
+                <button type="submit" class="auth-submit">
+                    <span>Save new password</span> <i class="bi bi-check2-circle"></i>
+                </button>
+            </form>
+        </div>
+
+        <div class="auth-foot">
+            &copy; 2026 AMR Tech Hub &bull;
+            <a asp-controller="Home" asp-action="Terms">Terms</a> &bull;
+            <a asp-controller="Home" asp-action="Privacy">Privacy</a>
+        </div>
+    </section>
 </div>
 
 @section Scripts {
 <script>
+    const authTaglines = [
+        ["Precision Repairs,<br />Restored Performance", "Phones, laptops, and computers \u2014 diagnosed and repaired by certified technicians."],
+        ["Track Every Repair,<br />In Real Time", "Follow your device from intake to pickup with live status updates."],
+        ["Transparent Pricing,<br />Warranty Backed", "Clear quotes before work begins and up to 90 days of warranty coverage."]
+    ];
+    let authTagIndex = 0;
+    let authTagTimer = null;
+
+    function setTagline(index) {
+        authTagIndex = index;
+        const tagline = authTaglines[index];
+        document.getElementById('authTagline').innerHTML = tagline[0];
+        document.getElementById('authTaglineSub').textContent = tagline[1];
+        document.querySelectorAll('.auth-dot').forEach(function (dot) {
+            dot.classList.toggle('active', Number(dot.dataset.tag) === index);
+        });
+    }
+
+    function startTagRotation() {
+        clearInterval(authTagTimer);
+        authTagTimer = setInterval(function () {
+            setTagline((authTagIndex + 1) % authTaglines.length);
+        }, 6000);
+    }
+
+    document.querySelectorAll('.auth-dot').forEach(function (dot) {
+        dot.addEventListener('click', function () {
+            setTagline(Number(dot.dataset.tag));
+            startTagRotation();
+        });
+    });
+    if (document.getElementById('authTagline')) startTagRotation();
+
+    function showState(id) {
+        ['signInSection', 'createAccountSection', 'forgotPasswordSection'].forEach(function (section) {
+            document.getElementById(section).classList.toggle('d-none', section !== id);
+        });
+        document.getElementById('socialNotice').classList.add('d-none');
+    }
+
     function showCreateAccount() {
-        document.getElementById('signInSection').classList.add('d-none');
-        document.getElementById('forgotPasswordSection').classList.add('d-none');
-        document.getElementById('createAccountSection').classList.remove('d-none');
+        showState('createAccountSection');
+        const first = document.getElementById('regFirstName');
+        if (first) first.focus();
     }
 
     function showSignIn() {
-        document.getElementById('createAccountSection').classList.add('d-none');
-        document.getElementById('forgotPasswordSection').classList.add('d-none');
-        document.getElementById('signInSection').classList.remove('d-none');
+        showState('signInSection');
+        document.getElementById('loginEmailInput').focus();
     }
 
     function showForgotPassword() {
         const typedEmail = document.getElementById('loginEmailInput').value.trim();
-        const isStaff = document.getElementById('loginRoleStaff').checked;
-
-        if (typedEmail) {
-            document.getElementById('fpEmailInput').value = typedEmail;
-        }
-        document.getElementById(isStaff ? 'fpRoleStaff' : 'fpRoleCust').checked = true;
-
-        document.getElementById('signInSection').classList.add('d-none');
-        document.getElementById('createAccountSection').classList.add('d-none');
-        document.getElementById('forgotPasswordSection').classList.remove('d-none');
+        if (typedEmail) document.getElementById('fpEmailInput').value = typedEmail;
+        const staff = document.getElementById('loginRoleStaff');
+        const admin = document.getElementById('loginRoleAdmin');
+        const target = admin && admin.checked ? 'fpRoleAdmin' : (staff && staff.checked ? 'fpRoleStaff' : 'fpRoleCust');
+        document.getElementById(target).checked = true;
+        showState('forgotPasswordSection');
+        document.getElementById('fpNewPassInput').focus();
     }
 
     function updateLoginBtnText() {
-        const isStaff = document.getElementById('loginRoleStaff').checked;
-        document.getElementById('loginSubmitBtn').innerHTML = isStaff
-            ? 'Enter staff portal <i class="bi bi-arrow-right ms-1"></i>'
-            : 'Enter customer portal <i class="bi bi-arrow-right ms-1"></i>';
-    }
-
-    function updateRegRoleUI() {
-        const isStaff = document.getElementById('regRoleStaff').checked;
-        document.getElementById('staffPositionDiv').classList.toggle('d-none', !isStaff);
-        document.getElementById('regSubmitBtn').innerHTML = isStaff
-            ? 'Create staff account <i class="bi bi-person-plus ms-1"></i>'
-            : 'Create customer account <i class="bi bi-person-plus ms-1"></i>';
+        const role = document.getElementById('loginRoleAdmin').checked ? 'Admin'
+            : document.getElementById('loginRoleStaff').checked ? 'Staff' : 'Customer';
+        const button = document.getElementById('loginSubmitBtn');
+        const label = role === 'Admin' ? 'Enter Admin Console' : role === 'Staff' ? 'Enter Staff Portal' : 'Sign in';
+        button.innerHTML = '<span>' + label + '</span> <i class="bi bi-arrow-right"></i>';
     }
 
     function togglePass(id) {
-        const inp = document.getElementById(id);
-        inp.type = inp.type === 'password' ? 'text' : 'password';
+        const input = document.getElementById(id);
+        input.type = input.type === 'password' ? 'text' : 'password';
+    }
+
+    function socialNotice(provider) {
+        const notice = document.getElementById('socialNotice');
+        notice.textContent = provider + ' sign-in is not configured yet. Please use your email and password above.';
+        notice.classList.remove('d-none');
+        clearTimeout(notice._hideTimer);
+        notice._hideTimer = setTimeout(function () { notice.classList.add('d-none'); }, 6000);
+    }
+
+    function validateNameInput(input) {
+        const value = input.value.trim();
+        const valid = value.length === 0 || /^[\p{L}\s]+$/u.test(value);
+        input.classList.toggle('is-invalid', !valid);
+        const namesValid = ['regLastName', 'regFirstName', 'regMiddleName'].every(function (id) {
+            const v = document.getElementById(id).value.trim();
+            return v.length === 0 || /^[\p{L}\s]+$/u.test(v);
+        });
+        document.getElementById('regNameError').classList.toggle('d-none', namesValid);
+        return valid;
     }
 
     function validatePhoneLive(input) {
         const raw = input.value;
-        const errBox = document.getElementById('regPhoneError');
+        const errorBox = document.getElementById('regPhoneError');
         const countBox = document.getElementById('regPhoneCount');
         const hasNonDigit = /[^0-9]/.test(raw);
-        const isValidExact11 = /^\d{11}$/.test(raw);
+        const isValid = /^\d{11}$/.test(raw);
 
-        countBox.textContent = `${raw.length} / 11 digits`;
-        countBox.className = isValidExact11 ? 'small text-success fw-semibold' : 'small text-muted';
+        countBox.textContent = raw.length + ' / 11 digits';
+        countBox.className = isValid ? 'auth-hint text-success' : 'auth-hint';
 
         if (hasNonDigit) {
             input.classList.add('is-invalid');
-            errBox.innerHTML = '<i class="bi bi-exclamation-circle-fill me-1"></i> Exception: Letters, spaces, and symbols are not allowed. Enter numbers only (0–9).';
-            errBox.classList.remove('d-none');
+            errorBox.textContent = 'Numbers only (0\u20139). Letters, spaces, and symbols are not allowed.';
+            errorBox.classList.remove('d-none');
         } else if (raw.length > 0 && raw.length !== 11) {
             input.classList.add('is-invalid');
-            errBox.innerHTML = '<i class="bi bi-exclamation-circle-fill me-1"></i> Exception: Phone number must be exactly 11 digits (e.g., 09171234567).';
-            errBox.classList.remove('d-none');
+            errorBox.textContent = 'Phone number must be exactly 11 digits (e.g., 09171234567).';
+            errorBox.classList.remove('d-none');
         } else {
             input.classList.remove('is-invalid');
-            errBox.classList.add('d-none');
+            errorBox.classList.add('d-none');
         }
-    }
-
-    function validateRegisterNameInput(input) {
-        const raw = input.value.trim();
-        const valid = raw.length === 0 || /^[\p{L}\s]+$/u.test(raw);
-        input.classList.toggle('is-invalid', !valid);
-        const error = document.getElementById('regNameError');
-        const namesValid = ['regLastName', 'regFirstName', 'regMiddleName'].every(id => {
-            const value = document.getElementById(id).value.trim();
-            return value.length === 0 || /^[\p{L}\s]+$/u.test(value);
-        });
-        error.classList.toggle('d-none', namesValid);
-        return valid;
     }
 
     function validateRegisterForm() {
         const last = document.getElementById('regLastName').value.trim();
         const first = document.getElementById('regFirstName').value.trim();
         const middle = document.getElementById('regMiddleName').value.trim();
-        const phoneInp = document.getElementById('regPhoneInput');
-        const phoneVal = phoneInp.value.trim();
 
         if (!last || !first) {
-            alert('Please enter both Last Name and First Name.');
+            alert('Please enter both First name and Last name.');
             return false;
         }
         if (!/^[\p{L}\s]+$/u.test(last) || !/^[\p{L}\s]+$/u.test(first) || (middle && !/^[\p{L}\s]+$/u.test(middle))) {
             document.getElementById('regNameError').classList.remove('d-none');
-            alert('Name Exception: First, Middle, and Last Name may contain letters and spaces only. Numbers and symbols are not allowed.');
+            alert('Name Exception: names may contain letters and spaces only.');
             return false;
         }
-        if (/[^0-9]/.test(phoneVal)) {
-            validatePhoneLive(phoneInp);
-            alert('Phone Number Exception: Only numeric digits (0–9) are allowed. Text or symbols are not permitted.');
-            phoneInp.focus();
+
+        const phoneInput = document.getElementById('regPhoneInput');
+        if (!/^\d{11}$/.test(phoneInput.value.trim())) {
+            validatePhoneLive(phoneInput);
+            alert('Phone Number Exception: enter exactly 11 numeric digits (e.g., 09171234567).');
+            phoneInput.focus();
             return false;
         }
-        if (!/^\d{11}$/.test(phoneVal)) {
-            validatePhoneLive(phoneInp);
-            alert('Phone Number Exception: Phone number must be exactly 11 digits (e.g., 09171234567).');
-            phoneInp.focus();
+
+        if (!document.getElementById('regTerms').checked) {
+            alert('Please agree to the Terms & Conditions and Privacy Policy.');
             return false;
         }
         return true;
     }
 
     function checkPasswordMatchLive() {
-        const p1 = document.getElementById('fpNewPassInput').value;
-        const p2 = document.getElementById('fpConfirmPassInput').value;
-        const fb = document.getElementById('fpMatchFeedback');
+        const password = document.getElementById('fpNewPassInput').value;
+        const confirm = document.getElementById('fpConfirmPassInput').value;
+        const feedback = document.getElementById('fpMatchFeedback');
 
-        if (!p2) {
-            fb.classList.add('d-none');
+        if (!confirm) {
+            feedback.classList.add('d-none');
             return;
         }
-
-        fb.classList.remove('d-none');
-        if (p1 === p2) {
-            fb.className = 'small mt-1 text-success fw-semibold';
-            fb.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Passwords match';
+        feedback.classList.remove('d-none');
+        if (password === confirm) {
+            feedback.className = 'auth-hint text-success';
+            feedback.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Passwords match';
         } else {
-            fb.className = 'small mt-1 text-danger fw-semibold';
-            fb.innerHTML = '<i class="bi bi-exclamation-circle-fill me-1"></i> Passwords do not match yet';
+            feedback.className = 'auth-hint text-danger';
+            feedback.innerHTML = '<i class="bi bi-exclamation-circle-fill me-1"></i> Passwords do not match yet';
         }
     }
 
     function validateResetPasswordForm() {
-        const p1 = document.getElementById('fpNewPassInput').value;
-        const p2 = document.getElementById('fpConfirmPassInput').value;
-        if (p1 !== p2) {
+        const password = document.getElementById('fpNewPassInput').value;
+        const confirm = document.getElementById('fpConfirmPassInput').value;
+        if (password !== confirm) {
             alert('New password and re-typed password must match.');
             document.getElementById('fpConfirmPassInput').focus();
             return false;
         }
         return true;
     }
+
+    updateLoginBtnText();
 </script>
 }

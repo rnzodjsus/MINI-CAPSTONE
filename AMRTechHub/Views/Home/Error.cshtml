@@ -1,0 +1,26 @@
+@{
+    ViewData["Title"] = "Something went wrong";
+}
+
+<div class="row justify-content-center py-5">
+    <div class="col-md-8 col-lg-6">
+        <div class="card border-0 shadow-sm rounded-4 text-center">
+            <div class="card-body p-4 p-md-5">
+                <span class="brand-badge mx-auto mb-3" style="width:52px;height:52px;font-size:1.4rem;">
+                    <i class="bi bi-exclamation-triangle"></i>
+                </span>
+                <h1 class="fw-800 mb-2">Something went wrong</h1>
+                <p class="text-muted mb-4">
+                    The page could not be completed. Your account and records are safe. Please try again,
+                    and if the problem continues contact AMR Tech Hub support.
+                </p>
+                <div class="d-flex justify-content-center gap-2">
+                    <a asp-action="Index" class="btn rounded-pill px-4 fw-semibold text-white" style="background-color:#0F5C54;">
+                        Back to home
+                    </a>
+                    <a asp-action="Login" class="btn btn-outline-secondary rounded-pill px-4">Sign in</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

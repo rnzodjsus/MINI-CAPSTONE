@@ -1,0 +1,63 @@
+@{
+    ViewData["Title"] = "Privacy Policy";
+}
+
+<div class="row justify-content-center py-3">
+    <div class="col-lg-9 col-xl-8">
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-body p-4 p-md-5">
+                <span class="badge rounded-pill px-3 py-2 mb-3 fw-semibold" style="background-color:#E6F4F1; color:#0F5C54;">
+                    <i class="bi bi-shield-check me-1"></i> Privacy
+                </span>
+                <h1 class="fw-800 mb-2">Privacy Policy</h1>
+                <p class="text-muted small mb-4">Last updated: December 2, 2026</p>
+
+                <h5 class="fw-bold mt-4">What we collect</h5>
+                <ul class="text-muted">
+                    <li>Account details: name, email address, mobile number, and optional address.</li>
+                    <li>Repair records: device, reported issue, service, status, quotes, payments, and technician notes.</li>
+                    <li>Activity: sign-in history, audit events, notifications, and chat messages inside the portal.</li>
+                </ul>
+
+                <h5 class="fw-bold mt-4">How we use it</h5>
+                <p class="text-muted">
+                    We use your information to create and secure your account, process repairs, send booking and
+                    payment updates, provide live ticket tracking, and keep an audit trail of account and staff actions.
+                    We do not sell your personal information.
+                </p>
+
+                <h5 class="fw-bold mt-4">How we store it</h5>
+                <p class="text-muted">
+                    Account and repair data are stored in a managed PostgreSQL database (Supabase) with encrypted
+                    connections. Passwords are stored only as salted PBKDF2 hashes; plain passwords are never stored.
+                    Session data is kept in server memory and expires after 60 minutes of inactivity.
+                </p>
+
+                <h5 class="fw-bold mt-4">Who can see your records</h5>
+                <p class="text-muted">
+                    You can see your own tickets, payments, notifications, and chat. Staff can see repair records
+                    needed to service your device. Administrators can manage accounts and review audit logs.
+                </p>
+
+                <h5 class="fw-bold mt-4">Your choices</h5>
+                <p class="text-muted">
+                    You may request account deletion by contacting us. Deactivated accounts are archived so tickets and
+                    payment history remain recoverable; you can restore your own account with the recovery form if it
+                    matches your registered details.
+                </p>
+
+                <h5 class="fw-bold mt-4">Contact</h5>
+                <p class="text-muted mb-0">
+                    Questions about this policy: support@amrtechhub.com &bull; 0917 555 0199
+                </p>
+
+                <div class="mt-4 d-flex gap-2">
+                    <a asp-action="Login" class="btn rounded-pill px-4 fw-semibold text-white" style="background-color:#0F5C54;">
+                        Back to sign in
+                    </a>
+                    <a asp-action="Index" class="btn btn-outline-secondary rounded-pill px-4">Visit website</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

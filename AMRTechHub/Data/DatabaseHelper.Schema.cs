@@ -62,7 +62,7 @@ namespace AMRTechHub.Data
                 Address varchar(250) NULL,
                 StaffPosition varchar(80) NULL,
                 PasswordHash varchar(256) NOT NULL,
-                Role varchar(20) NOT NULL CHECK (Role IN ('Customer', 'Staff')),
+                Role varchar(20) NOT NULL CHECK (Role IN ('Customer', 'Staff', 'Admin')),
                 IsActive boolean NOT NULL DEFAULT TRUE,
                 LastLoginAt timestamp NULL,
                 DeletedAt timestamp NULL,
@@ -72,11 +72,16 @@ namespace AMRTechHub.Data
                 CreatedAt timestamp NOT NULL DEFAULT (now() AT TIME ZONE 'Asia/Manila')
             );
 
+            -- Existing deployments created the table with a two-role CHECK; widen it for Admin.
+            ALTER TABLE Users DROP CONSTRAINT IF EXISTS users_role_check;
+            ALTER TABLE Users ADD CONSTRAINT users_role_check CHECK (Role IN ('Customer', 'Staff', 'Admin'));
+
             INSERT INTO Users (LastName, FirstName, MiddleName, Email, Phone, Address, StaffPosition, PasswordHash, Role) VALUES
             ('Rivera', 'Alex', 'Mendoza', 'alex.rivera@example.com', '09175550101', 'Pandi, Bulacan', NULL, '489cd5dbc708c7e541de4d7cd91ce6d0f1613573b7fc5b40d3942ccb9555cf35', 'Customer'),
             ('Santos', 'Maria', 'Cruz', 'maria.santos@example.com', '09185550102', 'Balagtas, Bulacan', NULL, '489cd5dbc708c7e541de4d7cd91ce6d0f1613573b7fc5b40d3942ccb9555cf35', 'Customer'),
             ('De Jesus', 'Isidro Renzo', 'Diongson', 'renzo@amrtechhub.com', '09175550199', 'AMR Main Branch', 'Senior Diagnostics Engineer', '8380b5f277100c3b6f7b0b15111c6c6137f1f007891a2e7113b722352c4014d0', 'Staff'),
-            ('Technician', 'AMR', 'Lead', 'staff@amrtechhub.com', '09175550200', 'AMR Main Branch', 'Lead Repair Technician', '8380b5f277100c3b6f7b0b15111c6c6137f1f007891a2e7113b722352c4014d0', 'Staff')
+            ('Technician', 'AMR', 'Lead', 'staff@amrtechhub.com', '09175550200', 'AMR Main Branch', 'Lead Repair Technician', '8380b5f277100c3b6f7b0b15111c6c6137f1f007891a2e7113b722352c4014d0', 'Staff'),
+            ('Administrator', 'AMR', NULL, 'admin@amrtechhub.com', '09170000000', 'AMR Main Branch', 'System Administrator', '6896338dc7c0ce1710ebf8b571c2c81f282902dccbde65ad27ba9ad6e167dd90', 'Admin')
             ON CONFLICT (Email) DO NOTHING;
 
             CREATE TABLE IF NOT EXISTS LoginHistory (
@@ -298,7 +303,9 @@ namespace AMRTechHub.Data
 
             INSERT INTO UserSavePoints (UserId, LastPath, LastTicketCode, LastAction, UpdatedAt)
             SELECT u.UserId,
-                   CASE WHEN u.Role = 'Staff' THEN '/Home/StaffInbox' ELSE '/Home/Index' END,
+                   CASE WHEN u.Role = 'Admin' THEN '/Home/AdminConsole'
+                        WHEN u.Role = 'Staff' THEN '/Home/StaffInbox'
+                        ELSE '/Home/Index' END,
                    NULL, 'Account created', u.CreatedAt
             FROM Users u
             WHERE NOT EXISTS (SELECT 1 FROM UserSavePoints s WHERE s.UserId = u.UserId);
