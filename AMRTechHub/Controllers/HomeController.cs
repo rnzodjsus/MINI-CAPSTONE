@@ -218,36 +218,7 @@ namespace AMRTechHub.Controllers
             return RedirectToAction("Login");
         }
 
-        // ==================== ARCHIVED ACCOUNTS, NOTIFICATIONS & CHAT ====================
-        [HttpGet]
-        public IActionResult RecoverAccounts()
-        {
-            if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
-                return RedirectToAction("Login");
-            return View(_db.GetDeletedUsers());
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public IActionResult RecoverUserAccount(int userId)
-        {
-            if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
-                return RedirectToAction("Login");
-            try
-            {
-                int staffId = HttpContext.Session.GetInt32("UserId") ?? 0;
-                string staffName = HttpContext.Session.GetString("UserName") ?? "Staff";
-                string actorRole = HttpContext.Session.GetString("UserRole") ?? "Staff";
-                var result = _db.RecoverUserAccount(userId, staffId, staffName, actorRole);
-                TempData[result.Success ? "Success" : "Error"] = result.Message;
-            }
-            catch (Exception ex)
-            {
-                TempData["Error"] = "Account recovery failed: " + ex.Message;
-            }
-            return RedirectToAction("RecoverAccounts");
-        }
-
+        // ==================== NOTIFICATIONS & CHAT ====================
         [HttpGet]
         public IActionResult Notifications(int page = 1)
         {
@@ -791,8 +762,6 @@ namespace AMRTechHub.Controllers
                     FilteredTotal = paged.Total,
                     Services = _db.GetAllServices(activeOnly: false),
                     RegisteredUsers = _db.GetAllUsers(),
-                    RecentLogins = _db.GetRecentLoginHistory(25),
-                    AuditLogs = _db.GetAuditLogs(100),
                     Devices = _db.GetAllDevices(),
                     TotalTickets = allTickets.Count,
                     ActiveRepairs = allTickets.Count(t => t.Status != "Completed" && t.Status != "Cancelled"),
@@ -802,8 +771,7 @@ namespace AMRTechHub.Controllers
                     SearchQuery = search ?? string.Empty,
                     StatusFilter = string.IsNullOrWhiteSpace(statusFilter) ? "All" : statusFilter,
                     CurrentStaffId = HttpContext.Session.GetInt32("UserId") ?? 0,
-                    StaffName = HttpContext.Session.GetString("UserName") ?? "AMR Staff",
-                    DeletedAccountCount = _db.GetDeletedUsers().Count
+                    StaffName = HttpContext.Session.GetString("UserName") ?? "AMR Staff"
                 };
 
                 return View(vm);
@@ -1020,7 +988,7 @@ namespace AMRTechHub.Controllers
                 var vm = new AdminConsoleViewModel
                 {
                     ActiveUsers = users,
-                    ArchivedUsers = _db.GetDeletedUsers(),
+                    AllTickets = allTickets,
                     Tickets = allTickets.Take(150).ToList(),
                     RecentLogins = _db.GetRecentLoginHistory(40),
                     AuditLogs = _db.GetAuditLogs(100),

@@ -189,8 +189,6 @@ namespace AMRTechHub.Models
         public List<RepairTicket> AllTickets { get; set; } = new();
         public List<RepairServiceItem> Services { get; set; } = new();
         public List<UserAccount> RegisteredUsers { get; set; } = new();
-        public List<LoginLogEntry> RecentLogins { get; set; } = new();
-        public List<AuditLogEntry> AuditLogs { get; set; } = new();
         public List<DeviceCatalogItem> Devices { get; set; } = new();
         public int TotalTickets { get; set; }
         public int ActiveRepairs { get; set; }
@@ -201,7 +199,6 @@ namespace AMRTechHub.Models
         public string StatusFilter { get; set; } = "All";
         public int CurrentStaffId { get; set; }
         public string StaffName { get; set; } = "Staff";
-        public int DeletedAccountCount { get; set; }
         public int Page { get; set; } = 1;
         public int PageSize { get; set; } = 20;
         public int FilteredTotal { get; set; }
@@ -211,8 +208,8 @@ namespace AMRTechHub.Models
     public class AdminConsoleViewModel
     {
         public List<UserAccount> ActiveUsers { get; set; } = new();
-        public List<UserAccount> ArchivedUsers { get; set; } = new();
         public List<RepairTicket> Tickets { get; set; } = new();
+        public List<RepairTicket> AllTickets { get; set; } = new();
         public List<LoginLogEntry> RecentLogins { get; set; } = new();
         public List<AuditLogEntry> AuditLogs { get; set; } = new();
         public string SearchQuery { get; set; } = string.Empty;

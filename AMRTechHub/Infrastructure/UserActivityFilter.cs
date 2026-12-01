@@ -10,7 +10,7 @@ public class UserActivityFilter : IAsyncActionFilter
 {
     private static readonly HashSet<string> ExcludedActions = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Login", "Logout", "Register", "ForgotPassword", "RecoverAccounts", "RecoverUserAccount",
+        "Login", "Logout", "Register", "ForgotPassword",
         "Notifications", "OpenNotification", "MarkNotificationRead", "MarkAllNotificationsRead",
         "ChatUpdates", "SendMessage", "SendMessageAjax", "NavbarCounts", "Error"
     };

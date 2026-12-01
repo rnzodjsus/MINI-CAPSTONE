@@ -2,21 +2,22 @@
 @{
     ViewData["Title"] = "Admin Console";
     string tab = Model.InitialTab;
-    if (tab != "users" && tab != "team" && tab != "activity") tab = "overview";
+    if (tab != "users" && tab != "team" && tab != "reports" && tab != "activity") tab = "overview";
     int totalUsers = Model.ActiveUsers.Count;
     var teamMembers = Model.ActiveUsers.Where(u => u.Role != "Customer").ToList();
+    string[] allStatuses = { "Booked", "Diagnostics", "In Repair", "Ready for Pickup", "Completed", "Cancelled" };
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
     <div>
-        <span class="badge rounded-pill px-3 py-2 mb-2 fw-semibold" style="background:#EDE9FE; color:#5B21B6;">
+        <span class="badge rounded-pill px-3 py-2 mb-2 fw-semibold" style="background:#E6F4F1; color:#0F5C54;">
             <i class="bi bi-shield-lock-fill me-1"></i> Administrator
         </span>
         <h2 class="fw-800 mb-1">System Administration</h2>
         <p class="text-muted mb-0">Manage accounts, roles, catalog access, and system activity for AMR Tech Hub.</p>
     </div>
     <div class="d-flex gap-2">
-        <a asp-action="StaffInbox" class="btn btn-outline-dark rounded-pill px-3">
+        <a asp-action="StaffInbox" class="btn btn-brand rounded-pill px-3">
             <i class="bi bi-kanban me-1"></i> Staff Workspace
         </a>
         <a asp-action="LiveTracker" class="btn btn-outline-dark rounded-pill px-3">
@@ -114,6 +115,12 @@
         </button>
     </li>
     <li class="nav-item" role="presentation">
+        <button class="nav-link @(tab == "reports" ? "active" : "")" id="tab-reports-btn"
+                data-bs-toggle="tab" data-bs-target="#pane-reports" type="button" role="tab">
+            <i class="bi bi-file-earmark-bar-graph me-1"></i> Summary Report
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
         <button class="nav-link @(tab == "activity" ? "active" : "")" id="tab-activity-btn"
                 data-bs-toggle="tab" data-bs-target="#pane-activity" type="button" role="tab">
             <i class="bi bi-journal-text me-1"></i> Activity &amp; Audit
@@ -185,8 +192,8 @@
                             <strong class="text-danger">₱@Model.PendingUnpaidAmount.ToString("N2")</strong>
                         </div>
                         <div class="d-flex justify-content-between py-2">
-                            <span class="text-muted small">Archived accounts</span>
-                            <strong>@Model.ArchivedUsers.Count</strong>
+                            <span class="text-muted small">Revenue paid</span>
+                            <strong class="text-success">₱@Model.ProjectedRevenue.ToString("N2")</strong>
                         </div>
                     </div>
                 </div>
@@ -255,7 +262,7 @@
                                                 <option value="Staff" selected="@(user.Role == "Staff" ? "selected" : null)">Staff</option>
                                                 <option value="Admin" selected="@(user.Role == "Admin" ? "selected" : null)">Admin</option>
                                             </select>
-                                            <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+                                            <button type="submit" class="btn btn-sm btn-brand-outline">Save</button>
                                         </form>
                                     </td>
                                     <td class="text-end">
@@ -265,7 +272,7 @@
                                                 <input type="hidden" name="userId" value="@user.UserId" />
                                                 <input type="text" name="newPassword" class="form-control form-control-sm"
                                                        placeholder="New password (min 6)" minlength="6" required />
-                                                <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+                                                <button type="submit" class="btn btn-sm btn-brand-outline">Save</button>
                                             </form>
                                         </details>
                                         @if (user.UserId == Model.CurrentAdminId)
@@ -275,7 +282,7 @@
                                         else
                                         {
                                             <form asp-action="DeleteUserAccount" method="post" class="d-inline-block ms-1"
-                                                  onsubmit="return confirm('Archive @user.FullName? Tickets and records are preserved and the account can be restored.');">
+                                                  onsubmit="return confirm('Deactivate @user.FullName? They will no longer be able to sign in; tickets and records are kept.');">
                                                 <input type="hidden" name="userId" value="@user.UserId" />
                                                 <button type="submit" class="btn btn-sm btn-outline-danger">Deactivate</button>
                                             </form>
@@ -286,53 +293,6 @@
                         </tbody>
                     </table>
                 </div>
-            </div>
-        </div>
-
-        <div class="card border-0 shadow-sm rounded-4">
-            <div class="card-body">
-                <h5 class="fw-bold mb-1">Archived accounts</h5>
-                <p class="text-muted small mb-3">Deactivated accounts keep their tickets, payments, and chat history. Restore them at any time.</p>
-                @if (Model.ArchivedUsers.Count == 0)
-                {
-                    <p class="text-muted small mb-0">No archived accounts.</p>
-                }
-                else
-                {
-                    <div class="table-responsive">
-                        <table class="table align-middle admin-table mb-0">
-                            <thead>
-                                <tr>
-                                    <th>Account</th>
-                                    <th>Role</th>
-                                    <th>Deleted</th>
-                                    <th>Deleted by</th>
-                                    <th class="text-end">Restore</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var user in Model.ArchivedUsers)
-                                {
-                                    <tr>
-                                        <td>
-                                            <div class="fw-semibold">@user.FullName</div>
-                                            <div class="text-muted" style="font-size:.75rem;">@user.Email</div>
-                                        </td>
-                                        <td><span class="role-badge @user.Role.ToLowerInvariant()">@user.Role</span></td>
-                                        <td class="small text-muted">@(user.DeletedAt?.ToString("MMM dd, yyyy") ?? "—")</td>
-                                        <td class="small text-muted">@(user.DeletedByStaffName ?? "—")</td>
-                                        <td class="text-end">
-                                            <form asp-action="RecoverUserAccount" method="post" class="d-inline-block">
-                                                <input type="hidden" name="userId" value="@user.UserId" />
-                                                <button type="submit" class="btn btn-sm btn-outline-success">Restore</button>
-                                            </form>
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                }
             </div>
         </div>
     </div>
@@ -428,6 +388,244 @@
         </div>
     </div>
 
+    <!-- ==================== SUMMARY REPORT ==================== -->
+    <div class="tab-pane fade @(tab == "reports" ? "show active" : "")" id="pane-reports" role="tabpanel">
+        <!-- Print-Only Official Header -->
+        <div class="print-only-header">
+            <div class="print-header-grid">
+                <div class="print-header-left">
+                    <h3 class="fw-800 mb-1" style="color:#0F5C54; letter-spacing:-0.3px;">AMR TECH HUB</h3>
+                    <div class="small text-muted">Precision Mobile &amp; Laptop Repair Services</div>
+                    <div class="small fw-semibold text-dark mt-1">Official Operations &amp; Revenue Summary Report</div>
+                </div>
+                <div class="print-header-right small">
+                    <div><strong>Generated By:</strong> @Model.CurrentAdminName</div>
+                    <div><strong>Date Printed:</strong> <span id="printTimestamp">@DateTime.Now.ToString("MMM dd, yyyy hh:mm tt")</span></div>
+                    <div><strong>Report Scope:</strong> <span id="printFilterScope">All Records</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Interactive Report Toolbar & Filters (Hidden on Print) -->
+        <div class="card border-0 shadow-sm rounded-4 p-4 mb-4 bg-white no-print">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h5 class="fw-800 mb-0"><i class="bi bi-file-earmark-spreadsheet me-2" style="color:#0F5C54;"></i>Operations &amp; Revenue Summary Report</h5>
+                    <p class="text-muted small mb-0">Filter repair records by date, bench status, or payment status, preview/download CSV, or print an official report.</p>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold rounded-3 px-3" onclick="resetReportFilters()">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i> Reset
+                    </button>
+                    <button type="button" class="btn btn-outline-dark btn-sm fw-semibold rounded-3 px-3" onclick="openCsvViewerModal()">
+                        <i class="bi bi-filetype-csv me-1"></i> View CSV
+                    </button>
+                    <button type="button" class="btn btn-outline-success btn-sm fw-semibold rounded-3 px-3" onclick="downloadSummaryCsv()">
+                        <i class="bi bi-download me-1"></i> Export CSV
+                    </button>
+                    <button type="button" class="btn btn-brand btn-sm fw-bold rounded-3 px-4" onclick="printSummaryReport()">
+                        <i class="bi bi-printer-fill me-1"></i> Print Report
+                    </button>
+                </div>
+            </div>
+
+            <div class="row g-2 align-items-end">
+                <div class="col-6 col-md-3">
+                    <label class="form-label small fw-semibold mb-1" for="repDateFrom">From Date</label>
+                    <input type="date" id="repDateFrom" class="form-control form-control-sm" onchange="applyReportFilters()" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small fw-semibold mb-1" for="repDateTo">To Date</label>
+                    <input type="date" id="repDateTo" class="form-control form-control-sm" onchange="applyReportFilters()" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small fw-semibold mb-1" for="repStatusFilter">Repair Status</label>
+                    <select id="repStatusFilter" class="form-select form-select-sm" onchange="applyReportFilters()">
+                        <option value="All">All Repair Statuses</option>
+                        @foreach (var st in allStatuses)
+                        {
+                            <option value="@st">@st</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small fw-semibold mb-1" for="repPaymentFilter">Payment Status</label>
+                    <select id="repPaymentFilter" class="form-select form-select-sm" onchange="applyReportFilters()">
+                        <option value="All">All Payment Statuses</option>
+                        <option value="Paid">Paid (Confirmed)</option>
+                        <option value="Pending Cash Verification">Pending Cash Verification</option>
+                        <option value="Unpaid">Unpaid / Partial Payment</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Report KPI Cards -->
+        <div class="row g-3 mb-4 rep-kpi-row">
+            <div class="col-6 col-lg-3">
+                <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+                    <div class="text-muted small fw-semibold">Total Tickets in Report</div>
+                    <div class="fs-3 fw-800 text-dark" id="repKpiTotal">@Model.AllTickets.Count</div>
+                    <div class="text-muted" style="font-size:0.72rem;">Filtered repair orders</div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+                    <div class="text-muted small fw-semibold">Completed Repairs</div>
+                    <div class="fs-3 fw-800 text-primary" id="repKpiCompleted">@Model.AllTickets.Count(t => t.Status == "Completed")</div>
+                    <div class="text-muted" style="font-size:0.72rem;">Finished on bench</div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+                    <div class="text-muted small fw-semibold">Confirmed Paid Revenue</div>
+                    <div class="fs-3 fw-800 text-success" id="repKpiPaidRev">₱@Model.ProjectedRevenue.ToString("N2")</div>
+                    <div class="text-muted" style="font-size:0.72rem;">Verified Paid transactions only</div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+                    <div class="text-muted small fw-semibold">Unpaid / Pending Balance</div>
+                    <div class="fs-3 fw-800 text-danger" id="repKpiUnpaidBal">₱@Model.PendingUnpaidAmount.ToString("N2")</div>
+                    <div class="text-muted" style="font-size:0.72rem;">Awaiting full settlement</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Payment Method Breakdown & Device Type Summary -->
+        <div class="row g-4 mb-4 rep-breakdown-row">
+            <div class="col-lg-6">
+                <div class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100">
+                    <h6 class="fw-800 mb-3"><i class="bi bi-wallet2 me-2 text-success"></i>Payment Method &amp; Collection Breakdown</h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle small mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Payment Channel</th>
+                                    <th class="text-center">Tickets</th>
+                                    <th class="text-end">Amount (₱)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="repPaymentBreakdownBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100">
+                    <h6 class="fw-800 mb-3"><i class="bi bi-phone-laptop me-2 text-primary"></i>Device Category &amp; Status Summary</h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle small mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Category</th>
+                                    <th class="text-center">Jobs</th>
+                                    <th class="text-center">Done</th>
+                                    <th class="text-end">Paid Revenue (₱)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="repDeviceBreakdownBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Detailed Ticket Transaction Ledger -->
+        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-800 mb-0"><i class="bi bi-table me-2" style="color:#0F5C54;"></i>Detailed Repair &amp; Payment Ledger</h6>
+                <span class="small text-muted" id="repRowCountLabel">Showing @Model.AllTickets.Count record(s)</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle small" id="summaryReportTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Ticket</th>
+                            <th>Date</th>
+                            <th>Customer</th>
+                            <th>Device &amp; Service</th>
+                            <th>Status</th>
+                            <th>Payment</th>
+                            <th class="text-end">Paid (₱)</th>
+                            <th class="text-end">Total Bill (₱)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var t in Model.AllTickets)
+                        {
+                            string normPay = t.PaymentStatus == "Paid"
+                                ? "Paid"
+                                : (t.PaymentStatus == "Pending Cash Verification" ? "Pending Cash Verification" : "Unpaid");
+                            decimal amountPaidDisplay = t.PaymentStatus == "Paid" ? t.EstimatedTotal : t.TotalPaid;
+
+                            <tr class="rep-ticket-row"
+                                data-code="@t.TicketCode"
+                                data-date="@t.CreatedAt.ToString("yyyy-MM-dd")"
+                                data-datedisplay="@t.CreatedAt.ToString("MMM dd, yyyy")"
+                                data-customer="@t.CustomerName"
+                                data-contact="@t.CustomerContact"
+                                data-devicemodel="@t.DeviceModel"
+                                data-service="@t.ServiceCategory"
+                                data-status="@t.Status"
+                                data-payment="@normPay"
+                                data-method="@(string.IsNullOrWhiteSpace(t.PaymentMethod) ? "Unassigned" : t.PaymentMethod)"
+                                data-devicetype="@t.DeviceType"
+                                data-total="@t.EstimatedTotal.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                                data-paid="@amountPaidDisplay.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                                data-cash="@t.CashTendered.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                                data-digital="@t.DigitalPaid.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)">
+                                <td class="fw-bold text-nowrap">@t.TicketCode</td>
+                                <td class="text-nowrap">@t.CreatedAt.ToString("MMM dd, yyyy")</td>
+                                <td>
+                                    <div class="fw-semibold">@t.CustomerName</div>
+                                    <div class="text-muted" style="font-size:0.72rem;">@t.CustomerContact</div>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold">@t.DeviceModel <span class="text-muted">(@t.DeviceType)</span></div>
+                                    <div class="text-muted" style="font-size:0.72rem;">@t.ServiceCategory</div>
+                                </td>
+                                <td>
+                                    <span class="badge rounded-pill @(t.Status == "Completed" ? "bg-success" : (t.Status == "Cancelled" ? "bg-danger" : "bg-dark"))">
+                                        @t.Status
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="badge rounded-pill @(t.PaymentStatus == "Paid" ? "bg-success" : (t.PaymentStatus == "Pending Cash Verification" ? "bg-warning text-dark" : "bg-danger-subtle text-danger border border-danger-subtle"))">
+                                        @(t.PaymentStatus == "Paid" ? $"Paid ({t.PaymentMethod})" : (t.PaymentStatus == "Incomplete Payment" ? "Incomplete Payment" : t.PaymentStatus))
+                                    </span>
+                                </td>
+                                <td class="text-end fw-semibold text-success text-nowrap">₱@amountPaidDisplay.ToString("N2")</td>
+                                <td class="text-end fw-bold text-nowrap">₱@t.EstimatedTotal.ToString("N2")</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot class="table-light fw-bold">
+                        <tr>
+                            <td colspan="6" class="text-end">Filtered Totals:</td>
+                            <td class="text-end text-success text-nowrap" id="repFootPaid">₱@Model.ProjectedRevenue.ToString("N2")</td>
+                            <td class="text-end text-nowrap" id="repFootTotal">₱@Model.AllTickets.Where(t => t.Status != "Cancelled").Sum(t => t.EstimatedTotal).ToString("N2")</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <!-- Print-Only Sign-Off Footer -->
+            <div class="print-only-header border-top border-bottom-0 pt-3 mt-4">
+                <div class="print-header-grid small">
+                    <div class="print-header-left">
+                        <div>Prepared By: <strong>@Model.CurrentAdminName</strong></div>
+                        <div class="text-muted mt-3">Signature: ___________________________</div>
+                    </div>
+                    <div class="print-header-right">
+                        <div>Verified By: <strong>AMR Tech Hub Management</strong></div>
+                        <div class="text-muted mt-3">Date / Stamp: ________________________</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- ==================== ACTIVITY ==================== -->
     <div class="tab-pane fade @(tab == "activity" ? "show active" : "")" id="pane-activity" role="tabpanel">
         <div class="row g-3">
@@ -504,6 +702,74 @@
     </div>
 </div>
 
+<!-- CSV PREVIEW & EXPORT MODAL -->
+<div class="modal fade no-print" id="csvPreviewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-bottom">
+                <div>
+                    <h5 class="modal-title fw-800 mb-0"><i class="bi bi-filetype-csv me-2 text-success"></i>Summary Report CSV Preview</h5>
+                    <small class="text-muted">Live CSV output matching your current report filters (<span id="csvModalRowCount">0</span> rows)</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body bg-light">
+                <ul class="nav nav-tabs mb-3" role="tablist">
+                    <li class="nav-item">
+                        <button class="nav-link active fw-semibold small" data-bs-toggle="tab" data-bs-target="#csvGridTab" type="button">
+                            <i class="bi bi-table me-1"></i> Spreadsheet Table View
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link fw-semibold small" data-bs-toggle="tab" data-bs-target="#csvRawTab" type="button">
+                            <i class="bi bi-code-slash me-1"></i> Raw CSV Text
+                        </button>
+                    </li>
+                </ul>
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="csvGridTab">
+                        <div class="table-responsive bg-white rounded-3 border p-2">
+                            <table class="table table-sm table-bordered table-striped align-middle small mb-0" id="csvPreviewGridTable">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>TicketCode</th>
+                                        <th>CreatedDate</th>
+                                        <th>CustomerName</th>
+                                        <th>CustomerContact</th>
+                                        <th>DeviceType</th>
+                                        <th>DeviceModel</th>
+                                        <th>ServiceCategory</th>
+                                        <th>RepairStatus</th>
+                                        <th>PaymentStatus</th>
+                                        <th>PaymentMethod</th>
+                                        <th class="text-end">Cash Paid (₱)</th>
+                                        <th class="text-end">Digital Paid (₱)</th>
+                                        <th class="text-end">Remaining (₱)</th>
+                                        <th class="text-end">AmountPaid_PHP</th>
+                                        <th class="text-end">TotalBill_PHP</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="csvPreviewGridBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="csvRawTab">
+                        <textarea id="csvRawTextarea" class="form-control font-monospace small bg-white" rows="12" readonly></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-top">
+                <button type="button" class="btn btn-outline-secondary btn-sm rounded-3 px-3" onclick="copyCsvToClipboard()">
+                    <i class="bi bi-clipboard me-1"></i> Copy CSV
+                </button>
+                <button type="button" class="btn btn-brand btn-sm fw-bold rounded-3 px-4" onclick="downloadSummaryCsv()">
+                    <i class="bi bi-download me-1"></i> Download .CSV File
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
 <script>
     (function () {
@@ -516,5 +782,239 @@
             });
         });
     })();
+
+    function formatPhp(num) {
+        return "₱" + Number(num || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function getFilteredReportRows() {
+        const dateFrom = document.getElementById('repDateFrom').value;
+        const dateTo = document.getElementById('repDateTo').value;
+        const statusVal = document.getElementById('repStatusFilter').value;
+        const payVal = document.getElementById('repPaymentFilter').value;
+
+        const allRows = Array.from(document.querySelectorAll('.rep-ticket-row'));
+        return allRows.filter(row => {
+            const rDate = row.dataset.date;
+            const rStatus = row.dataset.status;
+            const rPay = row.dataset.payment;
+
+            if (dateFrom && rDate < dateFrom) return false;
+            if (dateTo && rDate > dateTo) return false;
+            if (statusVal !== 'All' && rStatus !== statusVal) return false;
+            if (payVal !== 'All' && rPay !== payVal) return false;
+            return true;
+        });
+    }
+
+    function applyReportFilters() {
+        const dateFrom = document.getElementById('repDateFrom').value;
+        const dateTo = document.getElementById('repDateTo').value;
+        const statusVal = document.getElementById('repStatusFilter').value;
+        const payVal = document.getElementById('repPaymentFilter').value;
+
+        const visibleSet = new Set(getFilteredReportRows());
+        const rows = document.querySelectorAll('.rep-ticket-row');
+
+        let visibleCount = 0;
+        let completedCount = 0;
+        let confirmedPaidSum = 0;
+        let unpaidBalanceSum = 0;
+        let nonCancelledBillSum = 0;
+
+        const methodMap = {
+            'Cash (Confirmed Paid)': { count: 0, amount: 0 },
+            'E-Wallet (Confirmed Paid)': { count: 0, amount: 0 },
+            'Debit Card (Confirmed Paid)': { count: 0, amount: 0 },
+            'Pending Settlement Verification': { count: 0, amount: 0 },
+            'Unpaid / Partial Payment': { count: 0, amount: 0 }
+        };
+
+        const deviceMap = {
+            'Phone': { total: 0, completed: 0, paidRev: 0 },
+            'Laptop': { total: 0, completed: 0, paidRev: 0 }
+        };
+
+        rows.forEach(row => {
+            const show = visibleSet.has(row);
+            row.style.display = show ? '' : 'none';
+
+            if (show) {
+                const rStatus = row.dataset.status;
+                const rPay = row.dataset.payment;
+                const rMethod = row.dataset.method;
+                const rDev = row.dataset.devicetype || 'Phone';
+                const rTotal = parseFloat(row.dataset.total) || 0;
+                const rPaid = parseFloat(row.dataset.paid) || 0;
+                const rCash = parseFloat(row.dataset.cash) || 0;
+                const rDigital = parseFloat(row.dataset.digital) || 0;
+
+                visibleCount++;
+                if (rStatus === 'Completed') completedCount++;
+                if (rStatus !== 'Cancelled') {
+                    nonCancelledBillSum += rTotal;
+                    if (rPay === 'Paid') {
+                        confirmedPaidSum += rPaid;
+                    } else {
+                        unpaidBalanceSum += Math.max(0, rTotal - rPaid);
+                    }
+                }
+
+                if (!deviceMap[rDev]) deviceMap[rDev] = { total: 0, completed: 0, paidRev: 0 };
+                deviceMap[rDev].total++;
+                if (rStatus === 'Completed') deviceMap[rDev].completed++;
+                if (rStatus !== 'Cancelled' && rPay === 'Paid') deviceMap[rDev].paidRev += rPaid;
+
+                if (rStatus !== 'Cancelled') {
+                    if (rPay === 'Paid') {
+                        const methods = rMethod.split(' + ').filter(Boolean);
+                        methods.forEach(method => {
+                            const key = `${method} (Confirmed Paid)`;
+                            if (!methodMap[key]) methodMap[key] = { count: 0, amount: 0 };
+                            methodMap[key].count++;
+                            methodMap[key].amount += (rCash + rDigital) > 0 ? (method === 'Cash' ? rCash : rDigital) : rPaid;
+                        });
+                    } else if (rPay === 'Pending Cash Verification') {
+                        methodMap['Pending Settlement Verification'].count++;
+                        methodMap['Pending Settlement Verification'].amount += rPaid;
+                    } else {
+                        methodMap['Unpaid / Partial Payment'].count++;
+                        methodMap['Unpaid / Partial Payment'].amount += Math.max(0, rTotal - rPaid);
+                    }
+                }
+            }
+        });
+
+        document.getElementById('repKpiTotal').textContent = visibleCount;
+        document.getElementById('repKpiCompleted').textContent = completedCount;
+        document.getElementById('repKpiPaidRev').textContent = formatPhp(confirmedPaidSum);
+        document.getElementById('repKpiUnpaidBal').textContent = formatPhp(unpaidBalanceSum);
+        document.getElementById('repFootPaid').textContent = formatPhp(confirmedPaidSum);
+        document.getElementById('repFootTotal').textContent = formatPhp(nonCancelledBillSum);
+        document.getElementById('repRowCountLabel').textContent = `Showing ${visibleCount} record(s)`;
+
+        const payBody = document.getElementById('repPaymentBreakdownBody');
+        payBody.innerHTML = Object.entries(methodMap).map(([label, info]) => `
+            <tr>
+                <td class="fw-semibold">${label}</td>
+                <td class="text-center">${info.count}</td>
+                <td class="text-end fw-bold">${formatPhp(info.amount)}</td>
+            </tr>
+        `).join('');
+
+        const devBody = document.getElementById('repDeviceBreakdownBody');
+        devBody.innerHTML = Object.entries(deviceMap).map(([cat, info]) => `
+            <tr>
+                <td class="fw-semibold">${cat} Repairs</td>
+                <td class="text-center">${info.total}</td>
+                <td class="text-center">${info.completed}</td>
+                <td class="text-end fw-bold text-success">${formatPhp(info.paidRev)}</td>
+            </tr>
+        `).join('');
+
+        const scopeParts = [];
+        if (dateFrom || dateTo) scopeParts.push(`Date: ${dateFrom || 'Start'} to ${dateTo || 'Present'}`);
+        if (statusVal !== 'All') scopeParts.push(`Status: ${statusVal}`);
+        if (payVal !== 'All') scopeParts.push(`Payment: ${payVal}`);
+        document.getElementById('printFilterScope').textContent = scopeParts.length ? scopeParts.join(' | ') : 'All Records';
+    }
+
+    function resetReportFilters() {
+        document.getElementById('repDateFrom').value = '';
+        document.getElementById('repDateTo').value = '';
+        document.getElementById('repStatusFilter').value = 'All';
+        document.getElementById('repPaymentFilter').value = 'All';
+        applyReportFilters();
+    }
+
+    function buildCsvData() {
+        const headers = [
+            'TicketCode', 'CreatedDate', 'CustomerName', 'CustomerContact',
+            'DeviceType', 'DeviceModel', 'ServiceCategory', 'RepairStatus',
+            'PaymentStatus', 'PaymentMethod', 'AmountPaid_PHP', 'CashPaid_PHP',
+            'DigitalPaid_PHP', 'RemainingBalance_PHP', 'TotalBill_PHP'
+        ];
+        const rows = getFilteredReportRows();
+        const records = rows.map(r => ([
+            r.dataset.code || '',
+            r.dataset.date || '',
+            r.dataset.customer || '',
+            r.dataset.contact || '',
+            r.dataset.devicetype || '',
+            r.dataset.devicemodel || '',
+            r.dataset.service || '',
+            r.dataset.status || '',
+            r.dataset.payment || '',
+            r.dataset.method || '',
+            r.dataset.paid || '0.00',
+            r.dataset.cash || '0.00',
+            r.dataset.digital || '0.00',
+            Math.max(0, (parseFloat(r.dataset.total) || 0) - (parseFloat(r.dataset.paid) || 0)).toFixed(2),
+            r.dataset.total || '0.00'
+        ]));
+
+        const escapeCell = (val) => `"${String(val).replace(/"/g, '""')}"`;
+        const csvLines = [
+            headers.join(','),
+            ...records.map(rec => rec.map(escapeCell).join(','))
+        ];
+        return { headers, records, csvText: csvLines.join('\r\n') };
+    }
+
+    function openCsvViewerModal() {
+        const { records, csvText } = buildCsvData();
+        document.getElementById('csvModalRowCount').textContent = records.length;
+        document.getElementById('csvRawTextarea').value = csvText;
+
+        const tbody = document.getElementById('csvPreviewGridBody');
+        const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[char]));
+        if (records.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="15" class="text-center text-muted py-3">No records match the current report filters.</td></tr>';
+        } else {
+            tbody.innerHTML = records.map(rec => `
+                <tr>${rec.map((cell, index) => `<td class="${index >= 10 ? 'text-end' : ''}">${escapeHtml(cell)}</td>`).join('')}</tr>
+            `).join('');
+        }
+
+        const modalEl = document.getElementById('csvPreviewModal');
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+        modal.show();
+    }
+
+    function copyCsvToClipboard() {
+        const { csvText } = buildCsvData();
+        navigator.clipboard.writeText(csvText).then(() => {
+            alert('CSV report data copied to clipboard!');
+        });
+    }
+
+    function downloadSummaryCsv() {
+        const { csvText } = buildCsvData();
+        const blob = new Blob(["\uFEFF" + csvText], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        const stamp = new Date().toISOString().slice(0, 10);
+        link.href = url;
+        link.download = `AMRTechHub_SummaryReport_${stamp}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    }
+
+    function printSummaryReport() {
+        const ts = document.getElementById('printTimestamp');
+        if (ts) {
+            ts.textContent = new Date().toLocaleString('en-PH', {
+                month: 'short', day: '2-digit', year: 'numeric',
+                hour: '2-digit', minute: '2-digit'
+            });
+        }
+        window.print();
+    }
+
+    document.addEventListener('DOMContentLoaded', applyReportFilters);
 </script>
 }

@@ -243,6 +243,19 @@ body.auth-body > main.auth-stage {
 /* ===================== Admin console ===================== */
 .role-chip.admin { background: linear-gradient(135deg, #0F5C54, #0A3F39); color: #fff; }
 
+.btn-brand {
+    background: linear-gradient(135deg, #128073 0%, #0F5C54 100%);
+    border: 0;
+    color: #fff;
+    font-weight: 600;
+    box-shadow: 0 8px 18px rgba(15, 92, 84, 0.22);
+}
+
+.btn-brand:hover, .btn-brand:focus { color: #fff; filter: brightness(1.07); }
+
+.btn-brand-outline { background: #fff; border: 1px solid #0F5C54; color: #0F5C54; font-weight: 600; }
+.btn-brand-outline:hover, .btn-brand-outline:focus { background: #E6F4F1; border-color: #0A423C; color: #0A423C; }
+
 .admin-kpi { border: 1px solid #E2E8F0; border-radius: 16px; background: #fff; padding: 1rem 1.1rem; height: 100%; }
 .admin-kpi .kpi-value { font-size: 1.45rem; font-weight: 800; color: #0F172A; line-height: 1.1; }
 .admin-kpi .kpi-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; font-weight: 700; margin-top: 0.25rem; }

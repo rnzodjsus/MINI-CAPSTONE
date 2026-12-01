@@ -57,10 +57,10 @@ On first start you will see the console log the database being created and seede
 There is one sign-in form for everyone — the account's role decides which workspace opens.
 
 - **Admin (manage everything):** `admin@amrtechhub.com` / `AmrTech123!`
-  Opens the **Admin Console**: user and role management, password resets, deactivate/restore,
-  Staff/Admin account creation, sign-in history, and audit log.
+  Opens the **Admin Console**: user and role management, password resets, deactivate accounts,
+  Staff/Admin account creation, sign-in history, audit log, and the printable summary report.
 - **Staff:** `renzo@amrtechhub.com` or `staff@amrtechhub.com` / `AmrTech123!`
-  Opens the Staff Workspace (tickets, catalog, accounts, reports). Admins can open it too.
+  Opens the Staff Workspace (tickets, catalog, accounts). Admins can open it too.
 - **Customer:** `alex.rivera@example.com` or `maria.santos@example.com` / `AmrTech123!`,
   or use **Create an account** at the bottom of the sign-in page — public signup creates Customer accounts only.
 

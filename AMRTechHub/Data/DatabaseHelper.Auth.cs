@@ -10,40 +10,6 @@ namespace AMRTechHub.Data
 {
     public partial class DatabaseHelper
     {
-        public List<UserAccount> GetDeletedUsers()
-        {
-            List<UserAccount> users = new();
-            using NpgsqlConnection conn = new(_connectionString);
-            conn.Open();
-            const string sql = @"SELECT UserId, LastName, FirstName, MiddleName, FullName, Email, Phone, Address, StaffPosition, Role,
-                                        LastLoginAt, CreatedAt, DeletedAt, DeletedByStaffName
-                                 FROM Users WHERE IsActive = FALSE ORDER BY DeletedAt DESC";
-            using NpgsqlCommand cmd = new(sql, conn);
-            using NpgsqlDataReader r = cmd.ExecuteReader();
-            while (r.Read())
-            {
-                users.Add(new UserAccount
-                {
-                    UserId = r.GetInt32(0),
-                    LastName = r.GetString(1),
-                    FirstName = r.GetString(2),
-                    MiddleName = r.IsDBNull(3) ? null : r.GetString(3),
-                    FullName = r.GetString(4),
-                    Email = r.GetString(5),
-                    Phone = r.IsDBNull(6) ? null : r.GetString(6),
-                    Address = r.IsDBNull(7) ? null : r.GetString(7),
-                    StaffPosition = r.IsDBNull(8) ? null : r.GetString(8),
-                    Role = r.GetString(9),
-                    LastLoginAt = r.IsDBNull(10) ? null : r.GetDateTime(10),
-                    CreatedAt = r.GetDateTime(11),
-                    IsActive = false,
-                    DeletedAt = r.IsDBNull(12) ? null : r.GetDateTime(12),
-                    DeletedByStaffName = r.IsDBNull(13) ? null : r.GetString(13)
-                });
-            }
-            return users;
-        }
-
         public static bool IsValidName(string? name)
         {
             return !string.IsNullOrWhiteSpace(name) && Regex.IsMatch(name.Trim(), @"^[\p{L}\s]+$");
@@ -347,89 +313,16 @@ namespace AMRTechHub.Data
             }
 
             InsertAuditLog(conn, currentStaffId, staffName, actorRole, "Account Deleted", "Account", targetEmail,
-                $"Staff {staffName} deleted (archived for recovery) {targetRole} account '{targetName}' ({targetEmail}, UserId #{targetUserId}). Tickets, payments, chat, and save point were preserved.", transaction);
-            NotifyRole(conn, transaction, "Staff", "Account deleted — recovery available",
-                $"Staff {staffName} deleted {targetRole} account '{targetName}' ({targetEmail}). Restore it from Recover Accounts.",
-                "Account Deleted", "/Home/RecoverAccounts");
+                $"Staff {staffName} deactivated {targetRole} account '{targetName}' ({targetEmail}, UserId #{targetUserId}). Tickets, payments, chat, and save point were preserved.", transaction);
+            NotifyRole(conn, transaction, "Staff", "Account deactivated",
+                $"Staff {staffName} deactivated {targetRole} account '{targetName}' ({targetEmail}).",
+                "Account Deleted", "/Home/StaffInbox?tab=accounts");
             InsertNotification(conn, transaction, targetUserId, "Your account was deactivated",
-                "Your account was archived by AMR Tech Hub staff. Contact AMR Tech Hub to have it restored. Your tickets, payments, chat, and recent activity are safe.",
+                "Your account was deactivated by AMR Tech Hub staff. Contact AMR Tech Hub if you believe this was a mistake. Your tickets, payments, chat, and recent activity are safe.",
                 "Account Deleted", "/Home/Login");
             transaction.Commit();
 
-            return (true, $"Account '{targetName}' ({targetEmail}) was deleted and safely archived. Use Recover Accounts to restore it with all tickets, payments, and activity intact.");
-        }
-
-        public (bool Success, string Message, UserAccount? User) RecoverDeletedAccount(string email, string phone, string lastName, string role)
-        {
-            string cleanRole = NormalizeRole(role);
-            string cleanPhone = (phone ?? string.Empty).Trim();
-            string cleanLastName = (lastName ?? string.Empty).Trim();
-            if (!Regex.IsMatch(cleanPhone, @"^\d{11}$") || !IsValidName(cleanLastName))
-                return (false, "Enter the registered 11-digit phone number and a last name containing letters and spaces only.", null);
-
-            UserAccount? archived = GetDeletedUsers().FirstOrDefault(u =>
-                string.Equals(u.Email, email.Trim(), StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(u.Phone, cleanPhone, StringComparison.Ordinal) &&
-                string.Equals(u.LastName, cleanLastName, StringComparison.OrdinalIgnoreCase) &&
-                u.Role == cleanRole);
-            if (archived == null)
-                return (false, "No deleted account matches those details. Check the role, registered email, 11-digit phone number, and last name.", null);
-
-            return RestoreArchivedAccount(archived, null, "Self-Service Recovery", "System");
-        }
-
-        public (bool Success, string Message) RecoverUserAccount(int targetUserId, int currentStaffId, string staffName, string actorRole = "Staff")
-        {
-            UserAccount? archived = GetDeletedUsers().FirstOrDefault(u => u.UserId == targetUserId);
-            if (archived == null) return (false, "Account not found in the deleted accounts archive.");
-            var result = RestoreArchivedAccount(archived, currentStaffId, staffName, actorRole);
-            return (result.Success, result.Message);
-        }
-
-        private (bool Success, string Message, UserAccount? User) RestoreArchivedAccount(UserAccount archived, int? actorId, string actorName, string actorRole)
-        {
-            using NpgsqlConnection conn = new(_connectionString);
-            conn.Open();
-            using NpgsqlTransaction transaction = conn.BeginTransaction();
-
-            using (NpgsqlCommand restoreCmd = new(@"UPDATE Users
-                                                 SET IsActive = TRUE, DeletedAt = NULL, DeletedByStaffId = NULL, DeletedByStaffName = NULL,
-                                                     LastRecoveredAt = (now() AT TIME ZONE 'Asia/Manila')
-                                                 WHERE UserId = @UserId AND IsActive = FALSE", conn, transaction))
-            {
-                restoreCmd.Parameters.AddWithValue("@UserId", archived.UserId);
-                if (restoreCmd.ExecuteNonQuery() == 0)
-                    return (false, "Account is no longer available for recovery.", null);
-            }
-
-            string? resumePath = null;
-            using (NpgsqlCommand saveCmd = new("SELECT LastPath FROM UserSavePoints WHERE UserId = @UserId LIMIT 1", conn, transaction))
-            {
-                saveCmd.Parameters.AddWithValue("@UserId", archived.UserId);
-                object? result = saveCmd.ExecuteScalar();
-                if (result != null && result != DBNull.Value) resumePath = result.ToString();
-            }
-
-            RecordLoginEvent(conn, archived.UserId, archived.Email, archived.Role, "AccountRecovered", transaction);
-            InsertAuditLog(conn, actorId ?? archived.UserId, actorName, actorRole, "Account Recovered", "Account", archived.Email,
-                $"Recovered {archived.Role} account '{archived.FullName}' ({archived.Email}). Original UserId, tickets, payments, chat, and recent-activity save point were restored.", transaction);
-            InsertNotification(conn, transaction, archived.UserId, "Account recovered successfully",
-                string.IsNullOrEmpty(resumePath)
-                    ? "Your account and saved records have been restored."
-                    : "Your account and saved records have been restored. You have been returned to your last saved activity.",
-                "Account", resumePath);
-            if (archived.Role == "Customer")
-                NotifyRole(conn, transaction, "Staff", "Deleted account recovered",
-                    $"Customer '{archived.FullName}' ({archived.Email}) was restored with tickets, payments, chat, and activity intact.",
-                    "Account", "/Home/StaffInbox?tab=accounts");
-
-            transaction.Commit();
-            archived.IsActive = true;
-            archived.DeletedAt = null;
-            archived.DeletedByStaffName = null;
-            archived.LastRecoveredAt = DateTime.Now;
-            archived.ResumePath = resumePath;
-            return (true, $"Account '{archived.FullName}' recovered successfully. All saved records and the last activity save point were restored.", archived);
+            return (true, $"Account '{targetName}' ({targetEmail}) was deactivated. Their tickets, payments, and activity remain on record.");
         }
 
         public List<UserAccount> GetAllUsers()
