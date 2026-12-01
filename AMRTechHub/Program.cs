@@ -9,10 +9,11 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Deployment override: set AMRTECHHUB_DB, DATABASE_URL, or the standard
 // ConnectionStrings__DefaultConnection environment variable on the host.
-string? dbOverride = Environment.GetEnvironmentVariable("AMRTECHHUB_DB")
-    ?? Environment.GetEnvironmentVariable("DATABASE_URL");
-if (!string.IsNullOrWhiteSpace(dbOverride))
-    builder.Configuration["ConnectionStrings:DefaultConnection"] = NormalizeConnectionString(dbOverride);
+string? dbValue = Environment.GetEnvironmentVariable("AMRTECHHUB_DB")
+    ?? Environment.GetEnvironmentVariable("DATABASE_URL")
+    ?? builder.Configuration.GetConnectionString("DefaultConnection");
+if (!string.IsNullOrWhiteSpace(dbValue))
+    builder.Configuration["ConnectionStrings:DefaultConnection"] = NormalizeConnectionString(dbValue);
 
 builder.Services.AddScoped<DatabaseHelper>();
 builder.Services.AddScoped<UserActivityFilter>();

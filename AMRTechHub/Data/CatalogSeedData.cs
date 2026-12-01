@@ -215,7 +215,7 @@ namespace AMRTechHub.Data
             sb.Append("WHERE d.DeviceType = v.DeviceType AND d.Brand = v.Brand AND d.ModelName = v.ModelName);");
 
             sb.Append("INSERT INTO RepairServices (ServiceName, DeviceCategory, BrandScope, Description, BasePrice, TurnaroundEstimate, WarrantyDays, IsActive) ");
-            sb.Append("SELECT v.ServiceName, v.DeviceCategory, v.BrandScope, v.Description, v.BasePrice, v.TurnaroundEstimate, v.WarrantyDays, 1 FROM (VALUES ");
+            sb.Append("SELECT v.ServiceName, v.DeviceCategory, v.BrandScope, v.Description, v.BasePrice, v.TurnaroundEstimate, v.WarrantyDays, TRUE FROM (VALUES ");
             for (int i = 0; i < Services.Length; i++)
             {
                 if (i > 0) sb.Append(", ");
