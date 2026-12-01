@@ -1,6 +1,10 @@
 # How to run AMR Tech Hub
 
-You need two things: **this folder** and **one free Postgres database** (Supabase).
+**Live link (works on any device): <https://amr-tech-hub-zy3e.onrender.com>**
+
+The free server sleeps after ~15 minutes idle, so the first visit after a break can take 30–60 seconds to wake.
+
+You can also run it on this PC. You need two things: **this folder** and **one free Postgres database** (Supabase).
 The app creates every table, index, and the demo data by itself on first start — there is no SQL script to import.
 
 ---
