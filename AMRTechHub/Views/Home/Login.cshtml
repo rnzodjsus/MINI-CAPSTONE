@@ -2,7 +2,6 @@
     ViewData["Title"] = "Sign In";
     Layout = "_AuthLayout";
     var preEmail = TempData["RegisteredEmail"]?.ToString() ?? "";
-    var preRole = TempData["RegisteredRole"]?.ToString() ?? "Customer";
     var showForgot = TempData["ShowForgotPassword"]?.ToString() == "true";
     var showCreate = TempData["ShowCreateAccount"]?.ToString() == "true";
 }
@@ -13,9 +12,6 @@
             <div class="auth-art-top">
                 <a class="auth-logo" asp-controller="Home" asp-action="Index">
                     AMR<span class="auth-logo-dot"></span>
-                </a>
-                <a class="auth-back" asp-controller="Home" asp-action="Index">
-                    Back to website <i class="bi bi-arrow-right"></i>
                 </a>
             </div>
             <div class="auth-art-caption">
@@ -32,35 +28,16 @@
 
     <section class="auth-panel">
         <div class="auth-mobile-bar">
-            <a class="auth-logo auth-logo-dark" asp-controller="Home" asp-action="Index">AMR<span class="auth-logo-dot"></span></a>
-            <a class="auth-back auth-back-dark" asp-controller="Home" asp-action="Index">Website <i class="bi bi-arrow-right"></i></a>
+            <a class="auth-logo" asp-controller="Home" asp-action="Index">AMR<span class="auth-logo-dot"></span></a>
         </div>
 
         <!-- ============ SIGN IN ============ -->
         <div id="signInSection" class="auth-state @(showCreate || showForgot ? "d-none" : "")">
+            <span class="auth-eyebrow"><i class="bi bi-shield-check"></i> AMR Tech Hub Portal</span>
             <h1 class="auth-title">Sign in to your account</h1>
-            <p class="auth-sub">New to AMR Tech Hub?
-                <button type="button" class="auth-link" onclick="showCreateAccount()">Create an account</button>
-            </p>
+            <p class="auth-sub">Use the email and password issued to you for AMR Tech Hub.</p>
 
             <form asp-action="Login" method="post" class="auth-form">
-                <div class="auth-field">
-                    <label class="auth-label">Sign in as</label>
-                    <div class="auth-segment" role="radiogroup" aria-label="Account type">
-                        <input type="radio" class="btn-check" name="role" id="loginRoleCust" value="Customer"
-                               checked="@(preRole == "Customer" ? "checked" : null)" onchange="updateLoginBtnText()">
-                        <label class="auth-segment-item" for="loginRoleCust"><i class="bi bi-person"></i> Customer</label>
-
-                        <input type="radio" class="btn-check" name="role" id="loginRoleStaff" value="Staff"
-                               checked="@(preRole == "Staff" ? "checked" : null)" onchange="updateLoginBtnText()">
-                        <label class="auth-segment-item" for="loginRoleStaff"><i class="bi bi-person-badge"></i> Staff</label>
-
-                        <input type="radio" class="btn-check" name="role" id="loginRoleAdmin" value="Admin"
-                               checked="@(preRole == "Admin" ? "checked" : null)" onchange="updateLoginBtnText()">
-                        <label class="auth-segment-item" for="loginRoleAdmin"><i class="bi bi-shield-lock"></i> Admin</label>
-                    </div>
-                </div>
-
                 <div class="auth-field">
                     <label class="auth-label" for="loginEmailInput">Email</label>
                     <input type="email" name="email" id="loginEmailInput" class="auth-input"
@@ -78,9 +55,8 @@
                     </div>
                 </div>
 
-                <div class="auth-row-between">
+                <div class="auth-row-between auth-row-end">
                     <button type="button" class="auth-link" onclick="showForgotPassword()">Forgot password?</button>
-                    <a class="auth-link" asp-controller="Home" asp-action="RecoverAccount">Recover deleted account</a>
                 </div>
 
                 <button type="submit" id="loginSubmitBtn" class="auth-submit">
@@ -105,10 +81,18 @@
                 <a asp-controller="Home" asp-action="Terms">Terms &amp; Conditions</a> and
                 <a asp-controller="Home" asp-action="Privacy">Privacy Policy</a>.
             </p>
+
+            <div class="auth-switch">
+                <p>Don&rsquo;t have an account yet?</p>
+                <button type="button" class="auth-switch-btn" onclick="showCreateAccount()">
+                    <i class="bi bi-person-plus"></i> Create an account
+                </button>
+            </div>
         </div>
 
         <!-- ============ CREATE ACCOUNT ============ -->
         <div id="createAccountSection" class="auth-state @(showCreate ? "" : "d-none")">
+            <span class="auth-eyebrow"><i class="bi bi-person-plus"></i> New customer</span>
             <h1 class="auth-title">Create an account</h1>
             <p class="auth-sub">Already have an account?
                 <button type="button" class="auth-link" onclick="showSignIn()">Log in</button>
@@ -181,44 +165,18 @@
                 </button>
             </form>
 
-            <div class="auth-divider"><span>Or register with</span></div>
-            <div class="auth-social">
-                <button type="button" class="auth-social-btn" onclick="socialNotice('Google')">
-                    <i class="bi bi-google"></i> Google
-                </button>
-                <button type="button" class="auth-social-btn" onclick="socialNotice('Apple')">
-                    <i class="bi bi-apple"></i> Apple
-                </button>
-            </div>
-
             <p class="auth-legal">Staff and Admin accounts are created by an Administrator from the Admin Console.</p>
         </div>
 
         <!-- ============ RESET PASSWORD ============ -->
         <div id="forgotPasswordSection" class="auth-state @(showForgot ? "" : "d-none")">
+            <span class="auth-eyebrow"><i class="bi bi-key"></i> Password reset</span>
             <h1 class="auth-title">Reset your password</h1>
             <p class="auth-sub">Enter your registered email and choose a new password.
                 <button type="button" class="auth-link" onclick="showSignIn()">Back to sign in</button>
             </p>
 
             <form asp-action="ForgotPassword" method="post" class="auth-form" onsubmit="return validateResetPasswordForm()">
-                <div class="auth-field">
-                    <label class="auth-label">Account type</label>
-                    <div class="auth-segment" role="radiogroup" aria-label="Account type">
-                        <input type="radio" class="btn-check" name="role" id="fpRoleCust" value="Customer"
-                               checked="@(preRole == "Customer" ? "checked" : null)">
-                        <label class="auth-segment-item" for="fpRoleCust"><i class="bi bi-person"></i> Customer</label>
-
-                        <input type="radio" class="btn-check" name="role" id="fpRoleStaff" value="Staff"
-                               checked="@(preRole == "Staff" ? "checked" : null)">
-                        <label class="auth-segment-item" for="fpRoleStaff"><i class="bi bi-person-badge"></i> Staff</label>
-
-                        <input type="radio" class="btn-check" name="role" id="fpRoleAdmin" value="Admin"
-                               checked="@(preRole == "Admin" ? "checked" : null)">
-                        <label class="auth-segment-item" for="fpRoleAdmin"><i class="bi bi-shield-lock"></i> Admin</label>
-                    </div>
-                </div>
-
                 <div class="auth-field">
                     <label class="auth-label" for="fpEmailInput">Registered email</label>
                     <input type="email" name="email" id="fpEmailInput" class="auth-input"
@@ -318,20 +276,8 @@
     function showForgotPassword() {
         const typedEmail = document.getElementById('loginEmailInput').value.trim();
         if (typedEmail) document.getElementById('fpEmailInput').value = typedEmail;
-        const staff = document.getElementById('loginRoleStaff');
-        const admin = document.getElementById('loginRoleAdmin');
-        const target = admin && admin.checked ? 'fpRoleAdmin' : (staff && staff.checked ? 'fpRoleStaff' : 'fpRoleCust');
-        document.getElementById(target).checked = true;
         showState('forgotPasswordSection');
         document.getElementById('fpNewPassInput').focus();
-    }
-
-    function updateLoginBtnText() {
-        const role = document.getElementById('loginRoleAdmin').checked ? 'Admin'
-            : document.getElementById('loginRoleStaff').checked ? 'Staff' : 'Customer';
-        const button = document.getElementById('loginSubmitBtn');
-        const label = role === 'Admin' ? 'Enter Admin Console' : role === 'Staff' ? 'Enter Staff Portal' : 'Sign in';
-        button.innerHTML = '<span>' + label + '</span> <i class="bi bi-arrow-right"></i>';
     }
 
     function togglePass(id) {
@@ -442,7 +388,5 @@
         }
         return true;
     }
-
-    updateLoginBtnText();
 </script>
 }

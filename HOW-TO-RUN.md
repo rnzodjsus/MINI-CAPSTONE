@@ -54,7 +54,7 @@ On first start you will see the console log the database being created and seede
 
 ## 4. Log in
 
-The sign-in page has three tabs: **Customer**, **Staff**, and **Admin**. Pick the tab that matches the account.
+There is one sign-in form for everyone — the account's role decides which workspace opens.
 
 - **Admin (manage everything):** `admin@amrtechhub.com` / `AmrTech123!`
   Opens the **Admin Console**: user and role management, password resets, deactivate/restore,
@@ -62,7 +62,7 @@ The sign-in page has three tabs: **Customer**, **Staff**, and **Admin**. Pick th
 - **Staff:** `renzo@amrtechhub.com` or `staff@amrtechhub.com` / `AmrTech123!`
   Opens the Staff Workspace (tickets, catalog, accounts, reports). Admins can open it too.
 - **Customer:** `alex.rivera@example.com` or `maria.santos@example.com` / `AmrTech123!`,
-  or use **Create account** on the sign-in page — public signup creates Customer accounts only.
+  or use **Create an account** at the bottom of the sign-in page — public signup creates Customer accounts only.
 
 If a seeded account rejects the password, open **Supabase → SQL Editor** and run
 [`SQL-set-demo-passwords.sql`](file:///C:/Users/cabuh/Documents/Qoder/2026-11-30/deb1f5b4/SQL-set-demo-passwords.sql) once.
@@ -89,7 +89,7 @@ For a public link that works on any network, deploy it once — see [README-DEPL
 |---|---|
 | Console: `Database initialization note: ...` | The connection string is wrong. Check host, password, and that you used the **Session pooler** string. The app still starts, but login will fail. |
 | Login says invalid password for a demo account | Run `SQL-set-demo-passwords.sql` in the Supabase SQL Editor (only needed once). |
-| Admin tab says invalid credentials | Make sure you picked the **Admin** tab, not Staff, for `admin@amrtechhub.com`. |
+| Signed in but landed in the wrong workspace | The portal follows the account's stored role: Admin → Admin Console, Staff → Staff Workspace, Customer → repair portal. Check which account was used. |
 | `dotnet` not recognised | Use Visual Studio instead of the command line. |
 | Supabase project "paused" | Free projects pause after ~1 week idle — open the dashboard and click **Restore**. |
 | Page loads but styling is missing | Bootstrap comes from a CDN; check the internet connection. |

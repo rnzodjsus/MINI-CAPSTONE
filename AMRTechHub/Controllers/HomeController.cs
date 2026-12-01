@@ -56,10 +56,8 @@ namespace AMRTechHub.Controllers
         }
 
         [HttpPost]
-        public IActionResult Login(string email, string password, string role)
+        public IActionResult Login(string email, string password)
         {
-            string cleanRole = DatabaseHelper.NormalizeRole(role);
-
             if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
             {
                 TempData["Error"] = "Please enter both email and password.";
@@ -68,19 +66,17 @@ namespace AMRTechHub.Controllers
 
             try
             {
-                UserAccount? user = _db.AuthenticateUser(email, password, cleanRole);
+                // The account's stored role decides the portal; there is no role picker.
+                UserAccount? user = _db.AuthenticateUser(email, password);
                 if (user == null)
                 {
-                    TempData["Error"] = $"Invalid {cleanRole} credentials. Verify your role and password.";
+                    TempData["Error"] = "Invalid email or password.";
                     TempData["RegisteredEmail"] = email.Trim();
-                    TempData["RegisteredRole"] = cleanRole;
                     return View();
                 }
 
                 SignInUser(user);
-                TempData["Success"] = string.IsNullOrEmpty(user.ResumePath)
-                    ? $"Welcome back, {user.FullName} ({user.Role})!"
-                    : $"Welcome back, {user.FullName}! Your recovered account has been returned to your last saved activity.";
+                TempData["Success"] = $"Welcome back, {user.FullName} ({user.Role})!";
 
                 return string.IsNullOrEmpty(user.ResumePath)
                     ? Redirect(DatabaseHelper.DefaultPortalPath(user.Role))
@@ -148,7 +144,6 @@ namespace AMRTechHub.Controllers
 
                 TempData["Success"] = "You've created an account! Sign in below to confirm your account and enter the repair portal.";
                 TempData["RegisteredEmail"] = result.User.Email;
-                TempData["RegisteredRole"] = cleanRole;
 
                 return RedirectToAction("Login");
             }
@@ -162,16 +157,13 @@ namespace AMRTechHub.Controllers
         }
 
         [HttpPost]
-        public IActionResult ForgotPassword(string email, string role, string newPassword, string confirmPassword)
+        public IActionResult ForgotPassword(string email, string newPassword, string confirmPassword)
         {
-            string cleanRole = DatabaseHelper.NormalizeRole(role);
-
             if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(newPassword) || string.IsNullOrWhiteSpace(confirmPassword))
             {
                 TempData["Error"] = "Please enter your email, new password, and confirm your new password.";
                 TempData["ShowForgotPassword"] = "true";
                 TempData["RegisteredEmail"] = email?.Trim() ?? string.Empty;
-                TempData["RegisteredRole"] = cleanRole;
                 return RedirectToAction("Login");
             }
 
@@ -180,7 +172,6 @@ namespace AMRTechHub.Controllers
                 TempData["Error"] = "New password must be at least 6 characters long.";
                 TempData["ShowForgotPassword"] = "true";
                 TempData["RegisteredEmail"] = email.Trim();
-                TempData["RegisteredRole"] = cleanRole;
                 return RedirectToAction("Login");
             }
 
@@ -189,25 +180,22 @@ namespace AMRTechHub.Controllers
                 TempData["Error"] = "New password and re-typed password do not match.";
                 TempData["ShowForgotPassword"] = "true";
                 TempData["RegisteredEmail"] = email.Trim();
-                TempData["RegisteredRole"] = cleanRole;
                 return RedirectToAction("Login");
             }
 
             try
             {
-                var result = _db.ResetUserPassword(email, cleanRole, newPassword);
+                var result = _db.ResetUserPassword(email, null, newPassword);
                 if (!result.Success)
                 {
                     TempData["Error"] = result.Message;
                     TempData["ShowForgotPassword"] = "true";
                     TempData["RegisteredEmail"] = email.Trim();
-                    TempData["RegisteredRole"] = cleanRole;
                     return RedirectToAction("Login");
                 }
 
                 TempData["Success"] = result.Message;
                 TempData["RegisteredEmail"] = email.Trim();
-                TempData["RegisteredRole"] = cleanRole;
                 return RedirectToAction("Login");
             }
             catch (Exception ex)
@@ -230,37 +218,7 @@ namespace AMRTechHub.Controllers
             return RedirectToAction("Login");
         }
 
-        // ==================== ACCOUNT RECOVERY, NOTIFICATIONS & CHAT ====================
-        [HttpGet]
-        public IActionResult RecoverAccount()
-        {
-            return View();
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public IActionResult RecoverAccount(string email, string phone, string lastName, string role)
-        {
-            try
-            {
-                var result = _db.RecoverDeletedAccount(email, phone, lastName, role);
-                if (!result.Success || result.User == null)
-                {
-                    TempData["Error"] = result.Message;
-                    return RedirectToAction("RecoverAccount");
-                }
-
-                SignInUser(result.User);
-                TempData["Success"] = result.Message;
-                return ResumeOrEnterPortal(result.User);
-            }
-            catch (Exception ex)
-            {
-                TempData["Error"] = "Account recovery failed: " + ex.Message;
-                return RedirectToAction("RecoverAccount");
-            }
-        }
-
+        // ==================== ARCHIVED ACCOUNTS, NOTIFICATIONS & CHAT ====================
         [HttpGet]
         public IActionResult RecoverAccounts()
         {

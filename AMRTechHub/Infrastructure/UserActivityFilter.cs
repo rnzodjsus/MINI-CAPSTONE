@@ -10,7 +10,7 @@ public class UserActivityFilter : IAsyncActionFilter
 {
     private static readonly HashSet<string> ExcludedActions = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Login", "Logout", "Register", "ForgotPassword", "RecoverAccount", "RecoverAccounts", "RecoverUserAccount",
+        "Login", "Logout", "Register", "ForgotPassword", "RecoverAccounts", "RecoverUserAccount",
         "Notifications", "OpenNotification", "MarkNotificationRead", "MarkAllNotificationsRead",
         "ChatUpdates", "SendMessage", "SendMessageAjax", "NavbarCounts", "Error"
     };
@@ -38,8 +38,8 @@ public class UserActivityFilter : IAsyncActionFilter
                 {
                     context.HttpContext.Session.Clear();
                     services.GetRequiredService<ITempDataDictionaryFactory>().GetTempData(context.HttpContext)["Error"] =
-                        "This account was deleted by staff. Use Recover deleted account to restore it with all saved records intact.";
-                    context.Result = new RedirectToActionResult("RecoverAccount", "Home", null);
+                        "This account has been deactivated by an administrator. Contact AMR Tech Hub to restore it.";
+                    context.Result = new RedirectToActionResult("Login", "Home", null);
                     return;
                 }
 

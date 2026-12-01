@@ -50,10 +50,10 @@ namespace AMRTechHub.Data
         }
 
         // ==================== AUTHENTICATION & LOGIN STORAGE ====================
-        public (bool Success, string Message) ResetUserPassword(string email, string role, string newPassword)
+        public (bool Success, string Message) ResetUserPassword(string email, string? role, string newPassword)
         {
             EnsureDatabaseInitialized();
-            string cleanRole = NormalizeRole(role);
+            string? cleanRole = string.IsNullOrWhiteSpace(role) ? null : NormalizeRole(role);
             string hashed = PasswordHashing.Hash(newPassword);
 
             using NpgsqlConnection conn = new(_connectionString);
@@ -61,23 +61,27 @@ namespace AMRTechHub.Data
 
             int? userId = null;
             string userName = email.Trim();
-            using (NpgsqlCommand findCmd = new("SELECT UserId, FullName FROM Users WHERE LOWER(Email) = LOWER(@Email) AND Role = @Role AND IsActive = TRUE", conn))
+            string actualRole = cleanRole ?? "Unknown";
+            string findSql = "SELECT UserId, FullName, Role FROM Users WHERE LOWER(Email) = LOWER(@Email) AND IsActive = TRUE"
+                + (cleanRole != null ? " AND Role = @Role" : "");
+            using (NpgsqlCommand findCmd = new(findSql, conn))
             {
                 findCmd.Parameters.AddWithValue("@Email", email.Trim());
-                findCmd.Parameters.AddWithValue("@Role", cleanRole);
+                if (cleanRole != null) findCmd.Parameters.AddWithValue("@Role", cleanRole);
                 using NpgsqlDataReader r = findCmd.ExecuteReader();
                 if (r.Read())
                 {
                     userId = r.GetInt32(0);
                     userName = r.GetString(1);
+                    actualRole = r.GetString(2);
                 }
             }
 
             if (!userId.HasValue)
             {
-                InsertAuditLog(conn, null, email.Trim(), cleanRole, "Password Reset Failed", "Account", email.Trim(),
-                    $"Password reset attempted for non-existent {cleanRole} account ({email.Trim()}).");
-                return (false, $"No active {cleanRole} account found with email '{email.Trim()}'. Check the role tab and email address.");
+                InsertAuditLog(conn, null, email.Trim(), actualRole, "Password Reset Failed", "Account", email.Trim(),
+                    $"Password reset attempted for non-existent account ({email.Trim()}).");
+                return (false, $"No active account found with email '{email.Trim()}'.");
             }
 
             using (NpgsqlCommand updCmd = new("UPDATE Users SET PasswordHash = @PasswordHash WHERE UserId = @UserId", conn))
@@ -87,10 +91,10 @@ namespace AMRTechHub.Data
                 updCmd.ExecuteNonQuery();
             }
 
-            RecordLoginEvent(conn, userId.Value, email.Trim(), cleanRole, "PasswordReset");
-            InsertAuditLog(conn, userId.Value, userName, cleanRole, "Password Reset", "Account", email.Trim(),
+            RecordLoginEvent(conn, userId.Value, email.Trim(), actualRole, "PasswordReset");
+            InsertAuditLog(conn, userId.Value, userName, actualRole, "Password Reset", "Account", email.Trim(),
                 $"Account password updated for {userName} ({email.Trim()}).");
-            return (true, $"Password updated successfully for {email.Trim()} ({cleanRole})! Sign in with your new password.");
+            return (true, $"Password updated successfully for {email.Trim()}! Sign in with your new password.");
         }
 
         private void RecordLoginEvent(NpgsqlConnection conn, int? userId, string email, string role, string status, NpgsqlTransaction? transaction = null)
@@ -105,7 +109,7 @@ namespace AMRTechHub.Data
             logCmd.ExecuteNonQuery();
         }
 
-        public UserAccount? AuthenticateUser(string email, string password, string role)
+        public UserAccount? AuthenticateUser(string email, string password, string? role = null)
         {
             EnsureDatabaseInitialized();
             using NpgsqlConnection conn = new(_connectionString);
@@ -117,15 +121,15 @@ namespace AMRTechHub.Data
                                     u.PasswordHash
                              FROM Users u
                              WHERE LOWER(u.Email) = LOWER(@Email)
-                               AND u.Role = @Role
-                               AND u.IsActive = TRUE";
+                               AND u.IsActive = TRUE"
+                             + (role != null ? " AND u.Role = @Role" : "");
 
             UserAccount? matched = null;
             string? storedHash = null;
             using (NpgsqlCommand cmd = new(query, conn))
             {
                 cmd.Parameters.AddWithValue("@Email", email.Trim());
-                cmd.Parameters.AddWithValue("@Role", role);
+                if (role != null) cmd.Parameters.AddWithValue("@Role", role);
 
                 using NpgsqlDataReader reader = cmd.ExecuteReader();
                 if (reader.Read())
@@ -187,15 +191,16 @@ namespace AMRTechHub.Data
                 upd.Parameters.AddWithValue("@Id", matched.UserId);
                 upd.Parameters.AddWithValue("@ClearRecovery", !string.IsNullOrEmpty(matched.ResumePath));
                 upd.ExecuteNonQuery();
-                RecordLoginEvent(conn, matched.UserId, email, role, "Success");
+                RecordLoginEvent(conn, matched.UserId, email, matched.Role, "Success");
                 InsertAuditLog(conn, matched.UserId, matched.FullName, matched.Role, "User Sign-In", "Session", matched.Email,
                     $"{matched.Role} signed in successfully ({matched.Email}).");
             }
             else
             {
-                RecordLoginEvent(conn, null, email, role, "Failed");
-                InsertAuditLog(conn, null, email.Trim(), role, "Failed Sign-In", "Session", email.Trim(),
-                    $"Failed {role} sign-in attempt for {email.Trim()}.");
+                string failedRole = role ?? "Unknown";
+                RecordLoginEvent(conn, null, email, failedRole, "Failed");
+                InsertAuditLog(conn, null, email.Trim(), failedRole, "Failed Sign-In", "Session", email.Trim(),
+                    $"Failed sign-in attempt for {email.Trim()}.");
             }
 
             return matched;
@@ -233,7 +238,7 @@ namespace AMRTechHub.Data
                 int exists = Convert.ToInt32(checkCmd.ExecuteScalar());
                 if (exists > 0)
                 {
-                    return (false, "An account with this email already exists. If it was deleted, use 'Recover deleted account' on the sign-in page to restore it with its tickets, payments, and activity.", null);
+                    return (false, "An account with this email already exists. Try signing in instead, or contact AMR Tech Hub if you need help with this account.", null);
                 }
             }
 
@@ -346,9 +351,9 @@ namespace AMRTechHub.Data
             NotifyRole(conn, transaction, "Staff", "Account deleted — recovery available",
                 $"Staff {staffName} deleted {targetRole} account '{targetName}' ({targetEmail}). Restore it from Recover Accounts.",
                 "Account Deleted", "/Home/RecoverAccounts");
-            InsertNotification(conn, transaction, targetUserId, "Your account was deleted",
-                "Your account was archived by staff. Use Recover deleted account with your email, phone, and last name. Your tickets, payments, chat, and recent activity are safe.",
-                "Account Deleted", "/Home/RecoverAccount");
+            InsertNotification(conn, transaction, targetUserId, "Your account was deactivated",
+                "Your account was archived by AMR Tech Hub staff. Contact AMR Tech Hub to have it restored. Your tickets, payments, chat, and recent activity are safe.",
+                "Account Deleted", "/Home/Login");
             transaction.Commit();
 
             return (true, $"Account '{targetName}' ({targetEmail}) was deleted and safely archived. Use Recover Accounts to restore it with all tickets, payments, and activity intact.");
