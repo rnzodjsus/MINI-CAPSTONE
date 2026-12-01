@@ -1,0 +1,76 @@
+@model AMRTechHub.Models.NotificationCenterViewModel
+@{
+    ViewData["Title"] = "Notifications - AMR Tech Hub";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-800 mb-0"><i class="bi bi-bell me-2" style="color:#0F5C54;"></i>Notifications</h2>
+        <p class="text-muted small mb-0">Booking, repair, payment, account, and chat updates in one place.</p>
+    </div>
+    @if (Model.UnreadCount > 0)
+    {
+        <form asp-action="MarkAllNotificationsRead" method="post">
+            <button type="submit" class="btn btn-outline-dark rounded-pill px-3 fw-semibold">
+                <i class="bi bi-check2-all me-1"></i> Mark all as read
+            </button>
+        </form>
+    }
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 p-3 p-md-4 bg-white">
+    @if (!Model.Notifications.Any())
+    {
+        <div class="text-center py-5">
+            <i class="bi bi-bell-slash fs-1 text-muted"></i>
+            <h5 class="fw-bold mt-3 mb-1">You're all caught up</h5>
+            <p class="text-muted small">New account, repair, payment, and chat notifications will appear here.</p>
+        </div>
+    }
+    else
+    {
+        <div class="list-group list-group-flush">
+            @foreach (var notification in Model.Notifications)
+            {
+                string icon = notification.Category switch
+                {
+                    "Chat" => "bi-chat-dots",
+                    "Booking" or "Repair Update" => "bi-tools",
+                    "Payment" => "bi-wallet2",
+                    "Account Deleted" => "bi-trash",
+                    "Account" => "bi-person-check",
+                    _ => "bi-info-circle"
+                };
+                <a asp-action="OpenNotification" asp-route-id="@notification.NotificationId"
+                   class="list-group-item list-group-item-action rounded-3 mb-2 border @(notification.IsRead ? "" : "bg-success-subtle border-success")">
+                    <div class="d-flex gap-3">
+                        <span class="brand-badge flex-shrink-0" style="width:36px;height:36px;"><i class="bi @icon"></i></span>
+                        <div class="flex-grow-1">
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <span class="fw-bold small">@notification.Title</span>
+                                @if (!notification.IsRead)
+                                {
+                                    <span class="badge bg-success rounded-pill">New</span>
+                                }
+                            </div>
+                            <div class="small text-dark mt-1">@notification.Message</div>
+                            <div class="text-muted mt-1" style="font-size:0.72rem;">
+                                @notification.Category &bull; @notification.CreatedAt.ToString("MMM dd, yyyy hh:mm tt")
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            }
+        </div>
+        @if (Model.TotalPages > 1)
+        {
+            <nav class="d-flex justify-content-between align-items-center mt-3" aria-label="Notification pages">
+                <a class="btn btn-sm btn-outline-secondary rounded-pill px-3 @(Model.Page <= 1 ? "disabled" : "")"
+                   asp-action="Notifications" asp-route-page="@(Model.Page - 1)">Previous</a>
+                <span class="small text-muted">Page @Model.Page of @Model.TotalPages &bull; @Model.TotalCount total</span>
+                <a class="btn btn-sm btn-outline-secondary rounded-pill px-3 @(Model.Page >= Model.TotalPages ? "disabled" : "")"
+                   asp-action="Notifications" asp-route-page="@(Model.Page + 1)">Next</a>
+            </nav>
+        }
+    }
+</div>

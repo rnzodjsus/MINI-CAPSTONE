@@ -1,0 +1,1017 @@
+using System;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using AMRTechHub.Data;
+using AMRTechHub.Models;
+using AMRTechHub.Services;
+
+namespace AMRTechHub.Controllers
+{
+    public class HomeController : Controller
+    {
+        private readonly DatabaseHelper _db;
+        private readonly LiveUpdatesService _live;
+        private readonly OutboundMessenger _messenger;
+
+        public HomeController(DatabaseHelper db, LiveUpdatesService live, OutboundMessenger messenger)
+        {
+            _db = db;
+            _live = live;
+            _messenger = messenger;
+        }
+
+        private void SignInUser(UserAccount user)
+        {
+            HttpContext.Session.SetInt32("UserId", user.UserId);
+            HttpContext.Session.SetString("UserName", user.FullName);
+            HttpContext.Session.SetString("UserEmail", user.Email);
+            HttpContext.Session.SetString("UserPhone", user.Phone ?? string.Empty);
+            HttpContext.Session.SetString("UserRole", user.Role);
+        }
+
+        private IActionResult ResumeOrEnterPortal(UserAccount user)
+        {
+            string defaultPath = user.Role == "Staff" ? "/Home/StaffInbox" : "/Home/Index";
+            string? path = user.ResumePath;
+            if (!string.IsNullOrEmpty(path) && path.StartsWith("/Home/") && !path.StartsWith("//"))
+                return Redirect(path);
+            return Redirect(defaultPath);
+        }
+
+        // ==================== LOGIN & REGISTRATION PORTAL ====================
+        [HttpGet]
+        public IActionResult Login()
+        {
+            string? role = HttpContext.Session.GetString("UserRole");
+            if (!string.IsNullOrEmpty(role))
+            {
+                return role == "Staff" ? RedirectToAction("StaffInbox") : RedirectToAction("Index");
+            }
+            return View();
+        }
+
+        [HttpPost]
+        public IActionResult Login(string email, string password, string role)
+        {
+            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+            {
+                TempData["Error"] = "Please enter both email and password.";
+                return View();
+            }
+
+            try
+            {
+                UserAccount? user = _db.AuthenticateUser(email, password, role);
+                if (user == null)
+                {
+                    TempData["Error"] = $"Invalid {role} credentials. Verify your role tab and password.";
+                    TempData["RegisteredEmail"] = email.Trim();
+                    TempData["RegisteredRole"] = role;
+                    return View();
+                }
+
+                SignInUser(user);
+                TempData["Success"] = string.IsNullOrEmpty(user.ResumePath)
+                    ? $"Welcome back, {user.FullName} ({user.Role})!"
+                    : $"Welcome back, {user.FullName}! Your recovered account has been returned to your last saved activity.";
+
+                return string.IsNullOrEmpty(user.ResumePath)
+                    ? RedirectToAction(user.Role == "Staff" ? "StaffInbox" : "Index")
+                    : ResumeOrEnterPortal(user);
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Database connection error: " + ex.Message;
+                return View();
+            }
+        }
+
+        [HttpPost]
+        public IActionResult Register(string lastName, string firstName, string? middleName, string email, string phone, string? address, string? staffPosition, string password, string role)
+        {
+            string cleanRole = role == "Staff" ? "Staff" : "Customer";
+
+            if (string.IsNullOrWhiteSpace(lastName) || string.IsNullOrWhiteSpace(firstName) ||
+                string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+            {
+                TempData["Error"] = "Last name, first name, email, and password are required to create an account.";
+                TempData["ShowCreateAccount"] = "true";
+                return RedirectToAction("Login");
+            }
+
+            if (!DatabaseHelper.IsValidName(lastName) || !DatabaseHelper.IsValidName(firstName) ||
+                (!string.IsNullOrWhiteSpace(middleName) && !DatabaseHelper.IsValidName(middleName)))
+            {
+                TempData["Error"] = "Name Exception: First, Middle, and Last Name may contain letters and spaces only. Numbers and symbols are not allowed.";
+                TempData["ShowCreateAccount"] = "true";
+                return RedirectToAction("Login");
+            }
+
+            string cleanPhone = (phone ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(cleanPhone) || !Regex.IsMatch(cleanPhone, @"^\d{11}$"))
+            {
+                TempData["Error"] = "Invalid Phone Number: must be exactly 11 numeric digits only (e.g., 09171234567). Letters, spaces, and symbols are not allowed.";
+                TempData["ShowCreateAccount"] = "true";
+                return RedirectToAction("Login");
+            }
+
+            try
+            {
+                var result = _db.RegisterUser(lastName, firstName, middleName, email, cleanPhone, address, staffPosition, password, cleanRole);
+                if (!result.Success || result.User == null)
+                {
+                    TempData["Error"] = result.Message;
+                    TempData["ShowCreateAccount"] = "true";
+                    return RedirectToAction("Login");
+                }
+
+                TempData["Success"] = "You've created an account! Sign in below to confirm your account and enter the repair portal.";
+                TempData["RegisteredEmail"] = result.User.Email;
+                TempData["RegisteredRole"] = cleanRole;
+
+                return RedirectToAction("Login");
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Registration error: " + ex.Message;
+                TempData["ShowCreateAccount"] = "true";
+                return RedirectToAction("Login");
+            }
+        }
+
+        [HttpPost]
+        public IActionResult ForgotPassword(string email, string role, string newPassword, string confirmPassword)
+        {
+            string cleanRole = role == "Staff" ? "Staff" : "Customer";
+
+            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(newPassword) || string.IsNullOrWhiteSpace(confirmPassword))
+            {
+                TempData["Error"] = "Please enter your email, new password, and confirm your new password.";
+                TempData["ShowForgotPassword"] = "true";
+                TempData["RegisteredEmail"] = email?.Trim() ?? string.Empty;
+                TempData["RegisteredRole"] = cleanRole;
+                return RedirectToAction("Login");
+            }
+
+            if (newPassword.Length < 6)
+            {
+                TempData["Error"] = "New password must be at least 6 characters long.";
+                TempData["ShowForgotPassword"] = "true";
+                TempData["RegisteredEmail"] = email.Trim();
+                TempData["RegisteredRole"] = cleanRole;
+                return RedirectToAction("Login");
+            }
+
+            if (newPassword != confirmPassword)
+            {
+                TempData["Error"] = "New password and re-typed password do not match.";
+                TempData["ShowForgotPassword"] = "true";
+                TempData["RegisteredEmail"] = email.Trim();
+                TempData["RegisteredRole"] = cleanRole;
+                return RedirectToAction("Login");
+            }
+
+            try
+            {
+                var result = _db.ResetUserPassword(email, cleanRole, newPassword);
+                if (!result.Success)
+                {
+                    TempData["Error"] = result.Message;
+                    TempData["ShowForgotPassword"] = "true";
+                    TempData["RegisteredEmail"] = email.Trim();
+                    TempData["RegisteredRole"] = cleanRole;
+                    return RedirectToAction("Login");
+                }
+
+                TempData["Success"] = result.Message;
+                TempData["RegisteredEmail"] = email.Trim();
+                TempData["RegisteredRole"] = cleanRole;
+                return RedirectToAction("Login");
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Unable to reset password: " + ex.Message;
+                TempData["ShowForgotPassword"] = "true";
+                return RedirectToAction("Login");
+            }
+        }
+
+        public IActionResult Logout()
+        {
+            int? uid = HttpContext.Session.GetInt32("UserId");
+            string uname = HttpContext.Session.GetString("UserName") ?? "User";
+            string urole = HttpContext.Session.GetString("UserRole") ?? "Guest";
+            _db.AddAuditLog(uid, uname, urole, "User Sign-Out", "Session", null, $"{uname} ({urole}) signed out.");
+
+            HttpContext.Session.Clear();
+            TempData["Success"] = "You have been signed out.";
+            return RedirectToAction("Login");
+        }
+
+        // ==================== ACCOUNT RECOVERY, NOTIFICATIONS & CHAT ====================
+        [HttpGet]
+        public IActionResult RecoverAccount()
+        {
+            return View();
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult RecoverAccount(string email, string phone, string lastName, string role)
+        {
+            try
+            {
+                var result = _db.RecoverDeletedAccount(email, phone, lastName, role);
+                if (!result.Success || result.User == null)
+                {
+                    TempData["Error"] = result.Message;
+                    return RedirectToAction("RecoverAccount");
+                }
+
+                SignInUser(result.User);
+                TempData["Success"] = result.Message;
+                return ResumeOrEnterPortal(result.User);
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Account recovery failed: " + ex.Message;
+                return RedirectToAction("RecoverAccount");
+            }
+        }
+
+        [HttpGet]
+        public IActionResult RecoverAccounts()
+        {
+            if (HttpContext.Session.GetString("UserRole") != "Staff")
+                return RedirectToAction("Login");
+            return View(_db.GetDeletedUsers());
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult RecoverUserAccount(int userId)
+        {
+            if (HttpContext.Session.GetString("UserRole") != "Staff")
+                return RedirectToAction("Login");
+            try
+            {
+                int staffId = HttpContext.Session.GetInt32("UserId") ?? 0;
+                string staffName = HttpContext.Session.GetString("UserName") ?? "Staff";
+                var result = _db.RecoverUserAccount(userId, staffId, staffName);
+                TempData[result.Success ? "Success" : "Error"] = result.Message;
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Account recovery failed: " + ex.Message;
+            }
+            return RedirectToAction("RecoverAccounts");
+        }
+
+        [HttpGet]
+        public IActionResult Notifications(int page = 1)
+        {
+            int? userId = HttpContext.Session.GetInt32("UserId");
+            string? role = HttpContext.Session.GetString("UserRole");
+            if (!userId.HasValue || (role != "Customer" && role != "Staff"))
+                return RedirectToAction("Login");
+
+            var paged = _db.GetNotificationsPage(userId.Value, page, 20);
+            return View(new NotificationCenterViewModel
+            {
+                Notifications = paged.Items,
+                TotalCount = paged.Total,
+                Page = page,
+                PageSize = 20,
+                UnreadCount = _db.GetUnreadCounts(userId.Value).Notifications
+            });
+        }
+
+        [HttpGet]
+        public IActionResult OpenNotification(int id)
+        {
+            int? userId = HttpContext.Session.GetInt32("UserId");
+            if (!userId.HasValue) return RedirectToAction("Login");
+            var notification = _db.GetNotifications(userId.Value).FirstOrDefault(n => n.NotificationId == id);
+            if (notification == null) return RedirectToAction("Notifications");
+            _db.MarkNotificationRead(userId.Value, id);
+            if (!string.IsNullOrEmpty(notification.LinkUrl) && notification.LinkUrl.StartsWith("/Home/"))
+                return Redirect(notification.LinkUrl);
+            return RedirectToAction("Notifications");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult MarkAllNotificationsRead()
+        {
+            int? userId = HttpContext.Session.GetInt32("UserId");
+            if (userId.HasValue)
+            {
+                _db.MarkAllNotificationsRead(userId.Value);
+                TempData["Success"] = "All notifications marked as read.";
+            }
+            return RedirectToAction("Notifications");
+        }
+
+        [HttpGet]
+        public IActionResult NavbarCounts()
+        {
+            int? userId = HttpContext.Session.GetInt32("UserId");
+            if (!userId.HasValue) return Json(new { notifications = 0, chats = 0 });
+            var counts = _db.GetUnreadCounts(userId.Value);
+            return Json(new { notifications = counts.Notifications, chats = counts.Chats });
+        }
+
+        [HttpGet]
+        public IActionResult Chat(int? userId)
+        {
+            int? currentUserId = HttpContext.Session.GetInt32("UserId");
+            string? role = HttpContext.Session.GetString("UserRole");
+            if (!currentUserId.HasValue || (role != "Customer" && role != "Staff"))
+            {
+                TempData["Error"] = "Sign in to a Customer or Staff account to use chat.";
+                return RedirectToAction("Login");
+            }
+
+            var participants = _db.GetChatParticipants(currentUserId.Value, role);
+            var selected = userId.HasValue ? participants.FirstOrDefault(p => p.UserId == userId.Value) : participants.FirstOrDefault();
+            if (userId.HasValue && selected == null)
+                TempData["Error"] = "That chat participant is not available.";
+
+            var vm = new ChatViewModel
+            {
+                CurrentUserId = currentUserId.Value,
+                CurrentUserRole = role,
+                CurrentUserName = HttpContext.Session.GetString("UserName") ?? "User",
+                SelectedUserId = selected?.UserId ?? 0,
+                SelectedUserName = selected?.FullName ?? "Select a conversation",
+                SelectedUserEmail = selected?.Email ?? string.Empty,
+                Participants = participants,
+                Messages = selected == null ? new() : _db.GetChatMessages(currentUserId.Value, selected.UserId)
+            };
+            return View(vm);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult SendMessage(int recipientUserId, string messageText)
+        {
+            int? userId = HttpContext.Session.GetInt32("UserId");
+            string? role = HttpContext.Session.GetString("UserRole");
+            if (!userId.HasValue || (role != "Customer" && role != "Staff"))
+                return RedirectToAction("Login");
+            try
+            {
+                _db.SendChatMessage(userId.Value, recipientUserId, messageText);
+                TempData["Success"] = "Message sent.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Message not sent: " + ex.Message;
+            }
+            return RedirectToAction("Chat", new { userId = recipientUserId });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SendMessageAjax(int recipientUserId, string messageText)
+        {
+            int? userId = HttpContext.Session.GetInt32("UserId");
+            string? role = HttpContext.Session.GetString("UserRole");
+            if (!userId.HasValue || (role != "Customer" && role != "Staff"))
+                return Unauthorized();
+
+            try
+            {
+                int messageId = _db.SendChatMessage(userId.Value, recipientUserId, messageText);
+                await _live.NotifyChatMessageAsync(recipientUserId, userId.Value);
+                return Json(new
+                {
+                    success = true,
+                    messageId,
+                    senderName = HttpContext.Session.GetString("UserName") ?? "You",
+                    messageText = (messageText ?? string.Empty).Trim(),
+                    sentAt = DateTime.Now.ToString("MMM dd, yyyy hh:mm tt")
+                });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { success = false, message = ex.Message });
+            }
+        }
+
+        [HttpGet]
+        public IActionResult ChatUpdates(int userId, int afterId = 0)
+        {
+            int? currentUserId = HttpContext.Session.GetInt32("UserId");
+            string? role = HttpContext.Session.GetString("UserRole");
+            if (!currentUserId.HasValue || (role != "Customer" && role != "Staff"))
+                return Unauthorized();
+            if (!_db.GetChatParticipants(currentUserId.Value, role).Any(p => p.UserId == userId))
+                return BadRequest("Invalid chat participant.");
+
+            var messages = _db.GetChatMessages(currentUserId.Value, userId, afterId);
+            return Json(messages.Select(m => new
+            {
+                messageId = m.MessageId,
+                senderUserId = m.SenderUserId,
+                senderName = m.SenderName,
+                messageText = m.MessageText,
+                sentAt = m.SentAt.ToString("MMM dd, yyyy hh:mm tt"),
+                isMine = m.SenderUserId == currentUserId.Value
+            }));
+        }
+
+        // ==================== CUSTOMER STOREFRONT & BOOKING ====================
+        [HttpGet]
+        public IActionResult Index()
+        {
+            string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
+            if (role == "Staff")
+            {
+                return RedirectToAction("StaffInbox");
+            }
+
+            int? userId = HttpContext.Session.GetInt32("UserId");
+            string userEmail = HttpContext.Session.GetString("UserEmail") ?? string.Empty;
+
+            var model = new HomeDashboardViewModel
+            {
+                Services = _db.GetAllServices(activeOnly: true),
+                Devices = _db.GetAllDevices(),
+                RecentTickets = (userId.HasValue || !string.IsNullOrEmpty(userEmail))
+                    ? _db.GetTickets(userId: userId, customerEmail: userEmail).Take(4).ToList()
+                    : new(),
+                CurrentUserName = HttpContext.Session.GetString("UserName") ?? "Guest Customer",
+                CurrentUserEmail = userEmail,
+                CurrentUserPhone = HttpContext.Session.GetString("UserPhone") ?? string.Empty,
+                CurrentUserRole = role
+            };
+
+            return View(model);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> BookRepair(string customerName, string customerContact, string deviceType, string deviceModel, string serviceCategory, string issueDescription, string? preferredDate, string? preferredTime)
+        {
+            if (!DatabaseHelper.IsValidName(customerName))
+            {
+                TempData["Error"] = "Name Exception: Full Name may contain letters and spaces only. Numbers and symbols are not allowed.";
+                return RedirectToAction("Index");
+            }
+
+            if (string.IsNullOrWhiteSpace(customerName) || string.IsNullOrWhiteSpace(customerContact) ||
+                string.IsNullOrWhiteSpace(deviceModel) || string.IsNullOrWhiteSpace(serviceCategory) ||
+                string.IsNullOrWhiteSpace(issueDescription))
+            {
+                TempData["Error"] = "Please complete all required booking fields.";
+                return RedirectToAction("Index");
+            }
+
+            var catalogDevice = _db.FindCatalogDevice(deviceType, deviceModel);
+            if (catalogDevice == null)
+            {
+                TempData["Error"] = $"Device Exception: '{deviceModel.Trim()}' is not in our available {deviceType} database catalog. Please select a valid Brand & Model from the dropdown suggestions.";
+                return RedirectToAction("Index");
+            }
+
+            try
+            {
+                int? userId = HttpContext.Session.GetInt32("UserId");
+                string ticketCode = _db.CreateRepairTicket(
+                    userId, customerName, customerContact, catalogDevice.DeviceType, catalogDevice.FullDisplayName,
+                    serviceCategory, issueDescription, preferredDate, preferredTime
+                );
+
+                _messenger.SendToContact(customerContact, $"Repair booked: {ticketCode}",
+                    $"Hi {customerName.Trim()}, your {catalogDevice.FullDisplayName} is scheduled for '{serviceCategory}'. Tracking code: {ticketCode}. Track progress in the AMR Live Tracker.");
+                await _live.NotifyStaffAsync($"New booking {ticketCode} from {customerName.Trim()}", ticketCode);
+
+                TempData["Success"] = $"Repair booked! Your live tracking code is {ticketCode}.";
+                return RedirectToAction("LiveTracker", new { ticketCode });
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Booking failed: " + ex.Message;
+                return RedirectToAction("Index");
+            }
+        }
+
+        // ==================== LIVE TRACKER & MID-REPAIR QUOTE APPROVAL ====================
+        [HttpGet]
+        public IActionResult LiveTracker(string? ticketCode)
+        {
+            int? userId = HttpContext.Session.GetInt32("UserId");
+            string userEmail = HttpContext.Session.GetString("UserEmail") ?? string.Empty;
+            string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
+
+            var tickets = (role == "Staff")
+                ? _db.GetTickets()
+                : (userId.HasValue || !string.IsNullOrEmpty(userEmail))
+                    ? _db.GetTickets(userId: userId, customerEmail: userEmail)
+                    : new();
+
+            RepairTicket? selected = null;
+            if (!string.IsNullOrWhiteSpace(ticketCode))
+            {
+                selected = role == "Staff"
+                    ? _db.GetTicketByCode(ticketCode)
+                    : tickets.FirstOrDefault(t => string.Equals(t.TicketCode, ticketCode.Trim(), StringComparison.OrdinalIgnoreCase));
+            }
+            else if (tickets.Count > 0)
+            {
+                selected = tickets.First();
+            }
+
+            var vm = new LiveTrackerViewModel
+            {
+                Tickets = tickets,
+                SelectedTicket = selected,
+                CurrentUserName = HttpContext.Session.GetString("UserName") ?? "Guest Customer",
+                CurrentUserRole = role
+            };
+
+            return View(vm);
+        }
+
+        // Printable service job order for a single repair ticket.
+        [HttpGet]
+        public IActionResult JobOrder(string ticketCode)
+        {
+            if (string.IsNullOrWhiteSpace(ticketCode))
+                return RedirectToAction("LiveTracker");
+
+            var ticket = _db.GetTicketByCode(ticketCode);
+            if (ticket == null)
+            {
+                TempData["Error"] = "Repair ticket not found.";
+                return RedirectToAction("LiveTracker");
+            }
+
+            ViewData["IssuedBy"] = HttpContext.Session.GetString("UserName") ?? "AMR Tech Hub";
+            ViewData["IssuedRole"] = HttpContext.Session.GetString("UserRole") ?? "Guest";
+            return View(ticket);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> RespondQuote(string ticketCode, string decision)
+        {
+            string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
+            if (role == "Staff")
+            {
+                TempData["Error"] = "Permission denied: Staff can only send add-on quote requests. Only the customer can approve or decline additional repair costs.";
+                return RedirectToAction("LiveTracker", new { ticketCode });
+            }
+
+            if (string.IsNullOrWhiteSpace(ticketCode) || (decision != "Approved" && decision != "Declined"))
+            {
+                TempData["Error"] = "Invalid quote response.";
+                return RedirectToAction("LiveTracker");
+            }
+
+            try
+            {
+                var ticket = _db.GetTicketByCode(ticketCode);
+                if (ticket == null)
+                {
+                    TempData["Error"] = "Repair ticket not found.";
+                    return RedirectToAction("LiveTracker");
+                }
+
+                int? sessionUserId = HttpContext.Session.GetInt32("UserId");
+                string sessionEmail = HttpContext.Session.GetString("UserEmail") ?? string.Empty;
+                string sessionName = HttpContext.Session.GetString("UserName") ?? ticket.CustomerName;
+
+                if (role == "Customer" && ticket.UserId.HasValue && sessionUserId.HasValue &&
+                    ticket.UserId.Value != sessionUserId.Value &&
+                    !string.Equals(ticket.CustomerContact, sessionEmail, StringComparison.OrdinalIgnoreCase))
+                {
+                    TempData["Error"] = "Permission denied: Only the customer who owns this repair ticket can approve or decline additional costs.";
+                    return RedirectToAction("LiveTracker", new { ticketCode });
+                }
+
+                _db.RespondToMidRepairQuote(ticketCode, decision, sessionUserId, sessionName);
+                await _live.NotifyStaffAsync($"{sessionName} {decision.ToLowerInvariant()} the add-on quote for {ticketCode}", ticketCode);
+                TempData["Success"] = decision == "Approved"
+                    ? $"Add-on quote approved for {ticketCode}! Total updated in SQL Server."
+                    : $"Add-on quote declined for {ticketCode}. Technician notified.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Unable to update quote response: " + ex.Message;
+            }
+
+            return RedirectToAction("LiveTracker", new { ticketCode });
+        }
+
+        [HttpPost]
+        public IActionResult CancelTicket(int ticketId, string ticketCode)
+        {
+            try
+            {
+                int? actorId = HttpContext.Session.GetInt32("UserId");
+                string actorName = HttpContext.Session.GetString("UserName") ?? "Customer";
+                string actorRole = HttpContext.Session.GetString("UserRole") ?? "Customer";
+                _db.CancelOrDeleteTicket(ticketId, permanentDelete: false, actorId, actorName, actorRole);
+                TempData["Success"] = $"Ticket {ticketCode} has been cancelled.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Unable to cancel booking: " + ex.Message;
+            }
+            return RedirectToAction("LiveTracker", new { ticketCode });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> SubmitPayment(string ticketCode, string paymentMethod, string? paymentReference, decimal? cashAmount, decimal? digitalAmount, string? ewalletRefDigits, string? cardholderName)
+        {
+            string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
+            if (role == "Staff")
+            {
+                TempData["Error"] = "Checkout payment submission belongs on the customer side. Manage order settlement in Staff Workspace.";
+                return RedirectToAction("StaffInbox", new { search = ticketCode });
+            }
+
+            if (string.IsNullOrWhiteSpace(ticketCode) || string.IsNullOrWhiteSpace(paymentMethod))
+            {
+                TempData["Error"] = "Please select a valid payment method.";
+                return RedirectToAction("LiveTracker", new { ticketCode });
+            }
+
+            try
+            {
+                var ticket = _db.GetTicketByCode(ticketCode);
+                if (ticket == null || ticket.Status != "Completed")
+                {
+                    TempData["Error"] = "Payment is only available once the technician marks the repair as Completed.";
+                    return RedirectToAction("LiveTracker", new { ticketCode });
+                }
+
+                int? actorId = HttpContext.Session.GetInt32("UserId");
+                string actorEmail = HttpContext.Session.GetString("UserEmail") ?? string.Empty;
+                if (role == "Customer" && ticket.UserId.HasValue && ticket.UserId.Value != (actorId ?? 0))
+                {
+                    TempData["Error"] = "Permission denied: Only the customer who owns this repair ticket can submit payment.";
+                    return RedirectToAction("LiveTracker", new { ticketCode });
+                }
+                if (role == "Customer" && !ticket.UserId.HasValue &&
+                    !string.Equals(ticket.CustomerContact, actorEmail, StringComparison.OrdinalIgnoreCase))
+                {
+                    TempData["Error"] = "Permission denied: This ticket is not linked to your signed-in customer account.";
+                    return RedirectToAction("LiveTracker", new { ticketCode });
+                }
+
+                if (ticket.PaymentStatus == "Paid")
+                {
+                    TempData["Error"] = $"Ticket {ticketCode} is already marked as Paid.";
+                    return RedirectToAction("LiveTracker", new { ticketCode });
+                }
+                if (ticket.RemainingBalance <= 0)
+                {
+                    TempData["Error"] = "The full balance is already covered and is awaiting staff verification.";
+                    return RedirectToAction("LiveTracker", new { ticketCode });
+                }
+
+                string actorName = HttpContext.Session.GetString("UserName") ?? ticket.CustomerName;
+                decimal amount;
+                if (paymentMethod == "Cash")
+                {
+                    amount = cashAmount ?? 0m;
+                    if (amount <= 0)
+                    {
+                        TempData["Error"] = "Invalid cash payment: please enter the cash amount you are paying (must be greater than ₱0.00).";
+                        return RedirectToAction("LiveTracker", new { ticketCode });
+                    }
+
+                    decimal applied = Math.Min(amount, ticket.RemainingBalance);
+                    decimal change = Math.Max(0m, amount - applied);
+                    _db.SubmitTicketPayment(ticketCode, paymentMethod, paymentReference ?? "Pay at Store Counter", amount, 0m, actorId, actorName);
+                    decimal totalPaid = ticket.CashTendered + ticket.DigitalPaid + applied;
+                    decimal remaining = Math.Max(0m, ticket.EstimatedTotal - totalPaid);
+                    _messenger.SendToContact(ticket.CustomerContact, $"Payment recorded for {ticketCode}",
+                        $"We recorded a ₱{applied:N2} cash payment for {ticketCode}. Total paid ₱{totalPaid:N2}; remaining ₱{remaining:N2}.");
+                    await _live.NotifyStaffAsync($"Cash payment ₱{applied:N2} recorded for {ticketCode}", ticketCode);
+                    TempData[remaining > 0 ? "Error" : "Success"] = remaining > 0
+                        ? $"Incomplete payment saved (₱{totalPaid:N2} paid). Remaining amount to pay is ₱{remaining:N2}."
+                        : $"Payment complete! The full ₱{ticket.EstimatedTotal:N2} balance is covered{(change > 0 ? $" (Change: ₱{change:N2})" : string.Empty)}. Awaiting counter verification.";
+                    return RedirectToAction("LiveTracker", new { ticketCode });
+                }
+
+                amount = digitalAmount ?? 0m;
+                if (amount <= 0 || amount > ticket.RemainingBalance)
+                {
+                    TempData["Error"] = $"Invalid digital payment: enter an amount greater than ₱0.00 and no more than the remaining balance of ₱{ticket.RemainingBalance:N2}.";
+                    return RedirectToAction("LiveTracker", new { ticketCode });
+                }
+
+                if (paymentMethod == "E-Wallet")
+                {
+                    string rawDigits = (ewalletRefDigits ?? string.Empty).Trim();
+                    if (string.IsNullOrWhiteSpace(rawDigits) || !Regex.IsMatch(rawDigits, @"^[0-9]+$"))
+                    {
+                        TempData["Error"] = "Invalid E-Wallet Reference No.: letters, spaces, and symbols are not allowed. Please enter numbers only.";
+                        return RedirectToAction("LiveTracker", new { ticketCode });
+                    }
+                    if (rawDigits.Length < 6 || rawDigits.Length > 20)
+                    {
+                        TempData["Error"] = "Invalid E-Wallet Reference No.: must be 6 to 20 numeric digits.";
+                        return RedirectToAction("LiveTracker", new { ticketCode });
+                    }
+                }
+                else if (paymentMethod != "Debit Card")
+                {
+                    TempData["Error"] = "Please select Cash, E-Wallet, or Debit Card.";
+                    return RedirectToAction("LiveTracker", new { ticketCode });
+                }
+                if (paymentMethod == "Debit Card" && !DatabaseHelper.IsValidName(cardholderName))
+                {
+                    TempData["Error"] = "Name Exception: Cardholder Name may contain letters and spaces only. Numbers and symbols are not allowed.";
+                    return RedirectToAction("LiveTracker", new { ticketCode });
+                }
+
+                _db.SubmitTicketPayment(ticketCode, paymentMethod, paymentReference ?? "N/A", 0m, amount, actorId, actorName);
+                decimal paidAfter = ticket.CashTendered + ticket.DigitalPaid + amount;
+                decimal balanceAfter = Math.Max(0m, ticket.EstimatedTotal - paidAfter);
+                _messenger.SendToContact(ticket.CustomerContact, $"Payment received for {ticketCode}",
+                    $"₱{amount:N2} via {paymentMethod} received for {ticketCode}. Total paid ₱{paidAfter:N2}; remaining ₱{balanceAfter:N2}.");
+                await _live.NotifyStaffAsync($"{paymentMethod} payment ₱{amount:N2} recorded for {ticketCode}", ticketCode);
+                TempData[balanceAfter > 0 ? "Error" : "Success"] = balanceAfter > 0
+                    ? $"₱{amount:N2} via {paymentMethod} saved. Total paid is ₱{paidAfter:N2}; remaining settlement is ₱{balanceAfter:N2}."
+                    : $"Payment of ₱{amount:N2} via {paymentMethod} confirmed for {ticketCode}! Cash paid ₱{ticket.CashTendered:N2}; digital paid ₱{ticket.DigitalPaid + amount:N2}.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Payment processing error: " + ex.Message;
+            }
+
+            return RedirectToAction("LiveTracker", new { ticketCode });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> ConfirmCashPayment(int ticketId)
+        {
+            if (HttpContext.Session.GetString("UserRole") != "Staff")
+                return RedirectToAction("Login");
+
+            try
+            {
+                int? staffId = HttpContext.Session.GetInt32("UserId");
+                string staffName = HttpContext.Session.GetString("UserName") ?? "Staff";
+                _db.ConfirmCashPaymentByStaff(ticketId, staffId, staffName);
+                var ticket = _db.GetTicketById(ticketId);
+                if (ticket != null)
+                {
+                    _messenger.SendToContact(ticket.CustomerContact, $"Payment verified: {ticket.TicketCode}",
+                        $"Staff verified your full ₱{ticket.EstimatedTotal:N2} settlement for {ticket.TicketCode}. Your receipt is now marked Paid.");
+                    if (ticket.UserId.HasValue)
+                        await _live.NotifyUserAsync(ticket.UserId.Value, $"Payment verified for {ticket.TicketCode}");
+                }
+                TempData["Success"] = "Full settlement verified and marked as Paid! Cash and digital totals were preserved.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Payment verification failed: " + ex.Message;
+            }
+            return RedirectToAction("StaffInbox");
+        }
+
+        // ==================== STAFF WORKSPACE, ACCOUNTS & CATALOG CRUD ====================
+        [HttpGet]
+        public IActionResult StaffInbox(string? search, string? statusFilter, string? tab, int page = 1)
+        {
+            string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
+            if (role != "Staff")
+            {
+                TempData["Error"] = "Staff workspace requires a Staff account sign-in.";
+                return RedirectToAction("Login");
+            }
+
+            try
+            {
+                const int pageSize = 20;
+                ViewData["InitialStaffTab"] = tab ?? "tickets";
+                var allTickets = _db.GetTickets();
+                var paged = _db.GetTicketsPage(search, statusFilter, page, pageSize);
+
+                int totalPages = Math.Max(1, (int)Math.Ceiling(paged.Total / (double)pageSize));
+                int currentPage = Math.Clamp(page, 1, totalPages);
+                if (currentPage != page)
+                    paged = _db.GetTicketsPage(search, statusFilter, currentPage, pageSize);
+
+                var vm = new StaffInboxViewModel
+                {
+                    Tickets = paged.Items,
+                    AllTickets = allTickets,
+                    Page = currentPage,
+                    PageSize = pageSize,
+                    FilteredTotal = paged.Total,
+                    Services = _db.GetAllServices(activeOnly: false),
+                    RegisteredUsers = _db.GetAllUsers(),
+                    RecentLogins = _db.GetRecentLoginHistory(25),
+                    AuditLogs = _db.GetAuditLogs(100),
+                    Devices = _db.GetAllDevices(),
+                    TotalTickets = allTickets.Count,
+                    ActiveRepairs = allTickets.Count(t => t.Status != "Completed" && t.Status != "Cancelled"),
+                    PendingQuotes = allTickets.Count(t => t.QuoteStatus == "Pending"),
+                    ProjectedRevenue = allTickets.Where(t => t.Status != "Cancelled" && t.PaymentStatus == "Paid").Sum(t => t.EstimatedTotal),
+                    PendingUnpaidAmount = allTickets.Where(t => t.Status != "Cancelled" && t.PaymentStatus != "Paid").Sum(t => t.RemainingBalance),
+                    SearchQuery = search ?? string.Empty,
+                    StatusFilter = string.IsNullOrWhiteSpace(statusFilter) ? "All" : statusFilter,
+                    CurrentStaffId = HttpContext.Session.GetInt32("UserId") ?? 0,
+                    StaffName = HttpContext.Session.GetString("UserName") ?? "AMR Staff",
+                    DeletedAccountCount = _db.GetDeletedUsers().Count
+                };
+
+                return View(vm);
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Error loading Staff Workspace: " + ex.Message;
+                return View(new StaffInboxViewModel());
+            }
+        }
+
+        [HttpPost]
+        public IActionResult DeleteUserAccount(int userId)
+        {
+            if (HttpContext.Session.GetString("UserRole") != "Staff")
+                return RedirectToAction("Login");
+
+            try
+            {
+                int currentStaffId = HttpContext.Session.GetInt32("UserId") ?? 0;
+                string staffName = HttpContext.Session.GetString("UserName") ?? "AMR Staff";
+                var result = _db.DeleteUserAccount(userId, currentStaffId, staffName);
+                if (result.Success)
+                {
+                    TempData["Success"] = result.Message;
+                }
+                else
+                {
+                    TempData["Error"] = result.Message;
+                }
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Error deleting account: " + ex.Message;
+            }
+            return RedirectToAction("StaffInbox");
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> UpdateTicket(int ticketId, string status, string technicianNotes, string? quoteDescription, decimal quoteAmount)
+        {
+            if (HttpContext.Session.GetString("UserRole") != "Staff")
+                return RedirectToAction("Login");
+
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(quoteDescription) && quoteAmount <= 0)
+                {
+                    TempData["Error"] = "Add-on cost must be greater than ₱0.00 when entering a mid-repair quote.";
+                    return RedirectToAction("StaffInbox");
+                }
+
+                int? staffId = HttpContext.Session.GetInt32("UserId");
+                string staffName = HttpContext.Session.GetString("UserName") ?? "Staff";
+                bool sentQuote = _db.UpdateTicketByStaff(ticketId, status, technicianNotes, quoteDescription, quoteAmount, staffId, staffName);
+                var updatedTicket = _db.GetTicketById(ticketId);
+                if (updatedTicket != null)
+                {
+                    string subject = sentQuote ? $"Add-on quote for {updatedTicket.TicketCode}" : $"Repair update: {updatedTicket.TicketCode}";
+                    string body = sentQuote
+                        ? $"{updatedTicket.TicketCode} has a new add-on quote: {quoteDescription?.Trim()} (+₱{quoteAmount:N2}). Approve or decline it in Live Tracker."
+                        : $"{updatedTicket.TicketCode} was updated to '{status}'. {technicianNotes}".Trim();
+                    _messenger.SendToContact(updatedTicket.CustomerContact, subject, body);
+                    if (updatedTicket.UserId.HasValue)
+                        await _live.NotifyUserAsync(updatedTicket.UserId.Value, subject);
+                }
+                TempData["Success"] = sentQuote
+                    ? $"Ticket updated to '{status}' and mid-repair quote request sent to customer!"
+                    : $"Ticket updated to '{status}'.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Error updating ticket: " + ex.Message;
+            }
+
+            return RedirectToAction("StaffInbox");
+        }
+
+        [HttpPost]
+        public IActionResult DeleteTicket(int ticketId)
+        {
+            if (HttpContext.Session.GetString("UserRole") != "Staff")
+                return RedirectToAction("Login");
+
+            try
+            {
+                int? staffId = HttpContext.Session.GetInt32("UserId");
+                string staffName = HttpContext.Session.GetString("UserName") ?? "Staff";
+                _db.CancelOrDeleteTicket(ticketId, permanentDelete: true, staffId, staffName, "Staff");
+                TempData["Success"] = "Ticket permanently deleted from database.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Error deleting ticket: " + ex.Message;
+            }
+            return RedirectToAction("StaffInbox");
+        }
+
+        [HttpPost]
+        public IActionResult AddDeviceModel(string deviceType, string brand, string modelName)
+        {
+            if (HttpContext.Session.GetString("UserRole") != "Staff")
+                return RedirectToAction("Login");
+
+            try
+            {
+                if (string.IsNullOrWhiteSpace(brand) || string.IsNullOrWhiteSpace(modelName))
+                {
+                    TempData["Error"] = "Brand and Model Name are required.";
+                    return RedirectToAction("StaffInbox");
+                }
+                int? staffId = HttpContext.Session.GetInt32("UserId");
+                string staffName = HttpContext.Session.GetString("UserName") ?? "Staff";
+                _db.AddDeviceModel(deviceType, brand, modelName, staffId, staffName);
+                TempData["Success"] = $"Added '{brand} {modelName}' ({deviceType}) to DeviceCatalog!";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Error adding device model: " + ex.Message;
+            }
+            return RedirectToAction("StaffInbox");
+        }
+
+        [HttpPost]
+        public IActionResult AddService(string serviceName, string deviceCategory, string brandScope, string description, decimal basePrice, string turnaroundEstimate, int warrantyDays)
+        {
+            if (HttpContext.Session.GetString("UserRole") != "Staff")
+                return RedirectToAction("Login");
+
+            try
+            {
+                if (string.IsNullOrWhiteSpace(serviceName) || basePrice <= 0)
+                {
+                    TempData["Error"] = "Service Name and a valid Base Price (> ₱0.00) are required.";
+                    return RedirectToAction("StaffInbox");
+                }
+                int? staffId = HttpContext.Session.GetInt32("UserId");
+                string staffName = HttpContext.Session.GetString("UserName") ?? "Staff";
+                _db.AddService(serviceName, deviceCategory, brandScope, description, basePrice, turnaroundEstimate, warrantyDays, staffId, staffName);
+                TempData["Success"] = $"New service '{serviceName}' added to catalog.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Error adding service: " + ex.Message;
+            }
+            return RedirectToAction("StaffInbox");
+        }
+
+        [HttpPost]
+        public IActionResult UpdateService(int serviceId, decimal basePrice, string turnaroundEstimate, bool isActive)
+        {
+            if (HttpContext.Session.GetString("UserRole") != "Staff")
+                return RedirectToAction("Login");
+
+            try
+            {
+                if (basePrice <= 0)
+                {
+                    TempData["Error"] = "Base price must be greater than ₱0.00.";
+                    return RedirectToAction("StaffInbox");
+                }
+                int? staffId = HttpContext.Session.GetInt32("UserId");
+                string staffName = HttpContext.Session.GetString("UserName") ?? "Staff";
+                _db.UpdateServicePrice(serviceId, basePrice, turnaroundEstimate, isActive, staffId, staffName);
+                TempData["Success"] = "Service catalog item updated.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Error updating service: " + ex.Message;
+            }
+            return RedirectToAction("StaffInbox");
+        }
+
+        [HttpPost]
+        public IActionResult DeleteService(int serviceId)
+        {
+            if (HttpContext.Session.GetString("UserRole") != "Staff")
+                return RedirectToAction("Login");
+
+            try
+            {
+                int? staffId = HttpContext.Session.GetInt32("UserId");
+                string staffName = HttpContext.Session.GetString("UserName") ?? "Staff";
+                _db.DeleteService(serviceId, staffId, staffName);
+                TempData["Success"] = "Service removed from catalog.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Error deleting service: " + ex.Message;
+            }
+            return RedirectToAction("StaffInbox");
+        }
+    }
+}

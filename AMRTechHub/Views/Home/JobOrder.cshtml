@@ -1,0 +1,125 @@
+@model AMRTechHub.Models.RepairTicket
+@{
+    ViewData["Title"] = $"Job Order {Model.TicketCode} - AMR Tech Hub";
+    string issuedBy = ViewData["IssuedBy"] as string ?? "AMR Tech Hub";
+    string issuedRole = ViewData["IssuedRole"] as string ?? "Guest";
+    decimal approvedQuote = Model.QuoteStatus == "Approved" ? Model.QuoteAmount : 0m;
+    decimal baseAmount = Model.EstimatedTotal - approvedQuote;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2 no-print">
+    <a asp-action="LiveTracker" asp-route-ticketCode="@Model.TicketCode" class="btn btn-outline-secondary rounded-pill px-3">
+        <i class="bi bi-arrow-left me-1"></i> Back to Live Tracker
+    </a>
+    <button type="button" class="btn text-white fw-bold px-4 rounded-pill" style="background-color:#0F5C54;" onclick="window.print()">
+        <i class="bi bi-printer me-1"></i> Print Job Order
+    </button>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 p-4 p-md-5 bg-white">
+    <div class="d-flex flex-wrap justify-content-between align-items-start border-bottom pb-3 mb-4 gap-3">
+        <div>
+            <div class="fw-800 fs-4" style="color:#0F5C54;">AMR TECH HUB</div>
+            <div class="text-muted small">Mobile &amp; Laptop Diagnostics &bull; AMR Main Branch, Pandi, Bulacan</div>
+            <div class="text-muted small">staff@amrtechhub.com &bull; 0917 555 0200</div>
+        </div>
+        <div class="text-md-end">
+            <div class="fw-800 fs-5">SERVICE JOB ORDER</div>
+            <div class="small">Ticket: <strong>@Model.TicketCode</strong></div>
+            <div class="small text-muted">Booked: @Model.CreatedAt.ToString("MMM dd, yyyy hh:mm tt")</div>
+            <div class="small text-muted">Last updated: @Model.UpdatedAt.ToString("MMM dd, yyyy hh:mm tt")</div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-3">
+        <div class="col-md-6">
+            <h6 class="fw-bold text-uppercase small text-muted mb-2">Customer</h6>
+            <div class="small"><strong>@Model.CustomerName</strong></div>
+            <div class="small">@Model.CustomerContact</div>
+            @if (!string.IsNullOrWhiteSpace(Model.PreferredDate) || !string.IsNullOrWhiteSpace(Model.PreferredTime))
+            {
+                <div class="small text-muted">Preferred drop-off: @Model.PreferredDate @Model.PreferredTime</div>
+            }
+        </div>
+        <div class="col-md-6">
+            <h6 class="fw-bold text-uppercase small text-muted mb-2">Device &amp; Service</h6>
+            <div class="small"><strong>@Model.DeviceModel</strong> (@Model.DeviceType)</div>
+            <div class="small">@Model.ServiceCategory</div>
+            <div class="small">Status: <strong>@Model.Status</strong> &bull; Quote: @Model.QuoteStatus</div>
+        </div>
+    </div>
+
+    <h6 class="fw-bold text-uppercase small text-muted mb-2">Reported Issue</h6>
+    <p class="small mb-4">@Model.IssueDescription</p>
+
+    <h6 class="fw-bold text-uppercase small text-muted mb-2">Charges</h6>
+    <table class="table table-sm align-middle mb-4">
+        <thead class="table-light">
+            <tr>
+                <th>Description</th>
+                <th class="text-end">Amount</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Repair service</td>
+                <td class="text-end">₱@baseAmount.ToString("N2")</td>
+            </tr>
+            @if (Model.QuoteAmount > 0)
+            {
+                <tr>
+                    <td>
+                        Add-on quote: @Model.QuoteDescription
+                        <span class="badge bg-light text-dark border ms-1">@Model.QuoteStatus</span>
+                    </td>
+                    <td class="text-end">
+                        @(Model.QuoteStatus == "Approved" ? $"₱{Model.QuoteAmount:N2}" : "Not included")
+                    </td>
+                </tr>
+            }
+            <tr class="fw-bold">
+                <td>Total repair bill</td>
+                <td class="text-end">₱@Model.EstimatedTotal.ToString("N2")</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="row g-4 mb-4">
+        <div class="col-md-6">
+            <h6 class="fw-bold text-uppercase small text-muted mb-2">Payment</h6>
+            <div class="small">Status: <strong>@Model.PaymentStatus</strong></div>
+            @if (!string.IsNullOrWhiteSpace(Model.PaymentMethod))
+            {
+                <div class="small">Method: @Model.PaymentMethod</div>
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.PaymentReference))
+            {
+                <div class="small">Reference: @Model.PaymentReference</div>
+            }
+            <div class="small">Paid: ₱@Model.TotalPaid.ToString("N2") &bull; Balance: ₱@Model.RemainingBalance.ToString("N2")</div>
+        </div>
+        <div class="col-md-6">
+            <h6 class="fw-bold text-uppercase small text-muted mb-2">Technician notes</h6>
+            <div class="small">@(string.IsNullOrWhiteSpace(Model.TechnicianNotes) ? "No technician notes recorded yet." : Model.TechnicianNotes)</div>
+        </div>
+    </div>
+
+    <p class="small text-muted mb-4" style="font-size:0.72rem;">
+        This job order confirms the device and service accepted for repair. Warranty coverage follows the service terms
+        (90 days on most parts, 180 days on batteries). Please present this ticket when claiming the unit. AMR Tech Hub is
+        not liable for devices not claimed within 60 days of completion.
+    </p>
+
+    <div class="row g-4 mt-4">
+        <div class="col-6">
+            <div class="border-top pt-2 small">Received by (Customer)</div>
+        </div>
+        <div class="col-6">
+            <div class="border-top pt-2 small">Issued by: @issuedBy (@issuedRole)</div>
+        </div>
+    </div>
+
+    <div class="text-muted mt-4" style="font-size:0.68rem;">
+        Generated @DateTime.Now.ToString("MMM dd, yyyy hh:mm tt") &bull; AMR Tech Hub Repair Management System
+    </div>
+</div>

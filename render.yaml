@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: amr-tech-hub
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    envVars:
+      - key: AMRTECHHUB_DB
+        sync: false
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: TZ
+        value: Asia/Manila

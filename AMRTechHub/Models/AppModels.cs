@@ -1,0 +1,210 @@
+using System;
+using System.Collections.Generic;
+
+namespace AMRTechHub.Models
+{
+    public class UserAccount
+    {
+        public int UserId { get; set; }
+        public string LastName { get; set; } = string.Empty;
+        public string FirstName { get; set; } = string.Empty;
+        public string? MiddleName { get; set; }
+        public string FullName { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string? Phone { get; set; }
+        public string? Address { get; set; }
+        public string? StaffPosition { get; set; }
+        public string Role { get; set; } = "Customer";
+        public bool IsActive { get; set; } = true;
+        public DateTime? LastLoginAt { get; set; }
+        public DateTime? DeletedAt { get; set; }
+        public string? DeletedByStaffName { get; set; }
+        public DateTime? LastRecoveredAt { get; set; }
+        public string? ResumePath { get; set; }
+        public DateTime CreatedAt { get; set; }
+    }
+
+    public class LoginLogEntry
+    {
+        public int LogId { get; set; }
+        public int? UserId { get; set; }
+        public string AttemptedEmail { get; set; } = string.Empty;
+        public string RoleSelected { get; set; } = string.Empty;
+        public string LoginStatus { get; set; } = string.Empty;
+        public DateTime LoginTime { get; set; }
+    }
+
+    public class AuditLogEntry
+    {
+        public int AuditId { get; set; }
+        public int? ActorUserId { get; set; }
+        public string ActorName { get; set; } = string.Empty;
+        public string ActorRole { get; set; } = string.Empty;
+        public string ActionType { get; set; } = string.Empty;
+        public string TargetEntity { get; set; } = string.Empty;
+        public string? TargetReference { get; set; }
+        public string Details { get; set; } = string.Empty;
+        public DateTime CreatedAt { get; set; }
+    }
+
+    public class DeviceCatalogItem
+    {
+        public int DeviceId { get; set; }
+        public string DeviceType { get; set; } = "Phone";
+        public string Brand { get; set; } = string.Empty;
+        public string ModelName { get; set; } = string.Empty;
+        public string FullDisplayName { get; set; } = string.Empty;
+    }
+
+    public class RepairServiceItem
+    {
+        public int ServiceId { get; set; }
+        public string ServiceName { get; set; } = string.Empty;
+        public string DeviceCategory { get; set; } = "Phone";
+        public string BrandScope { get; set; } = "All";
+        public string Description { get; set; } = string.Empty;
+        public decimal BasePrice { get; set; }
+        public string TurnaroundEstimate { get; set; } = string.Empty;
+        public int WarrantyDays { get; set; } = 90;
+        public bool IsActive { get; set; } = true;
+    }
+
+    public class RepairTicket
+    {
+        public int TicketId { get; set; }
+        public string TicketCode { get; set; } = string.Empty;
+        public int? UserId { get; set; }
+        public string CustomerName { get; set; } = string.Empty;
+        public string CustomerContact { get; set; } = string.Empty;
+        public string DeviceType { get; set; } = "Phone";
+        public string DeviceModel { get; set; } = string.Empty;
+        public string ServiceCategory { get; set; } = string.Empty;
+        public string IssueDescription { get; set; } = string.Empty;
+        public string? PreferredDate { get; set; }
+        public string? PreferredTime { get; set; }
+        public string Status { get; set; } = "Booked";
+        public decimal EstimatedTotal { get; set; }
+        public string? TechnicianNotes { get; set; }
+        public string? QuoteDescription { get; set; }
+        public decimal QuoteAmount { get; set; }
+        public string QuoteStatus { get; set; } = "None";
+        public string? PaymentMethod { get; set; }
+        public string PaymentStatus { get; set; } = "Unpaid";
+        public string? PaymentReference { get; set; }
+        public decimal CashTendered { get; set; }
+        public decimal DigitalPaid { get; set; }
+        public DateTime? PaidAt { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public DateTime UpdatedAt { get; set; }
+        public decimal TotalPaid => Math.Min(EstimatedTotal, CashTendered + DigitalPaid);
+        public decimal RemainingBalance => Math.Max(0m, EstimatedTotal - CashTendered - DigitalPaid);
+    }
+
+    public class AppNotification
+    {
+        public int NotificationId { get; set; }
+        public int UserId { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public string Message { get; set; } = string.Empty;
+        public string Category { get; set; } = "System";
+        public string? LinkUrl { get; set; }
+        public bool IsRead { get; set; }
+        public DateTime CreatedAt { get; set; }
+    }
+
+    public class UserSavePoint
+    {
+        public int UserId { get; set; }
+        public string LastPath { get; set; } = string.Empty;
+        public string? LastTicketCode { get; set; }
+        public string LastAction { get; set; } = "Portal";
+        public DateTime UpdatedAt { get; set; }
+    }
+
+    public class ChatMessage
+    {
+        public int MessageId { get; set; }
+        public int SenderUserId { get; set; }
+        public int RecipientUserId { get; set; }
+        public string SenderName { get; set; } = string.Empty;
+        public string MessageText { get; set; } = string.Empty;
+        public DateTime SentAt { get; set; }
+        public DateTime? ReadAt { get; set; }
+    }
+
+    public class ChatParticipant
+    {
+        public int UserId { get; set; }
+        public string FullName { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string LastMessage { get; set; } = "No messages yet";
+        public DateTime LastMessageAt { get; set; }
+        public int UnreadCount { get; set; }
+    }
+
+    public class ChatViewModel
+    {
+        public int CurrentUserId { get; set; }
+        public string CurrentUserRole { get; set; } = "Customer";
+        public string CurrentUserName { get; set; } = string.Empty;
+        public int SelectedUserId { get; set; }
+        public string SelectedUserName { get; set; } = string.Empty;
+        public string SelectedUserEmail { get; set; } = string.Empty;
+        public List<ChatParticipant> Participants { get; set; } = new();
+        public List<ChatMessage> Messages { get; set; } = new();
+    }
+
+    public class NotificationCenterViewModel
+    {
+        public List<AppNotification> Notifications { get; set; } = new();
+        public int UnreadCount { get; set; }
+        public int Page { get; set; } = 1;
+        public int PageSize { get; set; } = 20;
+        public int TotalCount { get; set; }
+        public int TotalPages => Math.Max(1, (int)Math.Ceiling(TotalCount / (double)PageSize));
+    }
+
+    public class HomeDashboardViewModel
+    {
+        public List<RepairServiceItem> Services { get; set; } = new();
+        public List<DeviceCatalogItem> Devices { get; set; } = new();
+        public List<RepairTicket> RecentTickets { get; set; } = new();
+        public string CurrentUserName { get; set; } = "Guest";
+        public string CurrentUserEmail { get; set; } = string.Empty;
+        public string CurrentUserPhone { get; set; } = string.Empty;
+        public string CurrentUserRole { get; set; } = "Guest";
+    }
+
+    public class LiveTrackerViewModel
+    {
+        public List<RepairTicket> Tickets { get; set; } = new();
+        public RepairTicket? SelectedTicket { get; set; }
+        public string CurrentUserName { get; set; } = "Guest";
+        public string CurrentUserRole { get; set; } = "Guest";
+    }
+
+    public class StaffInboxViewModel
+    {
+        public List<RepairTicket> Tickets { get; set; } = new();
+        public List<RepairTicket> AllTickets { get; set; } = new();
+        public List<RepairServiceItem> Services { get; set; } = new();
+        public List<UserAccount> RegisteredUsers { get; set; } = new();
+        public List<LoginLogEntry> RecentLogins { get; set; } = new();
+        public List<AuditLogEntry> AuditLogs { get; set; } = new();
+        public List<DeviceCatalogItem> Devices { get; set; } = new();
+        public int TotalTickets { get; set; }
+        public int ActiveRepairs { get; set; }
+        public int PendingQuotes { get; set; }
+        public decimal ProjectedRevenue { get; set; }
+        public decimal PendingUnpaidAmount { get; set; }
+        public string SearchQuery { get; set; } = string.Empty;
+        public string StatusFilter { get; set; } = "All";
+        public int CurrentStaffId { get; set; }
+        public string StaffName { get; set; } = "Staff";
+        public int DeletedAccountCount { get; set; }
+        public int Page { get; set; } = 1;
+        public int PageSize { get; set; } = 20;
+        public int FilteredTotal { get; set; }
+        public int TotalPages => Math.Max(1, (int)Math.Ceiling(FilteredTotal / (double)PageSize));
+    }
+}

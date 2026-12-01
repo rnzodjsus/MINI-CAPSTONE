@@ -1,0 +1,7 @@
+**/bin/
+**/obj/
+**/.vs/
+AMRTechHub.Tests/
+*.zip
+*.sql
+README-DEPLOY.md

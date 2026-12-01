@@ -1,0 +1,72 @@
+@model IEnumerable<AMRTechHub.Models.UserAccount>
+@{
+    ViewData["Title"] = "Recover Accounts - AMR Tech Hub";
+    var accounts = Model.ToList();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2 no-print">
+    <div>
+        <h2 class="fw-800 mb-0"><i class="bi bi-arrow-counterclockwise me-2" style="color:#0F5C54;"></i>Recover Accounts</h2>
+        <p class="text-muted small mb-0">Deleted accounts are archived, not erased. Restoring an account reconnects all of its saved records.</p>
+    </div>
+    <a asp-action="StaffInbox" class="btn btn-outline-dark rounded-pill px-3 fw-semibold">
+        <i class="bi bi-arrow-left me-1"></i> Back to Staff Workspace
+    </a>
+</div>
+
+<div class="alert alert-success border-0 rounded-4 small">
+    <i class="bi bi-database-check me-1"></i>
+    Recovery preserves the original UserId, password, repair tickets, cash and e-wallet balances, chat history, audit activity, and last-activity save point.
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+    @if (!accounts.Any())
+    {
+        <div class="text-center py-5">
+            <i class="bi bi-inbox fs-1 text-muted"></i>
+            <h5 class="fw-bold mt-3 mb-1">No deleted accounts</h5>
+            <p class="text-muted small">Accounts archived by staff will appear here for recovery.</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle small">
+                <thead class="table-light">
+                    <tr>
+                        <th>Deleted account</th>
+                        <th>Role</th>
+                        <th>Phone</th>
+                        <th>Deleted</th>
+                        <th>Deleted by</th>
+                        <th class="text-end">Recovery</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var account in accounts)
+                    {
+                        <tr>
+                            <td>
+                                <div class="fw-bold">@account.FullName</div>
+                                <div class="text-muted">@account.Email</div>
+                            </td>
+                            <td><span class="badge @(account.Role == "Staff" ? "bg-dark" : "bg-success")">@account.Role</span></td>
+                            <td class="font-monospace">@account.Phone</td>
+                            <td class="text-nowrap">@(account.DeletedAt?.ToString("MMM dd, yyyy hh:mm tt") ?? "Archived")</td>
+                            <td>@(account.DeletedByStaffName ?? "Staff")</td>
+                            <td class="text-end">
+                                <form asp-action="RecoverUserAccount" method="post" class="d-inline"
+                                      onsubmit="return confirm('Restore @account.FullName with all tickets, payments, chat, and activity?');">
+                                    <input type="hidden" name="userId" value="@account.UserId">
+                                    <button type="submit" class="btn btn-sm text-white rounded-pill px-3 fw-semibold" style="background-color:#0F5C54;">
+                                        <i class="bi bi-arrow-counterclockwise me-1"></i> Recover
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

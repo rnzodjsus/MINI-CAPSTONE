@@ -1,0 +1,272 @@
+@model AMRTechHub.Models.ChatViewModel
+@{
+    ViewData["Title"] = "Customer & Staff Chat - AMR Tech Hub";
+    string? returnPath = Context.Request.Query["returnPath"].FirstOrDefault();
+    if (string.IsNullOrWhiteSpace(returnPath) || !returnPath.StartsWith("/Home/") ||
+        returnPath.StartsWith("//", StringComparison.Ordinal) ||
+        returnPath.StartsWith("/Home/Chat", StringComparison.OrdinalIgnoreCase))
+    {
+        returnPath = Model.CurrentUserRole == "Staff" ? "/Home/StaffInbox" : "/Home/Index";
+    }
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-800 mb-0"><i class="bi bi-chat-dots me-2" style="color:#0F5C54;"></i>@(Model.CurrentUserRole == "Staff" ? "Customer Chat" : "Chat with AMR Staff")</h2>
+        <p class="text-muted small mb-0">Messages are saved and checked for new updates automatically.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="@returnPath" class="btn btn-outline-secondary fw-semibold rounded-pill px-3">
+            <i class="bi bi-arrow-left me-1"></i> Return
+        </a>
+        <span class="badge bg-success-subtle text-success rounded-pill px-3 py-2"><i class="bi bi-circle-fill me-1" style="font-size:0.55rem;"></i> Chat available</span>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
+    <div class="row g-0" style="min-height:560px;">
+        <div class="col-md-4 border-end">
+            <div class="p-3 border-bottom bg-light">
+                <div class="fw-bold small">@(Model.CurrentUserRole == "Staff" ? "Customers" : "Support team")</div>
+                <div class="text-muted" style="font-size:0.72rem;">@Model.Participants.Count available contact(s)</div>
+            </div>
+            <div class="participant-list" style="max-height:510px;overflow-y:auto;">
+                @if (!Model.Participants.Any())
+                {
+                    <p class="text-muted small p-3 mb-0">No contacts are available yet.</p>
+                }
+                else
+                {
+                    @foreach (var participant in Model.Participants)
+                    {
+                        <a asp-action="Chat" asp-route-userId="@participant.UserId"
+                           class="d-block text-decoration-none text-dark p-3 border-bottom @(participant.UserId == Model.SelectedUserId ? "bg-success-subtle" : "bg-light-hover")">
+                            <div class="d-flex justify-content-between align-items-center gap-2">
+                                <span class="fw-bold small">@participant.FullName</span>
+                                @if (participant.UnreadCount > 0)
+                                {
+                                    <span class="badge bg-danger rounded-pill">@participant.UnreadCount</span>
+                                }
+                            </div>
+                            <div class="text-muted text-truncate mt-1" style="font-size:0.75rem;">@participant.LastMessage</div>
+                        </a>
+                    }
+                }
+            </div>
+        </div>
+
+        <div class="col-md-8 d-flex flex-column">
+            @if (Model.SelectedUserId == 0)
+            {
+                <div class="d-flex flex-column justify-content-center align-items-center flex-grow-1 text-center p-4">
+                    <i class="bi bi-chat-square-text fs-1 text-muted"></i>
+                    <h5 class="fw-bold mt-3">Select a conversation</h5>
+                    <p class="text-muted small">Choose a contact to start or continue chatting.</p>
+                </div>
+            }
+            else
+            {
+                <div class="p-3 border-bottom d-flex align-items-center gap-3">
+                    <span class="brand-badge"><i class="bi bi-person"></i></span>
+                    <div>
+                        <div class="fw-bold">@Model.SelectedUserName</div>
+                        <div class="text-muted" style="font-size:0.75rem;">@Model.SelectedUserEmail</div>
+                    </div>
+                </div>
+
+                <div id="chatMessages" class="flex-grow-1 p-3" style="height:400px;max-height:400px;overflow-y:auto;background:#F8FAFC;">
+                    @if (!Model.Messages.Any())
+                    {
+                        <div id="chatEmptyState" class="text-center text-muted small py-5">No messages yet. Send the first message below.</div>
+                    }
+                    else
+                    {
+                        @foreach (var message in Model.Messages)
+                        {
+                            bool isMine = message.SenderUserId == Model.CurrentUserId;
+                            <div class="d-flex mb-3 @(isMine ? "justify-content-end" : "justify-content-start")">
+                                <div class="p-3 rounded-4 shadow-sm @(isMine ? "text-white" : "bg-white border")"
+                                     style="@(isMine ? "background-color:#0F5C54;max-width:78%;" : "max-width:78%;")">
+                                    @if (!isMine)
+                                    {
+                                        <div class="fw-bold small text-primary mb-1">@message.SenderName</div>
+                                    }
+                                    <div class="small chat-text" style="white-space:pre-wrap;">@message.MessageText</div>
+                                    <div class="mt-1 @(isMine ? "text-white-50" : "text-muted")" style="font-size:0.65rem;">@message.SentAt.ToString("MMM dd, hh:mm tt")</div>
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+
+                <form id="chatForm" asp-action="SendMessage" method="post" class="p-3 border-top">
+                    <input type="hidden" name="recipientUserId" value="@Model.SelectedUserId">
+                    <label for="chatMessageInput" class="visually-hidden">Message</label>
+                    <div class="input-group">
+                        <textarea id="chatMessageInput" name="messageText" class="form-control" rows="2" maxlength="1000"
+                                  placeholder="Type your message..." required></textarea>
+                        <button id="chatSendButton" type="submit" class="btn text-white fw-semibold px-4" style="background-color:#0F5C54;">
+                            <i class="bi bi-send me-1"></i> Send
+                        </button>
+                    </div>
+                    <div class="text-muted mt-1" style="font-size:0.68rem;">Press Enter to send or Shift+Enter for a new line. Messages are limited to 1,000 characters.</div>
+                </form>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const selectedUserId = @Model.SelectedUserId;
+    let lastMessageId = @(Model.Messages.LastOrDefault()?.MessageId ?? 0);
+    const messageBox = document.getElementById('chatMessages');
+
+    const chatForm = document.getElementById('chatForm');
+    const chatInput = document.getElementById('chatMessageInput');
+    const chatSendButton = document.getElementById('chatSendButton');
+    const antiForgeryToken = document.querySelector('#chatForm input[name="__RequestVerificationToken"]')?.value ?? '';
+    const renderedMessageIds = new Set();
+    let sending = false;
+
+    function scrollChat() {
+        if (messageBox) messageBox.scrollTop = messageBox.scrollHeight;
+    }
+
+    function appendMessage(message) {
+        if (message.messageId && renderedMessageIds.has(message.messageId)) return;
+        if (message.messageId) renderedMessageIds.add(message.messageId);
+
+        const empty = document.getElementById('chatEmptyState');
+        if (empty) empty.remove();
+
+        const row = document.createElement('div');
+        row.className = 'd-flex mb-3 ' + (message.isMine ? 'justify-content-end' : 'justify-content-start');
+
+        const bubble = document.createElement('div');
+        bubble.className = 'p-3 rounded-4 shadow-sm ' + (message.isMine ? 'text-white' : 'bg-white border');
+        bubble.style.maxWidth = '78%';
+        if (message.isMine) bubble.style.backgroundColor = '#0F5C54';
+
+        if (!message.isMine) {
+            const sender = document.createElement('div');
+            sender.className = 'fw-bold small text-primary mb-1';
+            sender.textContent = message.senderName;
+            bubble.appendChild(sender);
+        }
+
+        const text = document.createElement('div');
+        text.className = 'small chat-text';
+        text.style.whiteSpace = 'pre-wrap';
+        text.textContent = message.messageText;
+        bubble.appendChild(text);
+
+        const time = document.createElement('div');
+        time.className = 'mt-1 ' + (message.isMine ? 'text-white-50' : 'text-muted');
+        time.style.fontSize = '0.65rem';
+        time.textContent = message.sentAt;
+        bubble.appendChild(time);
+
+        row.appendChild(bubble);
+        messageBox.appendChild(row);
+        lastMessageId = message.messageId;
+    }
+
+    async function sendMessage() {
+        if (sending || !selectedUserId || !chatInput) return;
+        const text = chatInput.value.trim();
+        if (!text) return;
+
+        sending = true;
+        if (chatSendButton) chatSendButton.disabled = true;
+        try {
+            const body = new URLSearchParams();
+            body.set('recipientUserId', selectedUserId);
+            body.set('messageText', text);
+            body.set('__RequestVerificationToken', antiForgeryToken);
+
+            const response = await fetch('/Home/SendMessageAjax', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'RequestVerificationToken': antiForgeryToken,
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) {
+                alert(result.message || 'Message not sent. Please try again.');
+                return;
+            }
+
+            appendMessage({
+                messageId: result.messageId,
+                senderName: result.senderName,
+                messageText: result.messageText,
+                sentAt: result.sentAt,
+                isMine: true
+            });
+            chatInput.value = '';
+            scrollChat();
+        } catch {
+            alert('Message not sent. Please try again.');
+        } finally {
+            sending = false;
+            if (chatSendButton) chatSendButton.disabled = false;
+            chatInput.focus();
+        }
+    }
+
+    if (chatForm) {
+        chatForm.addEventListener('submit', event => {
+            event.preventDefault();
+            sendMessage();
+        });
+    }
+
+    if (chatInput) {
+        chatInput.addEventListener('keydown', event => {
+            if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+                event.preventDefault();
+                sendMessage();
+            }
+        });
+    }
+
+    async function checkForMessages() {
+        if (!selectedUserId || document.hidden) return;
+        try {
+            const response = await fetch(`/Home/ChatUpdates?userId=${selectedUserId}&afterId=${lastMessageId}`);
+            if (!response.ok) return;
+            const messages = await response.json();
+            if (messages.length) {
+                const nearBottom = messageBox.scrollHeight - messageBox.scrollTop - messageBox.clientHeight < 100;
+                messages.forEach(appendMessage);
+                if (nearBottom) scrollChat();
+            }
+        } catch {
+            return;
+        }
+    }
+
+    scrollChat();
+
+    // Reuse the layout's live connection when present; otherwise open one for this page.
+    let liveConnection = window.amrLiveConnection || null;
+    if (!liveConnection && window.signalR) {
+        liveConnection = new signalR.HubConnectionBuilder()
+            .withUrl('/hubs/live')
+            .withAutomaticReconnect()
+            .build();
+        liveConnection.start().catch(function () { });
+    }
+    if (liveConnection) {
+        liveConnection.on('chatMessage', function (payload) {
+            if (payload && payload.senderUserId === selectedUserId) checkForMessages();
+        });
+    }
+
+    setInterval(checkForMessages, 15000);
+</script>
+}

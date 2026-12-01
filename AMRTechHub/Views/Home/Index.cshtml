@@ -1,0 +1,723 @@
+@model AMRTechHub.Models.HomeDashboardViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Book a Repair & Service Catalog";
+    var devicesJson = JsonSerializer.Serialize(Model.Devices.Select(d => new {
+        type = d.DeviceType,
+        brand = d.Brand,
+        name = d.FullDisplayName
+    }));
+    var servicesJson = JsonSerializer.Serialize(Model.Services.Select(s => new {
+        id = s.ServiceId,
+        name = s.ServiceName,
+        category = s.DeviceCategory,
+        brandScope = s.BrandScope,
+        price = s.BasePrice,
+        turnaround = s.TurnaroundEstimate,
+        warranty = s.WarrantyDays
+    }));
+}
+
+<section class="hero-card rounded-4 p-4 p-md-5 mb-5 text-white shadow-sm">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-7">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                <span class="badge bg-white text-dark rounded-pill px-3 py-2 fw-semibold">
+                    <i class="bi bi-shield-check text-success me-1"></i> Certified Component-Level Repair
+                </span>
+                <span class="badge rounded-pill px-3 py-2 fw-semibold" style="background:rgba(255,255,255,0.16); border:1px solid rgba(255,255,255,0.35); color:#fff;">
+                    <i class="bi bi-clock-fill text-warning me-1"></i> Shop Hours: Monday – Saturday, 8:00 AM – 5:00 PM Only (Closed Sundays)
+                </span>
+            </div>
+            <h1 class="display-6 fw-800 mb-3">Precision Cellphone, Laptop &amp; Desktop Computer Repairs With Live Bench Tracking.</h1>
+            <p class="lead opacity-90 mb-4" style="font-size:1.05rem;">
+                Select your device model and type or pick a matching repair service below. Track your ticket in real time and approve any mid-repair add-on quotes before a single extra peso is charged.
+            </p>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="#bookingSection" class="btn btn-light btn-lg rounded-3 fw-bold px-4" style="color:#0F5C54;">
+                    <i class="bi bi-calendar-check me-1"></i> Book a Repair
+                </a>
+                <a asp-action="LiveTracker" class="btn btn-outline-light btn-lg rounded-3 fw-semibold px-4">
+                    <i class="bi bi-radar me-1"></i> Track Ticket
+                </a>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="bg-white text-dark rounded-4 p-4 shadow">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fw-bold"><i class="bi bi-lightning-charge-fill text-warning me-1"></i> Bench Turnaround</span>
+                    <span class="badge bg-success-subtle text-success rounded-pill">Mon – Sat: 8 AM – 5 PM</span>
+                </div>
+                <div class="alert alert-light border py-1 px-2 mb-3 small text-muted d-flex align-items-center gap-1" style="font-size:0.78rem;">
+                    <i class="bi bi-info-circle-fill text-success"></i>
+                    <span>Open <strong>Monday to Saturday, 8:00 AM – 5:00 PM</strong> only.</span>
+                </div>
+                <div class="d-flex justify-content-between border-bottom py-2 small">
+                    <span class="text-muted">iPhone &amp; Samsung Screens</span>
+                    <span class="fw-bold">Under 2 Hours</span>
+                </div>
+                <div class="d-flex justify-content-between border-bottom py-2 small">
+                    <span class="text-muted">Replace Battery</span>
+                    <span class="fw-bold">45 - 60 Mins</span>
+                </div>
+                <div class="d-flex justify-content-between border-bottom py-2 small">
+                    <span class="text-muted">Laptop Thermal &amp; SSD</span>
+                    <span class="fw-bold">Same Day</span>
+                </div>
+                <div class="d-flex justify-content-between pt-2 small">
+                    <span class="text-muted">Desktop OS Install &amp; Drivers</span>
+                    <span class="fw-bold">2 - 3 Hours</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section id="bookingSection" class="mb-5">
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm rounded-4 p-4 p-md-5 bg-white">
+                <div class="mb-4">
+                    <span class="text-uppercase fw-bold small" style="color:#0F5C54;">Step-by-Step Intake</span>
+                    <h3 class="fw-800 mb-1">Schedule Your Device Repair</h3>
+                    <p class="text-muted small mb-0">Only supported brands and models in our database catalog can be selected and booked.</p>
+                </div>
+
+                <form asp-action="BookRepair" method="post" autocomplete="off" onsubmit="return validateBookingForm()">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Full Name *</label>
+                            <input type="text" name="customerName" id="customerNameInput" class="form-control"
+                                   value="@(Model.CurrentUserRole == "Customer" ? Model.CurrentUserName : "")"
+                                   placeholder="Alex Rivera" oninput="validateBookingNameInput(this)"
+                                   title="Letters and spaces only" required />
+                            <div id="bookingNameError" class="text-danger fw-semibold small mt-1 d-none">
+                                <i class="bi bi-exclamation-circle-fill me-1"></i>Name Exception: letters and spaces only.
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Email or Phone *</label>
+                            <input type="text" name="customerContact" class="form-control"
+                                   value="@(!string.IsNullOrEmpty(Model.CurrentUserEmail) ? Model.CurrentUserEmail : Model.CurrentUserPhone)"
+                                   placeholder="alex.rivera@example.com" required />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">Device Type *</label>
+                            <select name="deviceType" id="deviceTypeSelect" class="form-select" onchange="handleDeviceTypeChange()">
+                                <option value="Phone" selected>Cellphone</option>
+                                <option value="Laptop">Laptop</option>
+                                <option value="Computer">Desktop Computer</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-8 position-relative">
+                            <label class="form-label fw-semibold small">Brand &amp; Model *</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white text-muted"><i class="bi bi-search"></i></span>
+                                <input type="text" name="deviceModel" id="deviceModelInput" class="form-control"
+                                       placeholder="Select available brand & model (e.g., Samsung Galaxy A15 5G)..."
+                                       oninput="onModelInput()" onfocus="openModelDropdown()" required />
+                                <button type="button" class="btn btn-outline-secondary" onclick="toggleModelDropdown()" title="Browse available models">
+                                    <i class="bi bi-chevron-down"></i>
+                                </button>
+                            </div>
+                            <div id="deviceSuggestionMenu" class="amr-autocomplete-menu shadow-sm d-none"></div>
+                            <div id="deviceModelExceptionBox" class="text-danger fw-semibold small mt-1 d-none">
+                                <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                                <span id="deviceModelExceptionText">This brand or model is not available in our database catalog. Please choose from the listed models.</span>
+                            </div>
+                        </div>
+
+                        <div class="col-12 position-relative">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="form-label fw-semibold small mb-0">Repair Service *</label>
+                                <span id="activeScopePill" class="badge rounded-pill bg-light text-secondary border fw-medium" style="font-size:0.72rem;">
+                                    Cellphone Repairs
+                                </span>
+                            </div>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white text-muted"><i class="bi bi-wrench"></i></span>
+                                <input type="text" name="serviceCategory" id="serviceCategoryInput" class="form-control"
+                                       placeholder="Select your device brand & model first, then choose repair..."
+                                       oninput="onServiceInput()" onfocus="openServiceDropdown()" required />
+                                <button type="button" class="btn btn-outline-secondary" onclick="toggleServiceDropdown()" title="Show matching repairs">
+                                    <i class="bi bi-chevron-down"></i>
+                                </button>
+                            </div>
+                            <div id="serviceSuggestionMenu" class="amr-autocomplete-menu shadow-sm d-none"></div>
+
+                            <!-- Suggested Repair Price Banner -->
+                            <div id="suggestedPriceBanner" class="mt-2 p-3 rounded-3 border d-none" style="background-color:#F4FBF9; border-color:#BCE3DA !important;">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                    <div>
+                                        <span class="text-uppercase fw-bold d-block" style="font-size:0.68rem; color:#0F5C54; letter-spacing:0.04em;">
+                                            <i class="bi bi-tag-fill me-1"></i> Suggested Repair Estimate
+                                        </span>
+                                        <span id="suggestedServiceLabel" class="fw-semibold small text-dark"></span>
+                                        <div id="suggestedMetaLabel" class="text-muted" style="font-size:0.76rem;"></div>
+                                    </div>
+                                    <div class="text-end">
+                                        <span id="suggestedPriceValue" class="fs-4 fw-800" style="color:#0F5C54;">₱0.00</span>
+                                        <span id="suggestedPriceTag" class="d-block text-muted" style="font-size:0.7rem;">Parts + Labor Included</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Preferred Drop-Off Date</label>
+                            <input type="date" name="preferredDate" class="form-control" value="@DateTime.Now.AddDays(1).ToString("yyyy-MM-dd")" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Preferred Time Window</label>
+                            <select name="preferredTime" class="form-select">
+                                <option value="09:00 AM - 11:00 AM">09:00 AM - 11:00 AM</option>
+                                <option value="11:00 AM - 02:00 PM" selected>11:00 AM - 02:00 PM</option>
+                                <option value="02:00 PM - 05:00 PM">02:00 PM - 05:00 PM</option>
+                            </select>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold small">Symptom &amp; Issue Description *</label>
+                            <textarea name="issueDescription" rows="3" class="form-control"
+                                      placeholder="Describe the issue (e.g., cracked screen, fast battery drain, charging port loose)..." required></textarea>
+                        </div>
+
+                        <div class="col-12 pt-2">
+                            <button type="submit" class="btn btn-lg w-100 rounded-3 fw-bold text-white shadow-sm" style="background-color:#0F5C54;">
+                                <i class="bi bi-check2-circle me-1"></i> Submit Repair Ticket
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
+                <h5 class="fw-bold mb-3"><i class="bi bi-journal-check me-2" style="color:#0F5C54;"></i> How Live Tracking Works</h5>
+                <div class="d-flex gap-3 mb-3">
+                    <span class="step-num">1</span>
+                    <div>
+                        <div class="fw-semibold small">Instant Ticket Code</div>
+                        <p class="text-muted small mb-0">Every booking generates a unique <code>AMR-XXXX</code> code saved to SQL Server.</p>
+                    </div>
+                </div>
+                <div class="d-flex gap-3 mb-3">
+                    <span class="step-num">2</span>
+                    <div>
+                        <div class="fw-semibold small">Live Bench Stage Updates</div>
+                        <p class="text-muted small mb-0">Follow Booked &rarr; Diagnostics &rarr; In Repair &rarr; Ready for Pickup in real time.</p>
+                    </div>
+                </div>
+                <div class="d-flex gap-3">
+                    <span class="step-num">3</span>
+                    <div>
+                        <div class="fw-semibold small">Transparent Mid-Repair Quotes</div>
+                        <p class="text-muted small mb-0">Approve or decline extra parts directly inside your ticket tracker.</p>
+                    </div>
+                </div>
+            </div>
+
+            @if (Model.RecentTickets.Any())
+            {
+                <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+                    <h6 class="fw-bold mb-3"><i class="bi bi-clock-history me-1 text-primary"></i> Your Recent Tickets</h6>
+                    @foreach (var t in Model.RecentTickets)
+                    {
+                        <a asp-action="LiveTracker" asp-route-ticketCode="@t.TicketCode"
+                           class="d-flex justify-content-between align-items-center p-2 px-3 mb-2 rounded-3 border text-decoration-none text-dark bg-light-hover">
+                            <div>
+                                <span class="fw-bold small text-primary">@t.TicketCode</span>
+                                <div class="small text-muted">@t.DeviceModel</div>
+                            </div>
+                            <span class="badge rounded-pill bg-dark">@t.Status</span>
+                        </a>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+<section class="mb-4">
+    @{
+        var catalogGroupCounts = Model.Services
+            .GroupBy(s => s.DeviceCategory == "Phone" ? s.BrandScope : s.DeviceCategory)
+            .ToDictionary(g => g.Key, g => g.Count());
+        int CountFor(string key) => catalogGroupCounts.TryGetValue(key, out var c) ? c : 0;
+    }
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
+        <div class="p-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-3" style="background:#F8FAFC;">
+            <div class="d-flex align-items-center gap-3">
+                <span class="brand-badge flex-shrink-0" style="width:44px;height:44px;"><i class="bi bi-grid-3x3-gap"></i></span>
+                <div>
+                    <h3 class="fw-800 mb-0">Transparent Repair Catalog</h3>
+                    <p class="text-muted small mb-0">Standard parts + certified technician labor with warranty coverage.</p>
+                </div>
+            </div>
+            <div class="btn-group flex-wrap catalog-filter" role="group" aria-label="Catalog categories">
+                <button type="button" class="btn btn-sm btn-dark px-3" onclick="filterCatalog('All', this)">
+                    All <span class="badge rounded-pill bg-light text-dark ms-1">@Model.Services.Count</span>
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-dark px-3" onclick="filterCatalog('Samsung', this)">
+                    Samsung <span class="badge rounded-pill bg-light text-dark ms-1">@CountFor("Samsung")</span>
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-dark px-3" onclick="filterCatalog('Apple', this)">
+                    iPhone <span class="badge rounded-pill bg-light text-dark ms-1">@CountFor("Apple")</span>
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-dark px-3" onclick="filterCatalog('Android', this)">
+                    Android <span class="badge rounded-pill bg-light text-dark ms-1">@CountFor("Android")</span>
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-dark px-3" onclick="filterCatalog('Laptop', this)">
+                    Laptops <span class="badge rounded-pill bg-light text-dark ms-1">@CountFor("Laptop")</span>
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-dark px-3" onclick="filterCatalog('Computer', this)">
+                    Computers <span class="badge rounded-pill bg-light text-dark ms-1">@CountFor("Computer")</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <span class="text-muted small"><i class="bi bi-funnel me-1"></i> Showing <span class="fw-semibold text-dark" id="catalogResultCount">@Model.Services.Count services</span></span>
+                <span class="text-muted small d-none d-md-inline">Fixed parts &amp; labor pricing &bull; no hidden fees</span>
+            </div>
+
+            @if (!Model.Services.Any())
+            {
+                <div class="text-center py-5">
+                    <i class="bi bi-tools fs-1 text-muted"></i>
+                    <h5 class="fw-bold mt-3 mb-1">Catalog is being updated</h5>
+                    <p class="text-muted small mb-0">Repair services will appear here shortly.</p>
+                </div>
+            }
+            else
+            {
+                <div class="row g-3" id="catalogGrid">
+                    @foreach (var s in Model.Services)
+                    {
+                        var filterTag = s.DeviceCategory == "Phone" ? s.BrandScope : s.DeviceCategory;
+                        var badgeLabel = s.DeviceCategory switch
+                        {
+                            "Computer" => "Computer",
+                            "Laptop" => "Laptop",
+                            _ => s.BrandScope == "Apple" ? "iPhone" : s.BrandScope + " Phone"
+                        };
+                        var badgeClass = s.DeviceCategory switch
+                        {
+                            "Computer" => "bg-warning-subtle text-warning-emphasis",
+                            "Laptop" => "bg-primary-subtle text-primary",
+                            _ => "bg-success-subtle text-success"
+                        };
+                        <div class="col-md-6 col-lg-4 catalog-card" data-filter="@filterTag">
+                            <div class="card h-100 border rounded-4 p-4 bg-white catalog-card-inner">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <span class="badge rounded-pill @badgeClass">
+                                        @badgeLabel
+                                    </span>
+                                    <span class="fw-800 fs-5 text-dark">₱@s.BasePrice.ToString("N2")</span>
+                                </div>
+                                <h5 class="fw-bold mb-2">@s.ServiceName</h5>
+                                <p class="text-muted small flex-grow-1">@s.Description</p>
+                                <div class="d-flex justify-content-between align-items-center pt-3 border-top small text-muted">
+                                    <span><i class="bi bi-clock me-1"></i> @s.TurnaroundEstimate</span>
+                                    <button type="button" class="btn btn-sm btn-outline-dark rounded-pill px-3"
+                                            onclick="selectServiceFromCard('@s.DeviceCategory', '@s.BrandScope', '@s.ServiceName.Replace("'", "\'")')">
+                                        Select &rarr;
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+<script>
+    const deviceCatalog = @Html.Raw(devicesJson);
+    const serviceCatalog = @Html.Raw(servicesJson);
+
+    const typeSelect = document.getElementById('deviceTypeSelect');
+    const modelInput = document.getElementById('deviceModelInput');
+    const modelMenu = document.getElementById('deviceSuggestionMenu');
+    const modelExceptionBox = document.getElementById('deviceModelExceptionBox');
+    const modelExceptionText = document.getElementById('deviceModelExceptionText');
+
+    const serviceInput = document.getElementById('serviceCategoryInput');
+    const serviceMenu = document.getElementById('serviceSuggestionMenu');
+    const activeScopePill = document.getElementById('activeScopePill');
+
+    const suggestedPriceBanner = document.getElementById('suggestedPriceBanner');
+    const suggestedServiceLabel = document.getElementById('suggestedServiceLabel');
+    const suggestedMetaLabel = document.getElementById('suggestedMetaLabel');
+    const suggestedPriceValue = document.getElementById('suggestedPriceValue');
+    const suggestedPriceTag = document.getElementById('suggestedPriceTag');
+
+    function findCatalogMatch(selectedType, rawModelText) {
+        const clean = rawModelText.trim().toLowerCase();
+        if (!clean) return null;
+        return deviceCatalog.find(d => d.type === selectedType && d.name.toLowerCase() === clean) || null;
+    }
+
+    function checkCatalogValidationLive() {
+        const selectedType = typeSelect.value;
+        const val = modelInput.value.trim();
+
+        if (!val) {
+            modelInput.classList.remove('is-invalid', 'is-valid');
+            modelExceptionBox.classList.add('d-none');
+            return null;
+        }
+
+        const exactDevice = findCatalogMatch(selectedType, val);
+        if (exactDevice) {
+            modelInput.classList.remove('is-invalid');
+            modelInput.classList.add('is-valid');
+            modelExceptionBox.classList.add('d-none');
+            return exactDevice;
+        }
+
+        const partialMatches = deviceCatalog.filter(d =>
+            d.type === selectedType &&
+            (d.name.toLowerCase().includes(val.toLowerCase()) || d.brand.toLowerCase().includes(val.toLowerCase()))
+        );
+
+        modelInput.classList.remove('is-valid');
+        modelInput.classList.add('is-invalid');
+        modelExceptionBox.classList.remove('d-none');
+
+        if (partialMatches.length === 0) {
+            modelExceptionText.textContent = `Exception: "${val}" is not available in our ${selectedType} database catalog. Only existing brands and models in our database can be selected.`;
+        } else {
+            modelExceptionText.textContent = `Please select an exact ${selectedType} brand & model from the available database dropdown list.`;
+        }
+        return null;
+    }
+
+    function detectBrandScope() {
+        const selectedType = typeSelect.value;
+        if (selectedType === 'Laptop') {
+            return { category: 'Laptop', scope: 'All', label: 'Laptop Repairs Only' };
+        }
+        if (selectedType === 'Computer') {
+            return { category: 'Computer', scope: 'All', label: 'Desktop Parts & Software Repairs' };
+        }
+
+        const exact = findCatalogMatch(selectedType, modelInput.value);
+        const text = (exact ? exact.brand : modelInput.value.trim()).toLowerCase();
+        if (text.includes('samsung') || text.includes('galaxy')) {
+            return { category: 'Phone', scope: 'Samsung', label: 'Samsung Phone Repairs Only' };
+        }
+        if (text.includes('apple') || text.includes('iphone')) {
+            return { category: 'Phone', scope: 'Apple', label: 'iPhone Repairs Only' };
+        }
+        if (exact) {
+            return { category: 'Phone', scope: 'Android', label: `${exact.brand} Phone Repairs` };
+        }
+        return { category: 'Phone', scope: 'AnyPhone', label: 'Cellphone Repairs' };
+    }
+
+    function getMatchingServices(queryText = '') {
+        const ctx = detectBrandScope();
+        activeScopePill.textContent = ctx.label;
+
+        const validDevice = findCatalogMatch(typeSelect.value, modelInput.value);
+        if (!validDevice) {
+            return [];
+        }
+
+        let list = serviceCatalog.filter(s => s.category === ctx.category);
+        if (ctx.category === 'Phone' && ctx.scope !== 'AnyPhone') {
+            list = list.filter(s => s.brandScope === ctx.scope);
+        }
+
+        const q = queryText.trim().toLowerCase();
+        if (q.length > 0) {
+            list = list.filter(s =>
+                s.name.toLowerCase().includes(q) ||
+                s.turnaround.toLowerCase().includes(q)
+            );
+        }
+        return list;
+    }
+
+    function updateSuggestedPriceDisplay() {
+        const validDevice = findCatalogMatch(typeSelect.value, modelInput.value);
+        const typedService = serviceInput.value.trim();
+        if (!validDevice || !typedService) {
+            suggestedPriceBanner.classList.add('d-none');
+            return;
+        }
+
+        const scopedServices = getMatchingServices('');
+        const exactMatch = scopedServices.find(s => s.name.toLowerCase() === typedService.toLowerCase());
+
+        if (exactMatch) {
+            suggestedServiceLabel.textContent = exactMatch.name;
+            suggestedMetaLabel.textContent = `Est. Turnaround: ${exactMatch.turnaround} • ${exactMatch.warranty}-Day Warranty`;
+            suggestedPriceValue.textContent = `₱${Number(exactMatch.price).toLocaleString("en-PH", {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+            suggestedPriceTag.textContent = 'Standard Parts + Labor';
+            suggestedPriceBanner.classList.remove('d-none');
+            return;
+        }
+
+        const partialMatches = scopedServices.filter(s => s.name.toLowerCase().includes(typedService.toLowerCase()));
+        if (partialMatches.length > 0) {
+            const prices = partialMatches.map(m => Number(m.price));
+            const minPrice = Math.min(...prices);
+            const maxPrice = Math.max(...prices);
+            suggestedServiceLabel.textContent = partialMatches.length === 1
+                ? `Closest match: ${partialMatches[0].name}`
+                : `${partialMatches.length} matching repairs found`;
+            suggestedMetaLabel.textContent = `Select a matching repair from the dropdown list`;
+            suggestedPriceValue.textContent = minPrice === maxPrice
+                ? `₱${minPrice.toLocaleString("en-PH", {minimumFractionDigits: 2, maximumFractionDigits: 2})}`
+                : `₱${minPrice.toLocaleString("en-PH", {minimumFractionDigits: 2, maximumFractionDigits: 2})} – ₱${maxPrice.toLocaleString("en-PH", {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+            suggestedPriceTag.textContent = 'Suggested Estimate';
+            suggestedPriceBanner.classList.remove('d-none');
+        } else {
+            suggestedServiceLabel.textContent = `Custom Repair: "${typedService}"`;
+            suggestedMetaLabel.textContent = 'Diagnostic inspection included before final quote';
+            suggestedPriceValue.textContent = '₱2,500.00';
+            suggestedPriceTag.textContent = 'Base Diagnostic Estimate';
+            suggestedPriceBanner.classList.remove('d-none');
+        }
+    }
+
+    function handleDeviceTypeChange() {
+        modelInput.value = '';
+        serviceInput.value = '';
+        modelInput.classList.remove('is-invalid', 'is-valid');
+        modelExceptionBox.classList.add('d-none');
+        const modelPlaceholders = {
+            Laptop: 'Select available laptop brand & model (e.g., Apple MacBook Air 13" (M2))...',
+            Computer: 'Select available desktop brand & model (e.g., Dell OptiPlex 7020)...',
+            Phone: 'Select available cellphone brand & model (e.g., Samsung Galaxy A15 5G)...'
+        };
+        modelInput.placeholder = modelPlaceholders[typeSelect.value] || modelPlaceholders.Phone;
+        detectBrandScope();
+        updateSuggestedPriceDisplay();
+        modelMenu.classList.add('d-none');
+        serviceMenu.classList.add('d-none');
+    }
+
+    function renderModelSuggestions(query) {
+        const selectedType = typeSelect.value;
+        const q = query.trim().toLowerCase();
+
+        const matches = deviceCatalog
+            .filter(d => d.type === selectedType && (q === '' || d.name.toLowerCase().includes(q) || d.brand.toLowerCase().includes(q)))
+            .slice(0, 15);
+
+        if (matches.length === 0) {
+            modelMenu.innerHTML = `
+                <div class="amr-autocomplete-item text-danger small fw-semibold">
+                    <span><i class="bi bi-exclamation-circle-fill me-1"></i> No matching ${selectedType} brand/model found in our database.</span>
+                </div>`;
+            modelMenu.classList.remove('d-none');
+            return;
+        }
+
+        modelMenu.innerHTML = matches.map(m => `
+            <div class="amr-autocomplete-item" onmousedown="chooseModel('${m.name.replace(/'/g, "\'")}')">
+                <span class="fw-medium text-dark">${m.name}</span>
+                <span class="text-muted small">${m.brand}</span>
+            </div>
+        `).join('');
+        modelMenu.classList.remove('d-none');
+    }
+
+    function onModelInput() {
+        renderModelSuggestions(modelInput.value);
+        const validDevice = checkCatalogValidationLive();
+        if (!validDevice) {
+            serviceInput.value = '';
+        } else {
+            const allowed = getMatchingServices('');
+            if (serviceInput.value.trim() !== '' && !allowed.some(s => s.name.toLowerCase() === serviceInput.value.trim().toLowerCase())) {
+                serviceInput.value = '';
+            }
+        }
+        updateSuggestedPriceDisplay();
+    }
+
+    function openModelDropdown() {
+        serviceMenu.classList.add('d-none');
+        renderModelSuggestions(modelInput.value);
+    }
+
+    function toggleModelDropdown() {
+        if (modelMenu.classList.contains('d-none')) {
+            openModelDropdown();
+            modelInput.focus();
+        } else {
+            modelMenu.classList.add('d-none');
+        }
+    }
+
+    function chooseModel(modelName) {
+        modelInput.value = modelName;
+        modelMenu.classList.add('d-none');
+        checkCatalogValidationLive();
+
+        const allowed = getMatchingServices('');
+        if (serviceInput.value.trim() !== '' && !allowed.some(s => s.name.toLowerCase() === serviceInput.value.trim().toLowerCase())) {
+            serviceInput.value = '';
+        }
+        detectBrandScope();
+        updateSuggestedPriceDisplay();
+    }
+
+    function renderServiceSuggestions(query) {
+        const validDevice = findCatalogMatch(typeSelect.value, modelInput.value);
+        if (!validDevice) {
+            serviceMenu.innerHTML = `
+                <div class="amr-autocomplete-item text-danger small fw-semibold">
+                    <span><i class="bi bi-exclamation-triangle-fill me-1"></i> Select an existing Brand &amp; Model from our database first.</span>
+                </div>`;
+            serviceMenu.classList.remove('d-none');
+            return;
+        }
+
+        const matches = getMatchingServices(query);
+
+        if (matches.length === 0) {
+            if (query.trim().length > 0) {
+                serviceMenu.innerHTML = `
+                    <div class="amr-autocomplete-item text-muted small">
+                        <span>Use custom repair: "<strong class="text-dark">${query.trim()}</strong>"</span>
+                        <span class="fw-bold text-dark">Est. ₱2,500.00</span>
+                    </div>`;
+                serviceMenu.classList.remove('d-none');
+            } else {
+                serviceMenu.classList.add('d-none');
+            }
+            return;
+        }
+
+        serviceMenu.innerHTML = matches.map(s => `
+            <div class="amr-autocomplete-item" onmousedown="chooseService('${s.name.replace(/'/g, "\'")}')">
+                <div>
+                    <div class="fw-medium text-dark">${s.name}</div>
+                    <div class="text-muted" style="font-size:0.75rem;">Est. ${s.turnaround} &bull; ${s.warranty}-Day Warranty</div>
+                </div>
+                <span class="badge rounded-pill px-2 py-1 fw-bold" style="background-color:#E6F4F1; color:#0F5C54; font-size:0.8rem;">
+                    ₱${Number(s.price).toLocaleString("en-PH", {minimumFractionDigits: 2, maximumFractionDigits: 2})}
+                </span>
+            </div>
+        `).join('');
+        serviceMenu.classList.remove('d-none');
+    }
+
+    function onServiceInput() {
+        renderServiceSuggestions(serviceInput.value);
+        updateSuggestedPriceDisplay();
+    }
+
+    function openServiceDropdown() {
+        modelMenu.classList.add('d-none');
+        renderServiceSuggestions(serviceInput.value);
+    }
+
+    function toggleServiceDropdown() {
+        if (serviceMenu.classList.contains('d-none')) {
+            openServiceDropdown();
+            serviceInput.focus();
+        } else {
+            serviceMenu.classList.add('d-none');
+        }
+    }
+
+    function chooseService(serviceName) {
+        serviceInput.value = serviceName;
+        serviceMenu.classList.add('d-none');
+        updateSuggestedPriceDisplay();
+    }
+
+    function validateBookingNameInput(input) {
+        const valid = /^[\p{L}\s]+$/u.test(input.value.trim());
+        input.classList.toggle('is-invalid', !valid);
+        document.getElementById('bookingNameError').classList.toggle('d-none', valid);
+        return valid;
+    }
+
+    function validateBookingForm() {
+        const nameInput = document.getElementById('customerNameInput');
+        if (!validateBookingNameInput(nameInput)) {
+            alert('Name Exception: Full Name may contain letters and spaces only. Numbers and symbols are not allowed.');
+            nameInput.focus();
+            return false;
+        }
+        const validDevice = checkCatalogValidationLive();
+        if (!validDevice) {
+            alert(`Device Exception: "${modelInput.value.trim() || 'Empty'}" is not in our available ${typeSelect.value} database catalog. Please select an existing Brand & Model from the dropdown list.`);
+            modelInput.focus();
+            openModelDropdown();
+            return false;
+        }
+        modelInput.value = validDevice.name;
+        return true;
+    }
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('#deviceModelInput') && !e.target.closest('#deviceSuggestionMenu') && !e.target.closest('[onclick="toggleModelDropdown()"]')) {
+            modelMenu.classList.add('d-none');
+        }
+        if (!e.target.closest('#serviceCategoryInput') && !e.target.closest('#serviceSuggestionMenu') && !e.target.closest('[onclick="toggleServiceDropdown()"]')) {
+            serviceMenu.classList.add('d-none');
+        }
+    });
+
+    function filterCatalog(tag, btn) {
+        btn.parentElement.querySelectorAll('button').forEach(b => {
+            b.classList.remove('btn-dark');
+            b.classList.add('btn-outline-dark');
+        });
+        btn.classList.remove('btn-outline-dark');
+        btn.classList.add('btn-dark');
+
+        let visible = 0;
+        document.querySelectorAll('.catalog-card').forEach(card => {
+            const show = tag === 'All' || card.dataset.filter === tag;
+            card.style.display = show ? '' : 'none';
+            if (show) visible++;
+        });
+        const counter = document.getElementById('catalogResultCount');
+        if (counter) counter.textContent = visible + (visible === 1 ? ' service' : ' services');
+    }
+
+    function selectServiceFromCard(category, brandScope, serviceName) {
+        typeSelect.value = category;
+        modelInput.value = '';
+        modelInput.classList.remove('is-invalid', 'is-valid');
+        modelExceptionBox.classList.add('d-none');
+
+        const firstMatch = deviceCatalog.find(d => {
+            if (d.type !== category) return false;
+            if (category === 'Laptop' || category === 'Computer') return true;
+            if (brandScope === 'Samsung') return d.brand.toLowerCase() === 'samsung';
+            if (brandScope === 'Apple') return d.brand.toLowerCase() === 'apple';
+            return d.brand.toLowerCase() !== 'samsung' && d.brand.toLowerCase() !== 'apple';
+        });
+
+        if (firstMatch) {
+            modelInput.value = firstMatch.name;
+            checkCatalogValidationLive();
+        }
+
+        detectBrandScope();
+        serviceInput.value = serviceName;
+        updateSuggestedPriceDisplay();
+        document.getElementById('bookingSection').scrollIntoView({ behavior: 'smooth' });
+        modelInput.focus();
+        openModelDropdown();
+    }
+
+    detectBrandScope();
+</script>
+}

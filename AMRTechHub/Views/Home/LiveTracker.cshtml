@@ -1,0 +1,662 @@
+@model AMRTechHub.Models.LiveTrackerViewModel
+@{
+    ViewData["Title"] = "Live Repair Tracker";
+    var ticket = Model.SelectedTicket;
+    string[] stages = { "Booked", "Diagnostics", "In Repair", "Ready for Pickup", "Completed" };
+    int currentIdx = ticket != null ? Array.IndexOf(stages, ticket.Status) : -1;
+}
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
+            <h5 class="fw-800 mb-3"><i class="bi bi-search me-2" style="color:#0F5C54;"></i> Track Any Ticket</h5>
+            <form asp-action="LiveTracker" method="get" class="d-flex gap-2">
+                <input type="text" name="ticketCode" class="form-control text-uppercase fw-bold"
+                       placeholder="AMR-1042" value="@ticket?.TicketCode" required />
+                <button type="submit" class="btn text-white fw-bold px-3" style="background-color:#0F5C54;">Find</button>
+            </form>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+            <h6 class="fw-bold mb-3">Your Active &amp; Past Tickets</h6>
+            @if (!Model.Tickets.Any())
+            {
+                <p class="text-muted small mb-0">No tickets linked to your session yet. Search by your <code>AMR-XXXX</code> code above.</p>
+            }
+            else
+            {
+                @foreach (var t in Model.Tickets)
+                {
+                    bool isSelected = ticket != null && t.TicketCode == ticket.TicketCode;
+                    <a asp-action="LiveTracker" asp-route-ticketCode="@t.TicketCode"
+                       class="d-block p-3 mb-2 rounded-3 border text-decoration-none @(isSelected ? "border-dark bg-light" : "bg-white")">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-800 text-dark">@t.TicketCode</span>
+                            <span class="badge rounded-pill @(t.Status == "Cancelled" ? "bg-danger" : (t.Status == "Completed" ? "bg-success" : "bg-dark"))">@t.Status</span>
+                        </div>
+                        <div class="small text-muted">@t.DeviceModel</div>
+                        <div class="d-flex justify-content-between align-items-center mt-1">
+                            <span class="small fw-semibold text-secondary">@t.ServiceCategory</span>
+                            <span class="small fw-bold text-dark">₱@t.EstimatedTotal.ToString("N2")</span>
+                        </div>
+                    </a>
+                }
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        @if (ticket == null)
+        {
+            <div class="card border-0 shadow-sm rounded-4 p-5 text-center bg-white">
+                <i class="bi bi-radar display-4 text-muted mb-3"></i>
+                <h4 class="fw-bold">Enter a Ticket Code to View Live Bench Status</h4>
+                <p class="text-muted mb-0">Try searching <code>AMR-1042</code> (Completed repair ready for payment) or <code>AMR-1043</code> (Mid-repair quote).</p>
+            </div>
+        }
+        else
+        {
+            <div class="card border-0 shadow-sm rounded-4 p-4 p-md-5 bg-white">
+                <div class="d-flex flex-wrap justify-content-between align-items-start border-bottom pb-3 mb-4 gap-2">
+                    <div>
+                        <span class="badge rounded-pill px-3 py-2 mb-2" style="background-color:#E6F4F1; color:#0F5C54;">
+                            Ticket @ticket.TicketCode
+                        </span>
+                        <h3 class="fw-800 mb-1">@ticket.DeviceModel</h3>
+                        <div class="text-muted small">@ticket.ServiceCategory &bull; Customer: <strong>@ticket.CustomerName</strong></div>
+                    </div>
+                    <div class="text-md-end">
+                        <div class="text-muted small">Total Repair Bill</div>
+                        <div class="fs-3 fw-800 text-dark">₱@ticket.EstimatedTotal.ToString("N2")</div>
+                        <span class="badge @(ticket.Status == "Cancelled" ? "bg-danger" : (ticket.Status == "Completed" ? "bg-success" : "bg-dark"))">@ticket.Status</span>
+                        <div class="mt-2 no-print">
+                            <a asp-action="JobOrder" asp-route-ticketCode="@ticket.TicketCode" target="_blank"
+                               class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                                <i class="bi bi-printer me-1"></i> Print Job Order
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                @if (ticket.Status != "Cancelled")
+                {
+                    <div class="mb-4">
+                        <div class="row g-2 text-center">
+                            @for (int i = 0; i < stages.Length; i++)
+                            {
+                                bool done = i <= currentIdx;
+                                <div class="col">
+                                    <div class="p-2 rounded-3 border @(done ? "text-white fw-bold" : "bg-light text-muted")"
+                                         style="@(done ? "background-color:#0F5C54;" : "") font-size:0.78rem;">
+                                        @stages[i]
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+
+                @if (ticket.QuoteStatus == "Pending")
+                {
+                    bool isStaffViewer = Model.CurrentUserRole == "Staff";
+                    <div class="alert alert-warning border-warning rounded-4 p-4 mb-4">
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <i class="bi bi-exclamation-diamond-fill fs-4 text-warning"></i>
+                            <h5 class="fw-800 mb-0 text-dark">
+                                @(isStaffViewer ? "Mid-Repair Add-On Quote Sent — Awaiting Customer Approval" : "Mid-Repair Add-On Quote Requires Your Approval")
+                            </h5>
+                        </div>
+                        <p class="mb-2 text-dark">
+                            <strong>Technician Finding:</strong> @ticket.QuoteDescription
+                        </p>
+                        <p class="@(isStaffViewer ? "mb-0" : "mb-3") text-dark">
+                            <strong>Additional Cost:</strong> <span class="fs-5 fw-800">+₱@ticket.QuoteAmount.ToString("N2")</span>
+                        </p>
+                        @if (!isStaffViewer)
+                        {
+                            <div class="d-flex flex-wrap gap-2">
+                                <form asp-action="RespondQuote" method="post">
+                                    <input type="hidden" name="ticketCode" value="@ticket.TicketCode" />
+                                    <input type="hidden" name="decision" value="Approved" />
+                                    <button type="submit" class="btn btn-success fw-bold rounded-3 px-4">
+                                        <i class="bi bi-check-lg me-1"></i> Approve (+₱@ticket.QuoteAmount.ToString("N2"))
+                                    </button>
+                                </form>
+                                <form asp-action="RespondQuote" method="post">
+                                    <input type="hidden" name="ticketCode" value="@ticket.TicketCode" />
+                                    <input type="hidden" name="decision" value="Declined" />
+                                    <button type="submit" class="btn btn-outline-danger fw-semibold rounded-3 px-4">
+                                        Decline Add-On
+                                    </button>
+                                </form>
+                            </div>
+                        }
+                    </div>
+                }
+                else if (ticket.QuoteStatus == "Approved" || ticket.QuoteStatus == "Declined")
+                {
+                    <div class="alert @(ticket.QuoteStatus == "Approved" ? "alert-success" : "alert-secondary") rounded-4 mb-4">
+                        <strong>Add-On Quote (@ticket.QuoteStatus):</strong> @ticket.QuoteDescription (₱@ticket.QuoteAmount.ToString("N2"))
+                    </div>
+                }
+
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <div class="p-3 rounded-3 bg-light border h-100">
+                            <div class="small text-muted fw-semibold mb-1">Reported Symptom</div>
+                            <div class="small text-dark">@ticket.IssueDescription</div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="p-3 rounded-3 bg-light border h-100">
+                            <div class="small text-muted fw-semibold mb-1">Technician Bench Notes</div>
+                            <div class="small text-dark">@(string.IsNullOrWhiteSpace(ticket.TechnicianNotes) ? "Awaiting technician diagnostic notes." : ticket.TechnicianNotes)</div>
+                        </div>
+                    </div>
+                </div>
+
+                @* ==================== POST-REPAIR CHECKOUT (CUSTOMER SIDE) vs ORDER STATUS (STAFF SIDE) ==================== *@
+                @if (ticket.Status == "Completed")
+                {
+                    bool isStaffCheckoutView = Model.CurrentUserRole == "Staff";
+                    bool isPaymentIncomplete = ticket.PaymentStatus == "Incomplete Payment";
+                    decimal remainingBalance = ticket.RemainingBalance;
+
+                    @if (isStaffCheckoutView)
+                    {
+                        <div class="border-top pt-4 mt-2">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 p-3 rounded-4 bg-light border">
+                                <div>
+                                    <div class="small text-uppercase fw-bold" style="color:#0F5C54;">Order Payment &amp; Settlement</div>
+                                    <div class="fw-800 text-dark">
+                                        Status: @(isPaymentIncomplete ? $"Incomplete (Paid ₱{ticket.TotalPaid:N2} / Remaining ₱{remainingBalance:N2})" : ticket.PaymentStatus)
+                                    </div>
+                                    @if (ticket.TotalPaid > 0)
+                                    {
+                                        <div class="small text-muted">
+                                            Paid: <strong>₱@ticket.TotalPaid.ToString("N2")</strong>
+                                            (Cash ₱@ticket.CashTendered.ToString("N2") + Digital ₱@ticket.DigitalPaid.ToString("N2"))
+                                        </div>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(ticket.PaymentMethod))
+                                    {
+                                        <div class="small text-muted">
+                                            Method: <strong>@ticket.PaymentMethod</strong> &bull; Ref: <strong>@(ticket.PaymentReference ?? "N/A")</strong>
+                                        </div>
+                                    }
+                                </div>
+                                <a asp-action="StaffInbox" asp-route-search="@ticket.TicketCode" class="btn btn-sm fw-bold rounded-pill px-4 text-white" style="background-color:#0F5C54;">
+                                    <i class="bi bi-kanban me-1"></i> Manage Order in Staff Workspace
+                                </a>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+
+                    <div class="border-top pt-4 mt-2">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                            <div>
+                                <span class="text-uppercase fw-bold small" style="color:#0F5C54;">Repair Finished &bull; Checkout</span>
+                                <h4 class="fw-800 mb-0">Settle Repair Payment</h4>
+                            </div>
+                            <span class="badge rounded-pill px-3 py-2 @(ticket.PaymentStatus == "Paid" ? "bg-success" : (ticket.PaymentStatus == "Pending Cash Verification" ? "bg-warning text-dark" : "bg-danger-subtle text-danger border border-danger-subtle"))">
+                                @(isPaymentIncomplete ? "Incomplete Payment" : ticket.PaymentStatus)
+                            </span>
+                        </div>
+
+                        @if (isPaymentIncomplete)
+                        {
+                            <div class="alert alert-warning border-warning rounded-4 p-3 mb-3">
+                                <div class="d-flex align-items-center gap-2">
+                                    <i class="bi bi-exclamation-circle-fill fs-5 text-warning"></i>
+                                    <div class="small fw-semibold">
+                                        Your payment is <strong>Incomplete</strong>. Amount already paid:
+                                        <strong>₱@ticket.TotalPaid.ToString("N2")</strong>
+                                        (Cash ₱@ticket.CashTendered.ToString("N2") + E-Wallet/Debit ₱@ticket.DigitalPaid.ToString("N2"))
+                                        &bull; Remaining settlement: <strong>₱@remainingBalance.ToString("N2")</strong>.
+                                    </div>
+                                </div>
+                            </div>
+                        }
+
+                        @if (ticket.PaymentStatus == "Unpaid" || isPaymentIncomplete)
+                        {
+                            <form asp-action="SubmitPayment" method="post" id="checkoutPaymentForm" onsubmit="return buildPaymentReference()">
+                                <input type="hidden" name="ticketCode" value="@ticket.TicketCode" />
+                                <input type="hidden" name="paymentMethod" id="selectedPaymentMethod" value="Cash" />
+                                <input type="hidden" name="paymentReference" id="compiledPaymentRef" value="" />
+                                <input type="hidden" name="ewalletRefDigits" id="ewalletRefDigitsHidden" value="" />
+                                <input type="hidden" name="cardholderName" id="debitCardholderNameHidden" value="" />
+                                <input type="hidden" name="digitalAmount" id="digitalAmountInput"
+                                       value="@remainingBalance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" />
+
+                                <div class="row g-2 mb-3">
+                                    <div class="col-4">
+                                        <div class="amr-pay-card active" id="card-Cash" onclick="switchPaymentTab('Cash')">
+                                            <i class="bi bi-cash-stack fs-4 d-block mb-1"></i>
+                                            <span class="fw-bold small d-block">Cash</span>
+                                            <span class="text-muted" style="font-size:0.7rem;">Pay at Store</span>
+                                        </div>
+                                    </div>
+                                    <div class="col-4">
+                                        <div class="amr-pay-card" id="card-E-Wallet" onclick="switchPaymentTab('E-Wallet')">
+                                            <i class="bi bi-phone-flip fs-4 d-block mb-1"></i>
+                                            <span class="fw-bold small d-block">E-Wallet</span>
+                                            <span class="text-muted" style="font-size:0.7rem;">GCash / Maya</span>
+                                        </div>
+                                    </div>
+                                    <div class="col-4">
+                                        <div class="amr-pay-card" id="card-Debit Card" onclick="switchPaymentTab('Debit Card')">
+                                            <i class="bi bi-credit-card-2-front fs-4 d-block mb-1"></i>
+                                            <span class="fw-bold small d-block">Debit Card</span>
+                                            <span class="text-muted" style="font-size:0.7rem;">Visa / Mastercard</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 1. CASH UI -->
+                                <div id="panel-Cash" class="amr-pay-panel rounded-4 p-4 border bg-light mb-3">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <h6 class="fw-800 mb-0"><i class="bi bi-shop me-2 text-success"></i>Over-the-Counter Cash Payment</h6>
+                                        <div class="text-end">
+                                            <span class="fw-800 fs-5 text-dark">₱@remainingBalance.ToString("N2")</span>
+                                            @if (ticket.TotalPaid > 0)
+                                            {
+                                                <div class="text-muted" style="font-size:0.72rem;">Remaining of ₱@ticket.EstimatedTotal.ToString("N2")</div>
+                                            }
+                                        </div>
+                                    </div>
+                                    <p class="small text-muted mb-3">
+                                        @if (isPaymentIncomplete)
+                                        {
+                                            <span>Enter the remaining <strong>₱@remainingBalance.ToString("N2")</strong> cash amount to complete your payment, or use e-wallet/debit for some or all of this balance.</span>
+                                        }
+                                        else
+                                        {
+                                            <span>Enter the exact cash amount you will pay at the AMR Tech Hub cashier desk for ticket <strong>@ticket.TicketCode</strong>.</span>
+                                        }
+                                    </p>
+                                    <div>
+                                        <label class="form-label small fw-semibold">
+                                            @(isPaymentIncomplete ? "Remaining Cash Amount to Pay (₱) *" : "Cash Amount Tendered (₱) *")
+                                        </label>
+                                        <div class="input-group">
+                                            <span class="input-group-text bg-white fw-bold">₱</span>
+                                            <input type="number" step="0.01" min="1" name="cashAmount" id="cashAmountInput"
+                                                   class="form-control bg-white fw-bold"
+                                                   value=""
+                                                   placeholder="@remainingBalance.ToString("0.00")"
+                                                   oninput="checkCashAmountLive()" />
+                                        </div>
+                                    </div>
+                                    <div id="cashLiveFeedback" class="mt-2 small d-none"></div>
+                                </div>
+
+                                <!-- 2. E-WALLET UI (GCash / Maya) -->
+                                <div id="panel-E-Wallet" class="amr-pay-panel rounded-4 p-4 border bg-light mb-3 d-none">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <h6 class="fw-800 mb-0"><i class="bi bi-qr-code-scan me-2 text-primary"></i>E-Wallet Express Transfer</h6>
+                                        <span class="fw-800 fs-5 text-primary">₱@remainingBalance.ToString("N2")</span>
+                                    </div>
+                                    <div class="alert alert-primary border-primary rounded-3 small mb-3">
+                                        <i class="bi bi-info-circle-fill me-1"></i>
+                                        @if (ticket.TotalPaid > 0)
+                                        {
+                                            <span>₱@ticket.TotalPaid.ToString("N2") has already been paid. Your e-wallet settlement is <strong>only the remaining ₱@remainingBalance.ToString("N2")</strong>.</span>
+                                        }
+                                        else
+                                        {
+                                            <span>Transfer the <strong>remaining settlement of ₱@remainingBalance.ToString("N2")</strong>.</span>
+                                        }
+                                    </div>
+                                    <div class="row g-2 mb-3">
+                                        <div class="col-sm-6">
+                                            <label class="form-label small fw-semibold mb-1">Amount to Transfer (₱) *</label>
+                                            <input type="number" step="0.01" min="0.01" max="@remainingBalance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                                                   id="ewalletAmountInput" class="form-control form-control-sm bg-white fw-bold"
+                                                   value="@remainingBalance.ToString("0.00")" oninput="checkDigitalAmountLive(this)" />
+                                        </div>
+                                        <div class="col-sm-6 d-flex align-items-end">
+                                            <div id="digitalLiveFeedback" class="small text-muted mb-1"></div>
+                                        </div>
+                                    </div>
+
+                                    <div class="row g-3 align-items-center mb-2">
+                                        <div class="col-sm-4 text-center">
+                                            <div class="bg-white border rounded-3 p-2 d-inline-block shadow-sm">
+                                                <i class="bi bi-qr-code" style="font-size:4.2rem; color:#0F5C54; line-height:1;"></i>
+                                                <div class="fw-bold" style="font-size:0.68rem; color:#0F5C54;">SCAN TO PAY</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-sm-8">
+                                            <div class="p-2 px-3 rounded-3 bg-white border mb-2 small">
+                                                <div class="text-muted" style="font-size:0.72rem;">AMR Tech Hub Official Merchant</div>
+                                                <div class="fw-bold text-dark">GCash / Maya: 0917-555-0199</div>
+                                                <div class="text-muted" style="font-size:0.72rem;">Account Name: AMR TECH HUB REPAIR SERVICES</div>
+                                            </div>
+                                            <div class="row g-2">
+                                                <div class="col-5">
+                                                    <label class="form-label small fw-semibold mb-1">Provider</label>
+                                                    <select id="ewalletProvider" class="form-select form-select-sm bg-white">
+                                                        <option value="GCash">GCash</option>
+                                                        <option value="Maya">Maya</option>
+                                                        <option value="GoTyme">GoTyme</option>
+                                                    </select>
+                                                </div>
+                                                <div class="col-7">
+                                                    <label class="form-label small fw-semibold mb-1">Reference No. *</label>
+                                                    <input type="text" id="ewalletRefInput" inputmode="numeric" maxlength="20"
+                                                           class="form-control form-control-sm bg-white"
+                                                           placeholder="e.g., 901234567890"
+                                                           oninput="validateEwalletRefInput(this)" />
+                                                    <div id="ewalletRefError" class="text-danger fw-semibold mt-1 d-none" style="font-size:0.73rem;">
+                                                        <i class="bi bi-exclamation-circle-fill me-1"></i>Numbers only (0–9). Letters and symbols are not allowed.
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 3. DEBIT CARD UI -->
+                                <div id="panel-Debit Card" class="amr-pay-panel rounded-4 p-4 border bg-light mb-3 d-none">
+                                    <div class="d-flex justify-content-between align-items-center mb-3">
+                                        <h6 class="fw-800 mb-0"><i class="bi bi-credit-card me-2 text-dark"></i>Debit Card Checkout</h6>
+                                        <div class="d-flex gap-1">
+                                            <span class="badge bg-white text-dark border">VISA</span>
+                                            <span class="badge bg-white text-dark border">Mastercard</span>
+                                            <span class="badge bg-white text-dark border">BancNet</span>
+                                        </div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-semibold mb-1">Amount to Charge (₱) *</label>
+                                        <input type="number" step="0.01" min="0.01" max="@remainingBalance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                                               id="debitAmountInput" class="form-control form-control-sm bg-white fw-bold"
+                                               value="@remainingBalance.ToString("0.00")" oninput="checkDigitalAmountLive(this)" />
+                                        <div class="form-text">Only the remaining balance is charged; any cash down-payment is already deducted.</div>
+                                    </div>
+
+                                    <div class="row g-2">
+                                        <div class="col-12">
+                                            <label class="form-label small fw-semibold mb-1">Cardholder Name *</label>
+                                            <input type="text" id="debitNameInput" class="form-control form-control-sm bg-white"
+                                                   placeholder="e.g., ALEX RIVERA"
+                                                   oninput="validateCardholderName(this)" />
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label small fw-semibold mb-1">Debit Card Number *</label>
+                                            <input type="text" id="debitNumberInput" inputmode="numeric" maxlength="19" class="form-control form-control-sm bg-white"
+                                                   placeholder="0000 0000 0000 0000" oninput="formatCardNumber(this)" />
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small fw-semibold mb-1">Expiry (MM/YY) *</label>
+                                            <input type="text" id="debitExpiryInput" inputmode="numeric" maxlength="5" class="form-control form-control-sm bg-white"
+                                                   placeholder="08/29" oninput="formatExpiry(this)" />
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small fw-semibold mb-1">CVV / PIN Code *</label>
+                                            <input type="password" id="debitCvvInput" inputmode="numeric" maxlength="4" class="form-control form-control-sm bg-white"
+                                                   placeholder="•••" oninput="this.value = this.value.replace(/\D/g, '').substring(0, 4)" />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <button type="submit" id="paySubmitBtn" class="btn btn-lg w-100 rounded-3 fw-bold text-white shadow-sm" style="background-color:#0F5C54;">
+                                    <i class="bi bi-cash-coin me-1"></i> @(isPaymentIncomplete ? $"Pay Remaining Balance (₱{remainingBalance:N2})" : $"Confirm Cash Payment (₱{remainingBalance:N2})")
+                                </button>
+                            </form>
+                        }
+                        else
+                        {
+                            <div class="rounded-4 p-4 border @(ticket.PaymentStatus == "Paid" ? "bg-success-subtle border-success-subtle" : "bg-warning-subtle border-warning-subtle")">
+                                <div class="d-flex align-items-center gap-3">
+                                    <i class="bi @(ticket.PaymentStatus == "Paid" ? "bi-check-circle-fill text-success" : "bi-clock-history text-warning") fs-2"></i>
+                                    <div>
+                                        <h6 class="fw-800 mb-1 text-dark">
+                                            @(ticket.PaymentStatus == "Paid" ? "Payment Completed — Official Receipt Recorded" : "Full Settlement Covered — Awaiting Staff Verification")
+                                        </h6>
+                                        <div class="small text-dark">
+                                            Total paid: <strong>₱@ticket.TotalPaid.ToString("N2")</strong> &bull;
+                                            Method: <strong>@ticket.PaymentMethod</strong> &bull;
+                                            Details: <strong>@(ticket.PaymentReference ?? "N/A")</strong>
+                                        </div>
+                                        @if (ticket.PaidAt.HasValue)
+                                        {
+                                            <div class="text-muted mt-1" style="font-size:0.75rem;">
+                                                Recorded on @ticket.PaidAt.Value.ToString("MMM dd, yyyy hh:mm tt")
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        </div>
+                    }
+                }
+
+                @if (ticket.Status == "Booked")
+                {
+                    <form asp-action="CancelTicket" method="post" onsubmit="return confirm('Cancel this repair booking?');">
+                        <input type="hidden" name="ticketId" value="@ticket.TicketId" />
+                        <input type="hidden" name="ticketCode" value="@ticket.TicketCode" />
+                        <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">
+                            Cancel Booking
+                        </button>
+                    </form>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const totalRepairBill = @(ticket?.EstimatedTotal.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) ?? "0.00");
+    const alreadyPaid = @((ticket?.TotalPaid ?? 0m).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+    const remainingDue = Math.max(0, Number((totalRepairBill - alreadyPaid).toFixed(2)));
+    const totalPesoFormatted = formatPeso(totalRepairBill);
+    const remainingPesoFormatted = formatPeso(remainingDue);
+
+    function formatPeso(val) {
+        return "₱" + Number(val).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function switchPaymentTab(method) {
+        document.getElementById('selectedPaymentMethod').value = method;
+
+        document.querySelectorAll('.amr-pay-card').forEach(c => c.classList.remove('active'));
+        document.getElementById('card-' + method).classList.add('active');
+
+        document.querySelectorAll('.amr-pay-panel').forEach(p => p.classList.add('d-none'));
+        document.getElementById('panel-' + method).classList.remove('d-none');
+
+        const btn = document.getElementById('paySubmitBtn');
+        if (method === 'Cash') {
+            btn.innerHTML = alreadyPaid > 0
+                ? `<i class="bi bi-cash-coin me-1"></i> Pay Remaining Balance (${remainingPesoFormatted})`
+                : `<i class="bi bi-cash-coin me-1"></i> Confirm Cash Payment (${remainingPesoFormatted})`;
+        } else if (method === 'E-Wallet') {
+            btn.innerHTML = `<i class="bi bi-phone-flip me-1"></i> Submit E-Wallet Settlement (${remainingPesoFormatted})`;
+        } else {
+            btn.innerHTML = `<i class="bi bi-lock-fill me-1"></i> Pay Remaining Balance by Card (${remainingPesoFormatted})`;
+        }
+    }
+
+    function checkCashAmountLive() {
+        const input = document.getElementById('cashAmountInput');
+        const box = document.getElementById('cashLiveFeedback');
+        if (!input || !box) return;
+
+        const val = parseFloat(input.value);
+        if (isNaN(val) || val <= 0) {
+            box.className = "mt-2 small text-danger fw-semibold";
+            box.innerHTML = `<i class="bi bi-exclamation-triangle-fill me-1"></i> Enter a valid cash amount greater than ₱0.00.`;
+            return;
+        }
+
+        if (val < remainingDue) {
+            const stillRemaining = Number((remainingDue - val).toFixed(2));
+            box.className = "mt-2 p-2 rounded-3 bg-danger-subtle border border-danger-subtle text-danger small fw-semibold";
+            box.innerHTML = `<i class="bi bi-exclamation-circle-fill me-1"></i> Incomplete payment. Remaining settlement will be <strong>${formatPeso(stillRemaining)}</strong> (Status: <strong>Incomplete Payment</strong>).`;
+        } else if (val > remainingDue) {
+            const change = Number((val - remainingDue).toFixed(2));
+            box.className = "mt-2 p-2 rounded-3 bg-success-subtle border border-success-subtle text-success small fw-semibold";
+            box.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> Complete payment covered! Estimated counter change: <strong>${formatPeso(change)}</strong>.`;
+        } else {
+            box.className = "mt-2 p-2 rounded-3 bg-success-subtle border border-success-subtle text-success small fw-semibold";
+            box.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> Exact amount (${remainingPesoFormatted}) entered — payment will be marked complete!`;
+        }
+    }
+
+    function checkDigitalAmountLive(input) {
+        const box = document.getElementById('digitalLiveFeedback');
+        const val = parseFloat(input.value);
+        if (!box) return;
+        if (isNaN(val) || val <= 0) {
+            box.className = 'small text-danger fw-semibold mb-1';
+            box.textContent = 'Enter a digital amount greater than ₱0.00.';
+        } else if (val > remainingDue) {
+            box.className = 'small text-danger fw-semibold mb-1';
+            box.textContent = `The maximum remaining settlement is ${remainingPesoFormatted}.`;
+        } else if (val < remainingDue) {
+            box.className = 'small text-warning fw-semibold mb-1';
+            box.textContent = `After this transfer, ${formatPeso(Number((remainingDue - val).toFixed(2)))} will still remain.`;
+        } else {
+            box.className = 'small text-success fw-semibold mb-1';
+            box.textContent = `This settles the exact remaining balance of ${remainingPesoFormatted}.`;
+        }
+    }
+
+    function readDigitalAmount(input) {
+        const val = parseFloat(input.value);
+        if (isNaN(val) || val <= 0 || val > remainingDue) {
+            checkDigitalAmountLive(input);
+            input.focus();
+            return null;
+        }
+        document.getElementById('digitalAmountInput').value = val.toFixed(2);
+        return val;
+    }
+
+    function validateCardholderName(input) {
+        const valid = /^[\p{L}\s]+$/u.test(input.value.trim());
+        input.classList.toggle('is-invalid', !valid);
+        return valid;
+    }
+
+    function validateEwalletRefInput(input) {
+        const errBox = document.getElementById('ewalletRefError');
+        const raw = input.value;
+        if (/[^0-9]/.test(raw)) {
+            input.classList.add('is-invalid');
+            if (errBox) errBox.classList.remove('d-none');
+        } else {
+            input.classList.remove('is-invalid');
+            if (errBox) errBox.classList.add('d-none');
+        }
+    }
+
+    function formatCardNumber(input) {
+        let digits = input.value.replace(/\D/g, '').substring(0, 16);
+        input.value = digits.replace(/(.{4})/g, '$1 ').trim();
+    }
+
+    function formatExpiry(input) {
+        let digits = input.value.replace(/\D/g, '').substring(0, 4);
+        if (digits.length >= 3) {
+            input.value = digits.substring(0, 2) + '/' + digits.substring(2);
+        } else {
+            input.value = digits;
+        }
+    }
+
+    function buildPaymentReference() {
+        const method = document.getElementById('selectedPaymentMethod').value;
+        const out = document.getElementById('compiledPaymentRef');
+
+        if (method === 'Cash') {
+            const cashInput = document.getElementById('cashAmountInput');
+            const cashVal = parseFloat(cashInput.value);
+            if (isNaN(cashVal) || cashVal <= 0) {
+                alert('Please enter a valid cash payment amount greater than ₱0.00.');
+                cashInput.focus();
+                return false;
+            }
+            const cumulative = Number((alreadyPaid + cashVal).toFixed(2));
+            if (cumulative < totalRepairBill) {
+                const rem = Number((totalRepairBill - cumulative).toFixed(2));
+                out.value = `Partial Cash: ${formatPeso(cashVal)} (Remaining: ${formatPeso(rem)})`;
+            } else {
+                out.value = `Cash Tendered: ${formatPeso(cashVal)} (Complete)`;
+            }
+            return true;
+        }
+
+        if (method === 'E-Wallet') {
+            const amountInput = document.getElementById('ewalletAmountInput');
+            if (readDigitalAmount(amountInput) === null) {
+                alert('Enter an e-wallet amount no greater than the remaining balance of ' + remainingPesoFormatted + '.');
+                return false;
+            }
+            const provider = document.getElementById('ewalletProvider').value;
+            const refInput = document.getElementById('ewalletRefInput');
+            const refNo = refInput.value.trim();
+            const errBox = document.getElementById('ewalletRefError');
+
+            if (!refNo) {
+                refInput.classList.add('is-invalid');
+                alert('Please enter your ' + provider + ' reference number (numbers only).');
+                refInput.focus();
+                return false;
+            }
+            if (!/^[0-9]+$/.test(refNo)) {
+                refInput.classList.add('is-invalid');
+                if (errBox) errBox.classList.remove('d-none');
+                alert('Invalid Reference No.: Letters and special characters are not allowed. Enter numbers only (0–9).');
+                refInput.focus();
+                return false;
+            }
+            if (refNo.length < 6 || refNo.length > 20) {
+                refInput.classList.add('is-invalid');
+                alert('Reference No. must be between 6 and 20 numeric digits.');
+                refInput.focus();
+                return false;
+            }
+
+            refInput.classList.remove('is-invalid');
+            document.getElementById('ewalletRefDigitsHidden').value = refNo;
+            out.value = `${provider} Ref #${refNo}`;
+            return true;
+        }
+
+        if (method === 'Debit Card') {
+            const amountInput = document.getElementById('debitAmountInput');
+            if (readDigitalAmount(amountInput) === null) {
+                alert('Enter a debit amount no greater than the remaining balance of ' + remainingPesoFormatted + '.');
+                return false;
+            }
+            const name = document.getElementById('debitNameInput').value.trim();
+            const digits = document.getElementById('debitNumberInput').value.replace(/\s+/g, '');
+            const exp = document.getElementById('debitExpiryInput').value.trim();
+            const cvv = document.getElementById('debitCvvInput').value.trim();
+
+            if (!name || !validateCardholderName(document.getElementById('debitNameInput')) || digits.length < 13 || digits.length > 16 || exp.length !== 5 || cvv.length < 3) {
+                alert('Please enter valid Debit Card details. Cardholder Name accepts letters and spaces only.');
+                return false;
+            }
+            const month = parseInt(exp.substring(0, 2), 10);
+            if (isNaN(month) || month < 1 || month > 12) {
+                alert('Invalid card expiry month. Use MM/YY format (01–12).');
+                return false;
+            }
+            const last4 = digits.slice(-4);
+            document.getElementById('debitCardholderNameHidden').value = name;
+            out.value = `Debit Card •••• ${last4} (${name})`;
+            return true;
+        }
+
+        return true;
+    }
+</script>
+}
