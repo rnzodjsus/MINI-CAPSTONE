@@ -196,17 +196,25 @@
                             </div>
                         </div>
 
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold small">Preferred Drop-Off Date</label>
-                            <input type="date" name="preferredDate" class="form-control" value="@DateTime.Now.AddDays(1).ToString("yyyy-MM-dd")" />
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label fw-semibold small">Preferred Time Window</label>
-                            <select name="preferredTime" class="form-select">
-                                <option value="09:00 AM - 11:00 AM">09:00 AM - 11:00 AM</option>
-                                <option value="11:00 AM - 02:00 PM" selected>11:00 AM - 02:00 PM</option>
-                                <option value="02:00 PM - 05:00 PM">02:00 PM - 05:00 PM</option>
-                            </select>
+                        <div class="col-12">
+                            <div class="p-3 rounded-3" style="background:#F4FBF9;border:1px solid #BCE3DA;">
+                                <div class="row g-2">
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold small"><i class="bi bi-calendar-event me-1" style="color:#0F5C54;"></i>Drop-Off Date *</label>
+                                        <input type="date" name="preferredDate" class="form-control bg-white"
+                                               value="@DateTime.Now.AddDays(1).ToString("yyyy-MM-dd")"
+                                               min="@DateTime.Now.ToString("yyyy-MM-dd")" max="@DateTime.Now.AddDays(30).ToString("yyyy-MM-dd")" required />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold small"><i class="bi bi-clock me-1" style="color:#0F5C54;"></i>Drop-Off Time *</label>
+                                        <select name="preferredTime" class="form-select bg-white" required>
+                                            <option value="09:00 AM - 11:00 AM">09:00 AM - 11:00 AM</option>
+                                            <option value="11:00 AM - 02:00 PM" selected>11:00 AM - 02:00 PM</option>
+                                            <option value="02:00 PM - 05:00 PM">02:00 PM - 05:00 PM</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="col-12">

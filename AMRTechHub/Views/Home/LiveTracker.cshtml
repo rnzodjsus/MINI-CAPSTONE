@@ -5,6 +5,18 @@
     string[] stages = { "Booked", "Diagnostics", "In Repair", "Ready for Pickup", "Completed" };
     int currentIdx = ticket != null ? Array.IndexOf(stages, ticket.Status) : -1;
 }
+@functions {
+    static string DeviceLabel(string type) => type == "Phone" ? "Mobile" : type == "Computer" ? "Desktop" : "Laptop";
+    static string DeviceIcon(string type) => type == "Phone" ? "bi-phone" : type == "Computer" ? "bi-pc-display" : "bi-laptop";
+    static string FriendlyDate(string? raw) => DateTime.TryParse(raw, out var d) ? d.ToString("MMM d, yyyy") : (raw ?? string.Empty);
+    static string ScheduleText(string? date, string? time)
+    {
+        string d = FriendlyDate(date);
+        if (string.IsNullOrWhiteSpace(d)) return time ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(time)) return d;
+        return $"{d} • {time}";
+    }
+}
 
 <div class="row g-4">
     <div class="col-lg-4">
@@ -18,29 +30,60 @@
         </div>
 
         <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
-            <h6 class="fw-bold mb-3">Your Active &amp; Past Tickets</h6>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0">Your Active &amp; Past Tickets</h6>
+                <span class="badge rounded-pill bg-light text-dark border">@Model.Tickets.Count</span>
+            </div>
             @if (!Model.Tickets.Any())
             {
                 <p class="text-muted small mb-0">No tickets linked to your session yet. Search by your <code>AMR-XXXX</code> code above.</p>
             }
             else
             {
-                @foreach (var t in Model.Tickets)
-                {
-                    bool isSelected = ticket != null && t.TicketCode == ticket.TicketCode;
-                    <a asp-action="LiveTracker" asp-route-ticketCode="@t.TicketCode"
-                       class="d-block p-3 mb-2 rounded-3 border text-decoration-none @(isSelected ? "border-dark bg-light" : "bg-white")">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <span class="fw-800 text-dark">@t.TicketCode</span>
-                            <span class="badge rounded-pill @(t.Status == "Cancelled" ? "bg-danger" : (t.Status == "Completed" ? "bg-success" : "bg-dark"))">@t.Status</span>
-                        </div>
-                        <div class="small text-muted">@t.DeviceModel</div>
-                        <div class="d-flex justify-content-between align-items-center mt-1">
-                            <span class="small fw-semibold text-secondary">@t.ServiceCategory</span>
-                            <span class="small fw-bold text-dark">₱@t.EstimatedTotal.ToString("N2")</span>
-                        </div>
-                    </a>
-                }
+                <div class="d-flex flex-wrap gap-1 mb-3" id="trackerDeviceFilters">
+                    <button type="button" class="btn btn-sm rounded-pill fw-semibold filter-pill btn-brand text-white" data-device="All">
+                        <i class="bi bi-grid me-1"></i>All (@Model.Tickets.Count)
+                    </button>
+                    <button type="button" class="btn btn-sm rounded-pill fw-semibold filter-pill btn-outline-secondary" data-device="Phone">
+                        <i class="bi bi-phone me-1"></i>Mobile (@Model.Tickets.Count(t => t.DeviceType == "Phone"))
+                    </button>
+                    <button type="button" class="btn btn-sm rounded-pill fw-semibold filter-pill btn-outline-secondary" data-device="Laptop">
+                        <i class="bi bi-laptop me-1"></i>Laptop (@Model.Tickets.Count(t => t.DeviceType == "Laptop"))
+                    </button>
+                    <button type="button" class="btn btn-sm rounded-pill fw-semibold filter-pill btn-outline-secondary" data-device="Computer">
+                        <i class="bi bi-pc-display me-1"></i>Desktop (@Model.Tickets.Count(t => t.DeviceType == "Computer"))
+                    </button>
+                </div>
+                <div id="trackerTicketList">
+                    @foreach (var t in Model.Tickets)
+                    {
+                        bool isSelected = ticket != null && t.TicketCode == ticket.TicketCode;
+                        <a asp-action="LiveTracker" asp-route-ticketCode="@t.TicketCode" data-device="@t.DeviceType"
+                           class="d-block p-3 mb-2 rounded-3 border text-decoration-none @(isSelected ? "border-dark bg-light" : "bg-white")">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="fw-800 text-dark">@t.TicketCode</span>
+                                <span class="badge rounded-pill @(t.Status == "Cancelled" ? "bg-danger" : (t.Status == "Completed" ? "bg-success" : "bg-dark"))">@t.Status</span>
+                            </div>
+                            <div class="small text-muted">@t.DeviceModel</div>
+                            <div class="d-flex flex-wrap gap-1 mt-1">
+                                <span class="badge rounded-pill bg-white text-dark border fw-semibold" style="font-size:0.66rem;">
+                                    <i class="bi @DeviceIcon(t.DeviceType) me-1"></i>@DeviceLabel(t.DeviceType)
+                                </span>
+                                @if (!string.IsNullOrWhiteSpace(ScheduleText(t.PreferredDate, t.PreferredTime)))
+                                {
+                                    <span class="badge rounded-pill bg-white text-secondary border fw-medium" style="font-size:0.66rem;">
+                                        <i class="bi bi-calendar-event me-1"></i>@ScheduleText(t.PreferredDate, t.PreferredTime)
+                                    </span>
+                                }
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mt-1">
+                                <span class="small fw-semibold text-secondary">@t.ServiceCategory</span>
+                                <span class="small fw-bold text-dark">₱@t.EstimatedTotal.ToString("N2")</span>
+                            </div>
+                        </a>
+                    }
+                </div>
+                <div id="trackerDeviceEmpty" class="small text-muted d-none">No tickets for this device type.</div>
             }
         </div>
     </div>
@@ -63,7 +106,18 @@
                             Ticket @ticket.TicketCode
                         </span>
                         <h3 class="fw-800 mb-1">@ticket.DeviceModel</h3>
-                        <div class="text-muted small">@ticket.ServiceCategory &bull; Customer: <strong>@ticket.CustomerName</strong></div>
+                        <div class="d-flex flex-wrap gap-2 mt-2">
+                            <span class="badge rounded-pill bg-white text-dark border fw-semibold px-3 py-2">
+                                <i class="bi @DeviceIcon(ticket.DeviceType) me-1"></i>@DeviceLabel(ticket.DeviceType)
+                            </span>
+                            @if (!string.IsNullOrWhiteSpace(ScheduleText(ticket.PreferredDate, ticket.PreferredTime)))
+                            {
+                                <span class="badge rounded-pill px-3 py-2 fw-semibold" style="background:#E6F4F1;color:#0F5C54;">
+                                    <i class="bi bi-calendar-check me-1"></i>Drop-off: @ScheduleText(ticket.PreferredDate, ticket.PreferredTime)
+                                </span>
+                            }
+                        </div>
+                        <div class="text-muted small mt-2">@ticket.ServiceCategory &bull; Customer: <strong>@ticket.CustomerName</strong></div>
                     </div>
                     <div class="col-lg-5">
                         <div class="d-flex flex-wrap align-items-center gap-2 justify-content-lg-end">
@@ -1030,5 +1084,26 @@
 
         return true;
     }
+</script>
+<script>
+    document.querySelectorAll('#trackerDeviceFilters [data-device]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var device = this.dataset.device;
+            document.querySelectorAll('#trackerDeviceFilters [data-device]').forEach(function (b) {
+                var active = b === btn;
+                b.classList.toggle('btn-brand', active);
+                b.classList.toggle('text-white', active);
+                b.classList.toggle('btn-outline-secondary', !active);
+            });
+            var visible = 0;
+            document.querySelectorAll('#trackerTicketList [data-device]').forEach(function (card) {
+                var show = device === 'All' || card.dataset.device === device;
+                card.classList.toggle('d-none', !show);
+                if (show) visible++;
+            });
+            var empty = document.getElementById('trackerDeviceEmpty');
+            if (empty) empty.classList.toggle('d-none', visible > 0);
+        });
+    });
 </script>
 }

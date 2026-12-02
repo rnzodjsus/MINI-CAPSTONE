@@ -98,14 +98,31 @@ namespace AMRTechHub.Controllers
             return $"Service Exception: '{service.ServiceName}' is not available for {device.FullDisplayName}. Please choose a repair listed for {device.DeviceType.ToLowerInvariant()} devices.";
         }
 
-        private static string BuildBookingChatMessage(RepairTicket ticket) =>
-            $@"Hi {ticket.CustomerName}!
+        private static string BuildBookingChatMessage(RepairTicket ticket)
+        {
+            string deviceLabel = ticket.DeviceType switch
+            {
+                "Phone" => "Mobile",
+                "Computer" => "Desktop computer",
+                _ => "Laptop"
+            };
+            string scheduleLine = string.Empty;
+            if (!string.IsNullOrWhiteSpace(ticket.PreferredDate) || !string.IsNullOrWhiteSpace(ticket.PreferredTime))
+            {
+                string datePart = DateTime.TryParse(ticket.PreferredDate, out DateTime dropOff)
+                    ? dropOff.ToString("MMM d, yyyy")
+                    : (ticket.PreferredDate ?? string.Empty);
+                string timePart = string.IsNullOrWhiteSpace(ticket.PreferredTime) ? string.Empty : $" • {ticket.PreferredTime}";
+                scheduleLine = $"\nDrop-off date & time: {datePart}{timePart}";
+            }
+
+            return $@"Hi {ticket.CustomerName}!
 
 Thank you for booking with AMR Tech Hub — your repair request is confirmed.
 
 Ticket: {ticket.TicketCode}
-Device: {ticket.DeviceModel}
-Service: {ticket.ServiceCategory}
+Device: {ticket.DeviceModel} ({deviceLabel})
+Service: {ticket.ServiceCategory}{scheduleLine}
 Estimated total: ₱{ticket.EstimatedTotal:N2}
 Payment option: {ticket.PaymentPreference}
 
@@ -113,6 +130,7 @@ Follow the repair and view your order details here:
 /Home/OrderDetails?ticketCode={ticket.TicketCode}
 
 We will message you again once your device is ready for pickup.";
+        }
 
         private static string BuildCompletedChatMessage(RepairTicket ticket)
         {
@@ -683,7 +701,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
-        public async Task<IActionResult> WalkInRepair(string customerName, string customerContact, string deviceType, string deviceModel, string serviceCategory, string issueDescription, string? paymentPreference, decimal? advanceAmount, string? advanceReference)
+        public async Task<IActionResult> WalkInRepair(string customerName, string customerContact, string deviceType, string deviceModel, string serviceCategory, string issueDescription, string? preferredDate, string? preferredTime, string? paymentPreference, decimal? advanceAmount, string? advanceReference)
         {
             if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
                 return RedirectToAction("Login");
@@ -724,9 +742,13 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                     (string.Equals(u.Email, contact, StringComparison.OrdinalIgnoreCase) ||
                      string.Equals(u.Phone, contact, StringComparison.OrdinalIgnoreCase)));
 
+                string dropOffDate = string.IsNullOrWhiteSpace(preferredDate)
+                    ? DateTime.Now.ToString("yyyy-MM-dd")
+                    : preferredDate.Trim();
+                string? dropOffTime = string.IsNullOrWhiteSpace(preferredTime) ? null : preferredTime.Trim();
                 string ticketCode = _db.CreateRepairTicket(
                     linkedCustomer?.UserId, customerName, contact, catalogDevice.DeviceType, catalogDevice.FullDisplayName,
-                    serviceCategory, issueDescription, DateTime.Now.ToString("yyyy-MM-dd"), null, preference, intakeChannel: "Walk-in");
+                    serviceCategory, issueDescription, dropOffDate, dropOffTime, preference, intakeChannel: "Walk-in");
 
                 string staffName = HttpContext.Session.GetString("UserName") ?? "Staff";
                 int? staffId = HttpContext.Session.GetInt32("UserId");
@@ -767,8 +789,9 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 var created = _db.GetTicketByCode(ticketCode);
                 if (created != null)
                 {
+                    string receivedWhen = string.IsNullOrWhiteSpace(dropOffTime) ? dropOffDate : $"{dropOffDate} {dropOffTime}";
                     _db.UpdateTicketByStaff(created.TicketId, "Booked",
-                        $"Walk-in intake at the counter — device received by {staffName}. Payment option: {preference}.",
+                        $"Walk-in intake at the counter — device received {receivedWhen} by {staffName}. Payment option: {preference}.",
                         null, 0, staffId, staffName);
 
                     if (linkedCustomer != null)

@@ -496,6 +496,30 @@
                                 </div>
                             </div>
 
+                            @{
+                                int walkInHour = DateTime.Now.Hour;
+                                string walkInWindow = walkInHour < 11 ? "09:00 AM - 11:00 AM" : walkInHour < 14 ? "11:00 AM - 02:00 PM" : "02:00 PM - 05:00 PM";
+                            }
+                            <div class="col-12">
+                                <div class="p-3 rounded-3" style="background:#F4FBF9;border:1px solid #BCE3DA;">
+                                    <div class="row g-2">
+                                        <div class="col-md-6">
+                                            <label class="form-label fw-semibold small" for="walkInDate"><i class="bi bi-calendar-event me-1" style="color:#0F5C54;"></i>Date Received *</label>
+                                            <input type="date" name="preferredDate" id="walkInDate" class="form-control bg-white"
+                                                   value="@DateTime.Now.ToString("yyyy-MM-dd")" max="@DateTime.Now.AddDays(30).ToString("yyyy-MM-dd")" required />
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label fw-semibold small" for="walkInTime"><i class="bi bi-clock me-1" style="color:#0F5C54;"></i>Time Received *</label>
+                                            <select name="preferredTime" id="walkInTime" class="form-select bg-white" required>
+                                                <option value="09:00 AM - 11:00 AM" selected="@(walkInWindow == "09:00 AM - 11:00 AM" ? "selected" : null)">09:00 AM - 11:00 AM</option>
+                                                <option value="11:00 AM - 02:00 PM" selected="@(walkInWindow == "11:00 AM - 02:00 PM" ? "selected" : null)">11:00 AM - 02:00 PM</option>
+                                                <option value="02:00 PM - 05:00 PM" selected="@(walkInWindow == "02:00 PM - 05:00 PM" ? "selected" : null)">02:00 PM - 05:00 PM</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
                             <div class="col-12">
                                 <label class="form-label fw-semibold small" for="walkInService">Repair Service *</label>
                                 <input type="text" name="serviceCategory" id="walkInService" class="form-control"
