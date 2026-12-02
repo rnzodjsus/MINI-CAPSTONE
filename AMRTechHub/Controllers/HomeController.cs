@@ -640,7 +640,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
 
                 string ticketCode = _db.CreateRepairTicket(
                     linkedCustomer?.UserId, customerName, contact, catalogDevice.DeviceType, catalogDevice.FullDisplayName,
-                    serviceCategory, issueDescription, DateTime.Now.ToString("yyyy-MM-dd"), null, preference);
+                    serviceCategory, issueDescription, DateTime.Now.ToString("yyyy-MM-dd"), null, preference, intakeChannel: "Walk-in");
 
                 string staffName = HttpContext.Session.GetString("UserName") ?? "Staff";
                 int? staffId = HttpContext.Session.GetInt32("UserId");
@@ -808,6 +808,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 StageTimes = stageTimes,
                 Service = _db.GetAllServices(activeOnly: false)
                     .FirstOrDefault(s => string.Equals(s.ServiceName, ticket.ServiceCategory, StringComparison.OrdinalIgnoreCase)),
+                Review = _db.GetOrderReview(ticket.TicketCode),
                 IsStaffViewer = isStaff,
                 IsOwner = isOwner
             };
@@ -866,21 +867,97 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
-        public IActionResult CancelTicket(int ticketId, string ticketCode)
+        public IActionResult CancelTicket(int ticketId, string ticketCode, string? cancelReason, string? returnTo)
         {
+            string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
+            int? actorId = HttpContext.Session.GetInt32("UserId");
+            string actorName = HttpContext.Session.GetString("UserName") ?? "Customer";
+            string userEmail = HttpContext.Session.GetString("UserEmail") ?? string.Empty;
+
+            IActionResult GoBack(string code) => string.Equals(returnTo, "tracker", StringComparison.OrdinalIgnoreCase)
+                ? RedirectToAction("LiveTracker", new { ticketCode = code })
+                : RedirectToAction("OrderDetails", new { ticketCode = code });
+
             try
             {
-                int? actorId = HttpContext.Session.GetInt32("UserId");
-                string actorName = HttpContext.Session.GetString("UserName") ?? "Customer";
-                string actorRole = HttpContext.Session.GetString("UserRole") ?? "Customer";
-                _db.CancelOrDeleteTicket(ticketId, permanentDelete: false, actorId, actorName, actorRole);
-                TempData["Success"] = $"Ticket {ticketCode} has been cancelled.";
+                var ticket = _db.GetTicketByCode(ticketCode);
+                if (ticket == null)
+                {
+                    TempData["Error"] = "Repair ticket not found.";
+                    return RedirectToAction("LiveTracker");
+                }
+
+                bool isStaff = IsStaffOrAdmin(role);
+                bool isOwner = (role == "Customer" && actorId.HasValue && ticket.UserId == actorId) ||
+                               (role == "Customer" && !string.IsNullOrEmpty(userEmail) &&
+                                string.Equals(ticket.CustomerContact, userEmail, StringComparison.OrdinalIgnoreCase));
+                if (!isStaff && !isOwner)
+                {
+                    TempData["Error"] = "Permission denied: you can only cancel your own booking.";
+                    return GoBack(ticket.TicketCode);
+                }
+                if (ticket.Status != "Booked")
+                {
+                    TempData["Error"] = $"Ticket {ticket.TicketCode} can no longer be cancelled because diagnostics have already started. Please contact the shop instead.";
+                    return GoBack(ticket.TicketCode);
+                }
+
+                _db.CancelOrDeleteTicket(ticket.TicketId, permanentDelete: false, actorId, actorName, isStaff ? role : "Customer", cancelReason);
+                TempData["Success"] = $"Ticket {ticket.TicketCode} has been cancelled.";
+                return GoBack(ticket.TicketCode);
             }
             catch (Exception ex)
             {
                 TempData["Error"] = "Unable to cancel booking: " + ex.Message;
+                return GoBack(ticketCode);
             }
-            return RedirectToAction("LiveTracker", new { ticketCode });
+        }
+
+        [HttpPost]
+        public IActionResult SubmitReview(string ticketCode, int rating, string? comment)
+        {
+            string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
+            if (IsStaffOrAdmin(role))
+            {
+                TempData["Error"] = "Only the customer who owns this repair can leave a review.";
+                return RedirectToAction("OrderDetails", new { ticketCode });
+            }
+
+            int? userId = HttpContext.Session.GetInt32("UserId");
+            string userEmail = HttpContext.Session.GetString("UserEmail") ?? string.Empty;
+            string userName = HttpContext.Session.GetString("UserName") ?? "Customer";
+
+            try
+            {
+                var ticket = _db.GetTicketByCode(ticketCode);
+                if (ticket == null)
+                {
+                    TempData["Error"] = "Repair ticket not found.";
+                    return RedirectToAction("LiveTracker");
+                }
+
+                bool isOwner = (role == "Customer" && userId.HasValue && ticket.UserId == userId) ||
+                               (role == "Customer" && !string.IsNullOrEmpty(userEmail) &&
+                                string.Equals(ticket.CustomerContact, userEmail, StringComparison.OrdinalIgnoreCase));
+                if (!isOwner)
+                {
+                    TempData["Error"] = "Permission denied: you can only review your own order.";
+                    return RedirectToAction("OrderDetails", new { ticketCode });
+                }
+                if (ticket.Status != "Completed")
+                {
+                    TempData["Error"] = "You can rate this repair once it has been completed and released.";
+                    return RedirectToAction("OrderDetails", new { ticketCode });
+                }
+
+                _db.SubmitOrderReview(ticket.TicketId, ticket.TicketCode, userId, userName, rating, comment);
+                TempData["Success"] = $"Thank you! Your {rating}-star review for {ticket.TicketCode} was saved.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Unable to save review: " + ex.Message;
+            }
+            return RedirectToAction("OrderDetails", new { ticketCode });
         }
 
         [HttpPost]
@@ -1126,7 +1203,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
 
         // ==================== STAFF WORKSPACE, ACCOUNTS & CATALOG CRUD ====================
         [HttpGet]
-        public IActionResult StaffInbox(string? search, string? statusFilter, string? tab, int page = 1)
+        public IActionResult StaffInbox(string? search, string? statusFilter, string? channel, string? tab, int page = 1)
         {
             string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
             if (!IsStaffOrAdmin(role))
@@ -1138,14 +1215,15 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             try
             {
                 const int pageSize = 20;
+                string channelFilter = channel == "Walk-in" || channel == "Booking" ? channel : "All";
                 ViewData["InitialStaffTab"] = tab ?? "tickets";
                 var allTickets = _db.GetTickets();
-                var paged = _db.GetTicketsPage(search, statusFilter, page, pageSize);
+                var paged = _db.GetTicketsPage(search, statusFilter, page, pageSize, channelFilter);
 
                 int totalPages = Math.Max(1, (int)Math.Ceiling(paged.Total / (double)pageSize));
                 int currentPage = Math.Clamp(page, 1, totalPages);
                 if (currentPage != page)
-                    paged = _db.GetTicketsPage(search, statusFilter, currentPage, pageSize);
+                    paged = _db.GetTicketsPage(search, statusFilter, currentPage, pageSize, channelFilter);
 
                 var vm = new StaffInboxViewModel
                 {
@@ -1164,6 +1242,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                     PendingUnpaidAmount = allTickets.Where(t => t.Status != "Cancelled" && t.PaymentStatus != "Paid").Sum(t => t.RemainingBalance),
                     SearchQuery = search ?? string.Empty,
                     StatusFilter = string.IsNullOrWhiteSpace(statusFilter) ? "All" : statusFilter,
+                    ChannelFilter = channelFilter,
                     CurrentStaffId = HttpContext.Session.GetInt32("UserId") ?? 0,
                     StaffName = HttpContext.Session.GetString("UserName") ?? "AMR Staff"
                 };

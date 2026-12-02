@@ -22,7 +22,7 @@ namespace AMRTechHub.Data
             return result != null && result != DBNull.Value ? Convert.ToDecimal(result) : 2500.00m;
         }
 
-        public string CreateRepairTicket(int? userId, string customerName, string customerContact, string deviceType, string deviceModel, string serviceCategory, string issueDescription, string? preferredDate, string? preferredTime, string? paymentPreference = null)
+        public string CreateRepairTicket(int? userId, string customerName, string customerContact, string deviceType, string deviceModel, string serviceCategory, string issueDescription, string? preferredDate, string? preferredTime, string? paymentPreference = null, string intakeChannel = "Booking")
         {
             if (!IsValidName(customerName))
                 throw new ArgumentException("Name Exception: Full Name may contain letters and spaces only. Numbers and symbols are not allowed.");
@@ -43,14 +43,16 @@ namespace AMRTechHub.Data
             string preference = string.IsNullOrWhiteSpace(paymentPreference) ? "Pay after repair" : paymentPreference.Trim();
             if (preference.Length > 40) preference = preference[..40];
 
+            string channel = string.Equals(intakeChannel, "Walk-in", StringComparison.OrdinalIgnoreCase) ? "Walk-in" : "Booking";
+
             string query = @"INSERT INTO RepairTickets (
                                 TicketCode, UserId, CustomerName, CustomerContact, DeviceType, DeviceModel,
                                 ServiceCategory, IssueDescription, PreferredDate, PreferredTime,
-                                Status, EstimatedTotal, TechnicianNotes, QuoteStatus, PaymentPreference
+                                Status, EstimatedTotal, TechnicianNotes, QuoteStatus, PaymentPreference, IntakeChannel
                              ) VALUES (
                                 @TicketCode, @UserId, @CustomerName, @CustomerContact, @DeviceType, @DeviceModel,
                                 @ServiceCategory, @IssueDescription, @PreferredDate, @PreferredTime,
-                                'Booked', @EstimatedTotal, 'Ticket received in queue. Diagnostic check scheduled.', 'None', @PaymentPreference
+                                'Booked', @EstimatedTotal, 'Ticket received in queue. Diagnostic check scheduled.', 'None', @PaymentPreference, @IntakeChannel
                              )";
 
             using NpgsqlCommand cmd = new(query, conn);
@@ -66,22 +68,24 @@ namespace AMRTechHub.Data
             cmd.Parameters.AddWithValue("@PreferredTime", string.IsNullOrWhiteSpace(preferredTime) ? DBNull.Value : preferredTime);
             cmd.Parameters.AddWithValue("@EstimatedTotal", basePrice);
             cmd.Parameters.AddWithValue("@PaymentPreference", preference);
+            cmd.Parameters.AddWithValue("@IntakeChannel", channel);
             cmd.ExecuteNonQuery();
 
             InsertAuditLog(conn, userId, customerName.Trim(), userId.HasValue ? "Customer" : "Guest", "Repair Booked", "RepairTicket", ticketCode,
-                $"Booked {catalogDevice.FullDisplayName} ({catalogDevice.DeviceType}) for '{serviceCategory.Trim()}' (Est. ₱{basePrice:N2}; {preference}).");
+                $"Booked {catalogDevice.FullDisplayName} ({catalogDevice.DeviceType}) for '{serviceCategory.Trim()}' via {channel} (Est. ₱{basePrice:N2}; {preference}).");
             if (userId.HasValue)
                 InsertNotification(conn, null, userId.Value, "Repair booking confirmed",
                     $"{ticketCode} for {catalogDevice.FullDisplayName} has been booked. Track diagnostics and repair progress in Live Tracker.",
                     "Booking", $"/Home/LiveTracker?ticketCode={ticketCode}");
-            NotifyRole(conn, null, "Staff", "New repair booking",
-                $"{customerName.Trim()} booked {ticketCode} for {catalogDevice.FullDisplayName} — {serviceCategory.Trim()}.",
-                "Booking", $"/Home/StaffInbox?search={ticketCode}");
+            if (channel == "Booking")
+                NotifyRole(conn, null, "Staff", "New repair booking",
+                    $"{customerName.Trim()} booked {ticketCode} for {catalogDevice.FullDisplayName} — {serviceCategory.Trim()}.",
+                    "Booking", $"/Home/StaffInbox?search={ticketCode}");
 
             return ticketCode;
         }
 
-        public List<RepairTicket> GetTickets(string? search = null, string? statusFilter = null, int? userId = null, string? customerEmail = null)
+        public List<RepairTicket> GetTickets(string? search = null, string? statusFilter = null, int? userId = null, string? customerEmail = null, string? channel = null)
         {
             List<RepairTicket> tickets = new();
             using NpgsqlConnection conn = new(_connectionString);
@@ -90,7 +94,7 @@ namespace AMRTechHub.Data
             StringBuilder sql = new(@"SELECT TicketId, TicketCode, UserId, CustomerName, CustomerContact, DeviceType, DeviceModel,
                                              ServiceCategory, IssueDescription, PreferredDate, PreferredTime,
                                              Status, EstimatedTotal, TechnicianNotes, QuoteDescription, QuoteAmount, QuoteStatus,
-                                             PaymentMethod, PaymentStatus, PaymentReference, CashTendered, DigitalPaid, PaidAt, PaymentPreference,
+                                             PaymentMethod, PaymentStatus, PaymentReference, CashTendered, DigitalPaid, PaidAt, PaymentPreference, IntakeChannel,
                                              CreatedAt, UpdatedAt
                                       FROM RepairTickets WHERE 1=1 ");
 
@@ -110,6 +114,12 @@ namespace AMRTechHub.Data
                 cmd.Parameters.AddWithValue("@StatusFilter", statusFilter);
             }
 
+            if (!string.IsNullOrWhiteSpace(channel) && channel != "All")
+            {
+                sql.Append(" AND IntakeChannel = @Channel ");
+                cmd.Parameters.AddWithValue("@Channel", channel);
+            }
+
             if (!string.IsNullOrWhiteSpace(search))
             {
                 sql.Append(" AND (TicketCode ILIKE @Search OR CustomerName ILIKE @Search OR DeviceModel ILIKE @Search OR ServiceCategory ILIKE @Search) ");
@@ -127,7 +137,7 @@ namespace AMRTechHub.Data
             return tickets;
         }
 
-        public (List<RepairTicket> Items, int Total) GetTicketsPage(string? search = null, string? statusFilter = null, int page = 1, int pageSize = 20)
+        public (List<RepairTicket> Items, int Total) GetTicketsPage(string? search = null, string? statusFilter = null, int page = 1, int pageSize = 20, string? channel = null)
         {
             page = Math.Max(1, page);
             pageSize = Math.Clamp(pageSize, 5, 100);
@@ -142,6 +152,12 @@ namespace AMRTechHub.Data
             {
                 filter.Append(" AND Status = @StatusFilter ");
                 parameters.Add(("@StatusFilter", statusFilter));
+            }
+
+            if (!string.IsNullOrWhiteSpace(channel) && channel != "All")
+            {
+                filter.Append(" AND IntakeChannel = @Channel ");
+                parameters.Add(("@Channel", channel));
             }
 
             if (!string.IsNullOrWhiteSpace(search))
@@ -159,7 +175,7 @@ namespace AMRTechHub.Data
                 using NpgsqlCommand cmd = new(@"SELECT TicketId, TicketCode, UserId, CustomerName, CustomerContact, DeviceType, DeviceModel,
                                                    ServiceCategory, IssueDescription, PreferredDate, PreferredTime,
                                                    Status, EstimatedTotal, TechnicianNotes, QuoteDescription, QuoteAmount, QuoteStatus,
-                                                   PaymentMethod, PaymentStatus, PaymentReference, CashTendered, DigitalPaid, PaidAt, PaymentPreference,
+                                                   PaymentMethod, PaymentStatus, PaymentReference, CashTendered, DigitalPaid, PaidAt, PaymentPreference, IntakeChannel,
                                                    CreatedAt, UpdatedAt
                                             FROM RepairTickets" + filter + @"
                                             ORDER BY UpdatedAt DESC, TicketId DESC
@@ -183,7 +199,7 @@ namespace AMRTechHub.Data
             string sql = @"SELECT TicketId, TicketCode, UserId, CustomerName, CustomerContact, DeviceType, DeviceModel,
                                   ServiceCategory, IssueDescription, PreferredDate, PreferredTime,
                                   Status, EstimatedTotal, TechnicianNotes, QuoteDescription, QuoteAmount, QuoteStatus,
-                                  PaymentMethod, PaymentStatus, PaymentReference, CashTendered, DigitalPaid, PaidAt, PaymentPreference,
+                                  PaymentMethod, PaymentStatus, PaymentReference, CashTendered, DigitalPaid, PaidAt, PaymentPreference, IntakeChannel,
                                   CreatedAt, UpdatedAt
                            FROM RepairTickets WHERE UPPER(TicketCode) = UPPER(@TicketCode)";
 
@@ -206,7 +222,7 @@ namespace AMRTechHub.Data
             const string sql = @"SELECT TicketId, TicketCode, UserId, CustomerName, CustomerContact, DeviceType, DeviceModel,
                                         ServiceCategory, IssueDescription, PreferredDate, PreferredTime,
                                         Status, EstimatedTotal, TechnicianNotes, QuoteDescription, QuoteAmount, QuoteStatus,
-                                        PaymentMethod, PaymentStatus, PaymentReference, CashTendered, DigitalPaid, PaidAt, PaymentPreference,
+                                        PaymentMethod, PaymentStatus, PaymentReference, CashTendered, DigitalPaid, PaidAt, PaymentPreference, IntakeChannel,
                                         CreatedAt, UpdatedAt
                                  FROM RepairTickets WHERE TicketId = @TicketId";
 
@@ -245,8 +261,9 @@ namespace AMRTechHub.Data
                 DigitalPaid = r.IsDBNull(21) ? 0m : r.GetDecimal(21),
                 PaidAt = r.IsDBNull(22) ? null : r.GetDateTime(22),
                 PaymentPreference = r.IsDBNull(23) ? "Pay after repair" : r.GetString(23),
-                CreatedAt = r.GetDateTime(24),
-                UpdatedAt = r.GetDateTime(25)
+                IntakeChannel = r.IsDBNull(24) ? "Booking" : r.GetString(24),
+                CreatedAt = r.GetDateTime(25),
+                UpdatedAt = r.GetDateTime(26)
             };
         }
 
@@ -274,7 +291,7 @@ namespace AMRTechHub.Data
             const string selectSql = @"SELECT TicketId, TicketCode, UserId, CustomerName, CustomerContact, DeviceType, DeviceModel,
                                                ServiceCategory, IssueDescription, PreferredDate, PreferredTime,
                                                Status, EstimatedTotal, TechnicianNotes, QuoteDescription, QuoteAmount, QuoteStatus,
-                                               PaymentMethod, PaymentStatus, PaymentReference, CashTendered, DigitalPaid, PaidAt, PaymentPreference,
+                                               PaymentMethod, PaymentStatus, PaymentReference, CashTendered, DigitalPaid, PaidAt, PaymentPreference, IntakeChannel,
                                                CreatedAt, UpdatedAt
                                         FROM RepairTickets WHERE UPPER(TicketCode) = UPPER(@TicketCode) FOR UPDATE";
             RepairTicket? ticket;
@@ -388,7 +405,7 @@ namespace AMRTechHub.Data
             const string selectSql = @"SELECT TicketId, TicketCode, UserId, CustomerName, CustomerContact, DeviceType, DeviceModel,
                                                ServiceCategory, IssueDescription, PreferredDate, PreferredTime,
                                                Status, EstimatedTotal, TechnicianNotes, QuoteDescription, QuoteAmount, QuoteStatus,
-                                               PaymentMethod, PaymentStatus, PaymentReference, CashTendered, DigitalPaid, PaidAt, PaymentPreference,
+                                               PaymentMethod, PaymentStatus, PaymentReference, CashTendered, DigitalPaid, PaidAt, PaymentPreference, IntakeChannel,
                                                CreatedAt, UpdatedAt
                                         FROM RepairTickets WHERE TicketId = @TicketId FOR UPDATE";
             RepairTicket? ticket;
@@ -529,7 +546,7 @@ namespace AMRTechHub.Data
                 "Repair Update", $"/Home/StaffInbox?search={ticketCode.Trim()}");
         }
 
-        public void CancelOrDeleteTicket(int ticketId, bool permanentDelete = false, int? actorId = null, string actorName = "User", string actorRole = "Customer")
+        public void CancelOrDeleteTicket(int ticketId, bool permanentDelete = false, int? actorId = null, string actorName = "User", string actorRole = "Customer", string? reason = null)
         {
             using NpgsqlConnection conn = new(_connectionString);
             conn.Open();
@@ -550,10 +567,16 @@ namespace AMRTechHub.Data
             cmd.Parameters.AddWithValue("@TicketId", ticketId);
             cmd.ExecuteNonQuery();
 
+            string cleanReason = (reason ?? string.Empty).Trim();
+            if (cleanReason.Length > 200) cleanReason = cleanReason[..200];
+            string cancelDetail = string.IsNullOrEmpty(cleanReason)
+                ? $"Cancelled repair booking {code}."
+                : $"Cancelled repair booking {code}. Reason: {cleanReason}";
+
             InsertAuditLog(conn, actorId, actorName, actorRole,
                 permanentDelete ? "Ticket Deleted" : "Ticket Cancelled",
                 "RepairTicket", code,
-                permanentDelete ? $"Permanently deleted repair ticket {code}." : $"Cancelled repair booking {code}.");
+                permanentDelete ? $"Permanently deleted repair ticket {code}." : cancelDetail);
         }
     }
 }

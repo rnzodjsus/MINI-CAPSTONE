@@ -6,6 +6,12 @@
     var incompletePaymentTickets = Model.Tickets.Where(t => t.Status == "Completed" && t.PaymentStatus == "Incomplete Payment").ToList();
     var walkInDevicesJson = JsonSerializer.Serialize(Model.Devices.Select(d => new { type = d.DeviceType, brand = d.Brand, name = d.FullDisplayName }));
     var walkInServicesJson = JsonSerializer.Serialize(Model.Services.Where(s => s.IsActive).Select(s => new { name = s.ServiceName, category = s.DeviceCategory, brandScope = s.BrandScope, price = s.BasePrice }));
+    var onlineTickets = Model.AllTickets.Where(t => !t.IsWalkIn).ToList();
+    var counterTickets = Model.AllTickets.Where(t => t.IsWalkIn).ToList();
+    var recentOnline = onlineTickets.OrderByDescending(t => t.CreatedAt).Take(6).ToList();
+    var recentCounter = counterTickets.OrderByDescending(t => t.CreatedAt).Take(6).ToList();
+    decimal onlineValue = onlineTickets.Where(t => t.Status != "Cancelled").Sum(t => t.EstimatedTotal);
+    decimal counterValue = counterTickets.Where(t => t.Status != "Cancelled").Sum(t => t.EstimatedTotal);
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
@@ -72,6 +78,11 @@
         </button>
     </li>
     <li class="nav-item">
+        <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#intakePane" type="button">
+            <i class="bi bi-signpost-split me-1"></i> Customer Intake
+        </button>
+    </li>
+    <li class="nav-item">
         <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#walkInPane" type="button">
             <i class="bi bi-person-walking me-1"></i> Walk-In Intake
         </button>
@@ -90,7 +101,24 @@
 
 <div class="tab-content">
     <div class="tab-pane fade show active" id="ticketsPane">
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-search="@Model.SearchQuery" asp-route-statusFilter="@Model.StatusFilter"
+               class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.ChannelFilter == "All" ? "btn-dark" : "btn-outline-dark")">
+                <i class="bi bi-collection me-1"></i>All sources (@Model.AllTickets.Count)
+            </a>
+            <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-search="@Model.SearchQuery" asp-route-statusFilter="@Model.StatusFilter" asp-route-channel="Booking"
+               class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.ChannelFilter == "Booking" ? "btn-primary" : "btn-outline-primary")">
+                <i class="bi bi-globe2 me-1"></i>Online bookings (@onlineTickets.Count)
+            </a>
+            <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-search="@Model.SearchQuery" asp-route-statusFilter="@Model.StatusFilter" asp-route-channel="Walk-in"
+               class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.ChannelFilter == "Walk-in" ? "btn-warning text-dark" : "btn-outline-warning text-dark")">
+                <i class="bi bi-person-walking me-1"></i>Walk-in counter (@counterTickets.Count)
+            </a>
+        </div>
+
         <form asp-action="StaffInbox" method="get" class="card border-0 shadow-sm rounded-4 p-3 mb-4 bg-white">
+            <input type="hidden" name="tab" value="tickets" />
+            <input type="hidden" name="channel" value="@Model.ChannelFilter" />
             <div class="row g-2 align-items-center">
                 <div class="col-md-6">
                     <input type="text" name="search" class="form-control" value="@Model.SearchQuery"
@@ -119,6 +147,9 @@
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                             <span class="badge bg-dark fs-6">@t.TicketCode</span>
                             <span class="badge rounded-pill bg-secondary">@t.DeviceType</span>
+                            <span class="badge rounded-pill @(t.IsWalkIn ? "bg-warning-subtle text-warning-emphasis border border-warning-subtle" : "bg-primary-subtle text-primary-emphasis border border-primary-subtle")">
+                                <i class="bi @(t.IsWalkIn ? "bi-person-walking" : "bi-globe2") me-1"></i>@(t.IsWalkIn ? "Walk-in" : "Online booking")
+                            </span>
                             @if (t.Status == "Completed")
                             {
                                 <span class="badge rounded-pill @(t.PaymentStatus == "Paid" ? "bg-success" : (t.PaymentStatus == "Pending Cash Verification" ? "bg-warning text-dark" : "bg-danger-subtle text-danger border border-danger-subtle"))">
@@ -241,13 +272,119 @@
             <nav class="d-flex justify-content-between align-items-center mt-3" aria-label="Ticket pages">
                 <a class="btn btn-sm btn-outline-dark rounded-pill px-3 @(Model.Page <= 1 ? "disabled" : "")"
                    asp-action="StaffInbox" asp-route-search="@Model.SearchQuery" asp-route-statusFilter="@Model.StatusFilter"
-                   asp-route-tab="tickets" asp-route-page="@(Model.Page - 1)">Previous</a>
+                   asp-route-channel="@Model.ChannelFilter" asp-route-tab="tickets" asp-route-page="@(Model.Page - 1)">Previous</a>
                 <span class="small text-muted">Page @Model.Page of @Model.TotalPages &bull; @Model.FilteredTotal ticket(s)</span>
                 <a class="btn btn-sm btn-outline-dark rounded-pill px-3 @(Model.Page >= Model.TotalPages ? "disabled" : "")"
                    asp-action="StaffInbox" asp-route-search="@Model.SearchQuery" asp-route-statusFilter="@Model.StatusFilter"
-                   asp-route-tab="tickets" asp-route-page="@(Model.Page + 1)">Next</a>
+                   asp-route-channel="@Model.ChannelFilter" asp-route-tab="tickets" asp-route-page="@(Model.Page + 1)">Next</a>
             </nav>
         }
+    </div>
+
+    <div class="tab-pane fade" id="intakePane">
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <div class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100">
+                    <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
+                        <div>
+                            <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis border border-primary-subtle mb-2">
+                                <i class="bi bi-globe2 me-1"></i>Online booking
+                            </span>
+                            <h5 class="fw-800 mb-1">Booked from the website</h5>
+                            <p class="text-muted small mb-0">Customers who reserved a repair through the booking form.</p>
+                        </div>
+                        <div class="text-end">
+                            <div class="fs-3 fw-800 text-primary">@onlineTickets.Count</div>
+                            <div class="small text-muted">tickets</div>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-between small text-muted border-top pt-2 mb-2">
+                        <span>Booked value</span>
+                        <span class="fw-semibold text-dark">₱@onlineValue.ToString("N2")</span>
+                    </div>
+                    @if (recentOnline.Count == 0)
+                    {
+                        <p class="text-muted small mb-0">No online bookings yet.</p>
+                    }
+                    else
+                    {
+                        <div class="list-group list-group-flush">
+                            @foreach (var t in recentOnline)
+                            {
+                                <a asp-action="OrderDetails" asp-route-ticketCode="@t.TicketCode" target="_blank"
+                                   class="list-group-item list-group-item-action px-0 d-flex justify-content-between align-items-center gap-2">
+                                    <span class="text-truncate">
+                                        <span class="fw-semibold small text-dark d-block">@t.TicketCode &middot; @t.CustomerName</span>
+                                        <span class="text-muted d-block" style="font-size:0.72rem;">@t.DeviceModel &mdash; @t.CreatedAt.ToString("MMM dd, hh:mm tt")</span>
+                                    </span>
+                                    <span class="badge rounded-pill text-bg-light border text-dark">@t.Status</span>
+                                </a>
+                            }
+                        </div>
+                        <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-channel="Booking"
+                           class="btn btn-outline-primary btn-sm rounded-pill px-3 mt-3 align-self-start">
+                            <i class="bi bi-arrow-right me-1"></i>View all online bookings
+                        </a>
+                    }
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="card border-0 shadow-sm rounded-4 p-4 bg-white h-100">
+                    <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
+                        <div>
+                            <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle mb-2">
+                                <i class="bi bi-person-walking me-1"></i>Walk-in counter
+                            </span>
+                            <h5 class="fw-800 mb-1">Dropped off in person</h5>
+                            <p class="text-muted small mb-0">Customers logged at the counter by staff.</p>
+                        </div>
+                        <div class="text-end">
+                            <div class="fs-3 fw-800" style="color:#B45309;">@counterTickets.Count</div>
+                            <div class="small text-muted">tickets</div>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-between small text-muted border-top pt-2 mb-2">
+                        <span>Booked value</span>
+                        <span class="fw-semibold text-dark">₱@counterValue.ToString("N2")</span>
+                    </div>
+                    @if (recentCounter.Count == 0)
+                    {
+                        <p class="text-muted small mb-0">No walk-in tickets yet. Use Walk-In Intake to add one.</p>
+                    }
+                    else
+                    {
+                        <div class="list-group list-group-flush">
+                            @foreach (var t in recentCounter)
+                            {
+                                <a asp-action="OrderDetails" asp-route-ticketCode="@t.TicketCode" target="_blank"
+                                   class="list-group-item list-group-item-action px-0 d-flex justify-content-between align-items-center gap-2">
+                                    <span class="text-truncate">
+                                        <span class="fw-semibold small text-dark d-block">@t.TicketCode &middot; @t.CustomerName</span>
+                                        <span class="text-muted d-block" style="font-size:0.72rem;">@t.DeviceModel &mdash; @t.CreatedAt.ToString("MMM dd, hh:mm tt")</span>
+                                    </span>
+                                    <span class="badge rounded-pill text-bg-light border text-dark">@t.Status</span>
+                                </a>
+                            }
+                        </div>
+                        <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-channel="Walk-in"
+                           class="btn btn-outline-warning btn-sm rounded-pill px-3 mt-3 align-self-start text-dark">
+                            <i class="bi bi-arrow-right me-1"></i>View all walk-ins
+                        </a>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="card border-0 shadow-sm rounded-4 p-3 p-md-4 bg-white mt-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div class="small text-muted">
+                    <i class="bi bi-info-circle me-1" style="color:#0F5C54;"></i>
+                    Every ticket now records where the customer came from so you can compare online bookings against counter traffic.
+                </div>
+                <a asp-action="StaffInbox" asp-route-tab="walkin" class="btn btn-brand btn-sm rounded-pill px-3 fw-semibold">
+                    <i class="bi bi-person-walking me-1"></i> Log a walk-in
+                </a>
+            </div>
+        </div>
     </div>
 
     <div class="tab-pane fade" id="walkInPane">
@@ -310,13 +447,61 @@
                             </div>
 
                             <div class="col-12">
-                                <label class="form-label fw-semibold small" for="walkInPaymentPreference">Payment Preference</label>
-                                <select name="paymentPreference" id="walkInPaymentPreference" class="form-select" onchange="toggleWalkInAdvance()">
-                                    <option value="Pay after repair" selected>Pay after repair (at pickup)</option>
-                                    <option value="Advance – GCash">Customer insists to pay first — GCash</option>
-                                    <option value="Advance – Bank Transfer">Customer insists to pay first — Bank transfer</option>
-                                    <option value="Advance – Cash at counter">Customer insists to pay first — Cash at counter</option>
-                                </select>
+                                <label class="form-label fw-semibold small d-block">Payment Preference</label>
+                                <div class="row g-2" id="walkInPaymentChoices">
+                                    <div class="col-sm-6 col-xl-3">
+                                        <label class="pay-choice w-100 mb-0">
+                                            <input type="radio" name="paymentPreference" value="Pay after repair" checked onchange="toggleWalkInAdvance()" />
+                                            <span class="pay-choice-body">
+                                                <span class="pay-choice-icon"><i class="bi bi-cash-coin"></i></span>
+                                                <span class="pay-choice-text">
+                                                    <span class="pay-choice-title">Pay at pickup</span>
+                                                    <span class="pay-choice-note">Standard</span>
+                                                </span>
+                                                <i class="bi bi-check-circle-fill pay-choice-check"></i>
+                                            </span>
+                                        </label>
+                                    </div>
+                                    <div class="col-sm-6 col-xl-3">
+                                        <label class="pay-choice w-100 mb-0">
+                                            <input type="radio" name="paymentPreference" value="Advance – GCash" onchange="toggleWalkInAdvance()" />
+                                            <span class="pay-choice-body">
+                                                <span class="pay-choice-icon"><i class="bi bi-phone"></i></span>
+                                                <span class="pay-choice-text">
+                                                    <span class="pay-choice-title">GCash</span>
+                                                    <span class="pay-choice-note">Pay first</span>
+                                                </span>
+                                                <i class="bi bi-check-circle-fill pay-choice-check"></i>
+                                            </span>
+                                        </label>
+                                    </div>
+                                    <div class="col-sm-6 col-xl-3">
+                                        <label class="pay-choice w-100 mb-0">
+                                            <input type="radio" name="paymentPreference" value="Advance – Bank Transfer" onchange="toggleWalkInAdvance()" />
+                                            <span class="pay-choice-body">
+                                                <span class="pay-choice-icon"><i class="bi bi-bank"></i></span>
+                                                <span class="pay-choice-text">
+                                                    <span class="pay-choice-title">Bank transfer</span>
+                                                    <span class="pay-choice-note">Pay first</span>
+                                                </span>
+                                                <i class="bi bi-check-circle-fill pay-choice-check"></i>
+                                            </span>
+                                        </label>
+                                    </div>
+                                    <div class="col-sm-6 col-xl-3">
+                                        <label class="pay-choice w-100 mb-0">
+                                            <input type="radio" name="paymentPreference" value="Advance – Cash at counter" onchange="toggleWalkInAdvance()" />
+                                            <span class="pay-choice-body">
+                                                <span class="pay-choice-icon"><i class="bi bi-shop"></i></span>
+                                                <span class="pay-choice-text">
+                                                    <span class="pay-choice-title">Cash at counter</span>
+                                                    <span class="pay-choice-note">Pay first</span>
+                                                </span>
+                                                <i class="bi bi-check-circle-fill pay-choice-check"></i>
+                                            </span>
+                                        </label>
+                                    </div>
+                                </div>
                             </div>
 
                             <div class="col-12 d-none" id="walkInAdvanceFields">
@@ -713,11 +898,24 @@
         return valid;
     }
 
+    function walkInPaymentValue() {
+        const checked = document.querySelector('#walkInPaymentChoices input[name="paymentPreference"]:checked');
+        return checked ? checked.value : 'Pay after repair';
+    }
+
+    function refreshWalkInPayChoices() {
+        document.querySelectorAll('#walkInPaymentChoices .pay-choice').forEach(function (el) {
+            const input = el.querySelector('input');
+            el.classList.toggle('is-selected', !!input && input.checked);
+        });
+    }
+
     function toggleWalkInAdvance() {
-        const pref = document.getElementById('walkInPaymentPreference');
         const box = document.getElementById('walkInAdvanceFields');
-        if (!pref || !box) return;
-        const digital = pref.value.indexOf('GCash') >= 0 || pref.value.indexOf('Bank') >= 0;
+        refreshWalkInPayChoices();
+        if (!box) return;
+        const prefValue = walkInPaymentValue();
+        const digital = prefValue.indexOf('GCash') >= 0 || prefValue.indexOf('Bank') >= 0;
         box.classList.toggle('d-none', !digital);
         if (!digital) {
             const amount = document.getElementById('walkInAdvanceAmount');
@@ -758,10 +956,9 @@
         }
         walkInService.classList.remove('is-invalid');
 
-        const pref = document.getElementById('walkInPaymentPreference');
         const amountInput = document.getElementById('walkInAdvanceAmount');
         const refInput = document.getElementById('walkInAdvanceRef');
-        const prefValue = pref ? pref.value : '';
+        const prefValue = walkInPaymentValue();
         const isDigital = prefValue.indexOf('GCash') >= 0 || prefValue.indexOf('Bank') >= 0;
         const amount = amountInput ? parseFloat(amountInput.value) : 0;
 
@@ -789,10 +986,11 @@
         fillDatalist(listId, walkInDevices.filter(d => d.type === type).map(d => d.name));
     });
     refreshWalkInServiceOptions();
+    refreshWalkInPayChoices();
 
     document.addEventListener('DOMContentLoaded', () => {
         const initialStaffTab = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(ViewData["InitialStaffTab"]?.ToString() ?? "tickets"));
-        const tabTargets = { tickets: '#ticketsPane', walkin: '#walkInPane', catalog: '#catalogPane', accounts: '#accountsPane' };
+        const tabTargets = { tickets: '#ticketsPane', intake: '#intakePane', walkin: '#walkInPane', catalog: '#catalogPane', accounts: '#accountsPane' };
         const target = tabTargets[initialStaffTab];
         if (target) {
             const tabButton = document.querySelector('[data-bs-target="' + target + '"]');

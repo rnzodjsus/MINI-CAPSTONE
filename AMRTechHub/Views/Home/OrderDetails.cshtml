@@ -56,6 +56,12 @@
         _ => "text-bg-secondary"
     };
 
+    bool canReview = Model.IsOwner && ticket.Status == "Completed" && Model.Review == null;
+    string channelLabel = ticket.IsWalkIn ? "Walk-in at counter" : "Booked online";
+    string channelBadge = ticket.IsWalkIn
+        ? "bg-warning-subtle text-warning-emphasis border border-warning-subtle"
+        : "bg-primary-subtle text-primary-emphasis border border-primary-subtle";
+
     int warrantyDays = Model.Service?.WarrantyDays ?? 90;
     Model.StageTimes.TryGetValue("Completed", out var releasedAt);
     DateTime warrantyStart = releasedAt ?? ticket.UpdatedAt;
@@ -74,6 +80,14 @@
         <h2 class="fw-800 mb-1 mt-1">Order Details</h2>
         <div class="text-muted small">
             Order <strong class="text-dark">@ticket.TicketCode</strong> &bull; placed @ticket.CreatedAt.ToString("MMM dd, yyyy hh:mm tt")
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+            <span class="badge rounded-pill @channelBadge">
+                <i class="bi @(ticket.IsWalkIn ? "bi-person-walking" : "bi-globe2") me-1"></i>@channelLabel
+            </span>
+            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-muted" onclick="copyOrderCode()">
+                <i class="bi bi-clipboard me-1"></i><span id="copyOrderLabel">Copy order no.</span>
+            </button>
         </div>
     </div>
     <div class="d-flex flex-wrap gap-2">
@@ -227,6 +241,62 @@
                 </div>
             }
         </div>
+
+        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mt-4">
+            <h6 class="fw-800 mb-3"><i class="bi bi-star-half me-1" style="color:#0F5C54;"></i>Rate this repair</h6>
+            @if (Model.Review != null)
+            {
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <span class="text-warning fs-5" style="letter-spacing:.1em;">
+                        @for (int i = 1; i <= 5; i++)
+                        {
+                            <i class="bi @(i <= Model.Review.Rating ? "bi-star-fill" : "bi-star")"></i>
+                        }
+                    </span>
+                    <span class="fw-bold">@Model.Review.Rating/5</span>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(Model.Review.Comment))
+                {
+                    <p class="small text-dark mb-1">&ldquo;@Model.Review.Comment&rdquo;</p>
+                }
+                <div class="text-muted" style="font-size:0.72rem;">
+                    @Model.Review.CustomerName &bull; @Model.Review.CreatedAt.ToString("MMM dd, yyyy")
+                </div>
+            }
+            else if (canReview)
+            {
+                <p class="text-muted small">How was the repair? Your rating helps other customers.</p>
+                <form asp-action="SubmitReview" method="post">
+                    <input type="hidden" name="ticketCode" value="@ticket.TicketCode" />
+                    <div class="d-flex flex-row-reverse justify-content-end gap-1 mb-2">
+                        @for (int star = 5; star >= 1; star--)
+                        {
+                            <input type="radio" class="btn-check" name="rating" id="rating-@star" value="@star" required />
+                            <label class="btn btn-sm btn-outline-warning border-0 px-1 py-0" for="rating-@star" style="font-size:1.5rem;">
+                                <i class="bi bi-star-fill"></i>
+                            </label>
+                        }
+                    </div>
+                    <textarea name="comment" class="form-control form-control-sm mb-2" rows="2" maxlength="500"
+                              placeholder="Tell us about the repair (optional)"></textarea>
+                    <button type="submit" class="btn btn-brand btn-sm rounded-pill px-3 fw-semibold">
+                        <i class="bi bi-send me-1"></i>Submit review
+                    </button>
+                </form>
+            }
+            else if (ticket.Status == "Completed")
+            {
+                <p class="text-muted small mb-0">The customer has not rated this repair yet.</p>
+            }
+            else if (ticket.Status == "Cancelled")
+            {
+                <p class="text-muted small mb-0">This order was cancelled, so it cannot be rated.</p>
+            }
+            else
+            {
+                <p class="text-muted small mb-0">You can rate this repair once it is completed and released.</p>
+            }
+        </div>
     </div>
 
     <div class="col-lg-4">
@@ -287,6 +357,12 @@
                 <div class="small text-muted">Preferred schedule</div>
                 <div class="fw-semibold text-dark mb-2">@ticket.PreferredDate @ticket.PreferredTime</div>
             }
+            <div class="small text-muted">Order channel</div>
+            <div class="mb-2">
+                <span class="badge rounded-pill @channelBadge">
+                    <i class="bi @(ticket.IsWalkIn ? "bi-person-walking" : "bi-globe2") me-1"></i>@channelLabel
+                </span>
+            </div>
             <div class="p-3 rounded-3 border text-center mt-2" style="background:#F8FAFC;">
                 <div class="text-muted" style="font-size:0.7rem;">CLAIM CODE</div>
                 <div class="fs-5 fw-800" style="letter-spacing:.08em;color:#0F5C54;">@ticket.TicketCode</div>
@@ -348,14 +424,51 @@
                     <i class="bi bi-chat-dots me-1"></i> Chat with Support
                 </a>
             }
+            @if (Model.IsOwner && ticket.Status == "Completed")
+            {
+                <a asp-action="Index" class="btn btn-outline-dark rounded-3 fw-semibold">
+                    <i class="bi bi-arrow-repeat me-1"></i> Book another repair
+                </a>
+            }
             @if (Model.IsOwner && ticket.Status == "Booked")
             {
-                <form asp-action="CancelTicket" method="post" onsubmit="return confirm('Cancel this repair booking?');">
-                    <input type="hidden" name="ticketId" value="@ticket.TicketId" />
-                    <input type="hidden" name="ticketCode" value="@ticket.TicketCode" />
-                    <button type="submit" class="btn btn-outline-danger rounded-3 fw-semibold w-100">Cancel Booking</button>
-                </form>
+                <div class="card border border-danger-subtle rounded-3 p-3 mt-1">
+                    <div class="small fw-bold text-danger mb-2"><i class="bi bi-x-octagon me-1"></i>Cancel this order</div>
+                    <form asp-action="CancelTicket" method="post" onsubmit="return confirm('Cancel this repair booking?');">
+                        <input type="hidden" name="ticketId" value="@ticket.TicketId" />
+                        <input type="hidden" name="ticketCode" value="@ticket.TicketCode" />
+                        <input type="hidden" name="returnTo" value="details" />
+                        <label class="form-label small fw-semibold" for="cancelReason">Reason for cancelling</label>
+                        <select name="cancelReason" id="cancelReason" class="form-select form-select-sm mb-2">
+                            <option value="Changed my mind">Changed my mind</option>
+                            <option value="Found another repair shop">Found another repair shop</option>
+                            <option value="Repair cost is too high">Repair cost is too high</option>
+                            <option value="Created a duplicate booking">Created a duplicate booking</option>
+                            <option value="Schedule no longer works for me">Schedule no longer works for me</option>
+                        </select>
+                        <button type="submit" class="btn btn-outline-danger rounded-3 fw-semibold w-100">Cancel Order</button>
+                        <div class="form-text">Cancelling is only possible before diagnostics begin.</div>
+                    </form>
+                </div>
             }
         </div>
     </div>
 </div>
+
+<script>
+    function copyOrderCode() {
+        const code = '@ticket.TicketCode';
+        const done = function () {
+            const label = document.getElementById('copyOrderLabel');
+            if (label) {
+                label.textContent = 'Copied!';
+                setTimeout(function () { label.textContent = 'Copy order no.'; }, 1800);
+            }
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(code).then(done).catch(done);
+        } else {
+            done();
+        }
+    }
+</script>

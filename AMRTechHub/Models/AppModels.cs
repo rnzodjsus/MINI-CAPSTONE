@@ -95,10 +95,24 @@ namespace AMRTechHub.Models
         public decimal CashTendered { get; set; }
         public decimal DigitalPaid { get; set; }
         public DateTime? PaidAt { get; set; }
+        public string IntakeChannel { get; set; } = "Booking";
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
         public decimal TotalPaid => Math.Min(EstimatedTotal, CashTendered + DigitalPaid);
         public decimal RemainingBalance => Math.Max(0m, EstimatedTotal - CashTendered - DigitalPaid);
+        public bool IsWalkIn => string.Equals(IntakeChannel, "Walk-in", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public class OrderReview
+    {
+        public int ReviewId { get; set; }
+        public int TicketId { get; set; }
+        public string TicketCode { get; set; } = string.Empty;
+        public int? UserId { get; set; }
+        public string CustomerName { get; set; } = string.Empty;
+        public int Rating { get; set; }
+        public string? Comment { get; set; }
+        public DateTime CreatedAt { get; set; }
     }
 
     public class AppNotification
@@ -195,6 +209,7 @@ namespace AMRTechHub.Models
         public List<AuditLogEntry> Timeline { get; set; } = new();
         public Dictionary<string, DateTime?> StageTimes { get; set; } = new();
         public RepairServiceItem? Service { get; set; }
+        public OrderReview? Review { get; set; }
         public bool IsStaffViewer { get; set; }
         public bool IsOwner { get; set; }
     }
@@ -213,6 +228,7 @@ namespace AMRTechHub.Models
         public decimal PendingUnpaidAmount { get; set; }
         public string SearchQuery { get; set; } = string.Empty;
         public string StatusFilter { get; set; } = "All";
+        public string ChannelFilter { get; set; } = "All";
         public int CurrentStaffId { get; set; }
         public string StaffName { get; set; } = "Staff";
         public int Page { get; set; } = 1;

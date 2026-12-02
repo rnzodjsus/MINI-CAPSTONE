@@ -578,9 +578,18 @@
 
                 @if (ticket.Status == "Booked")
                 {
-                    <form asp-action="CancelTicket" method="post" onsubmit="return confirm('Cancel this repair booking?');">
+                    <form asp-action="CancelTicket" method="post" onsubmit="return confirm('Cancel this repair booking?');"
+                          class="d-flex flex-wrap align-items-center gap-2">
                         <input type="hidden" name="ticketId" value="@ticket.TicketId" />
                         <input type="hidden" name="ticketCode" value="@ticket.TicketCode" />
+                        <input type="hidden" name="returnTo" value="tracker" />
+                        <select name="cancelReason" class="form-select form-select-sm rounded-pill" style="max-width:240px;" aria-label="Reason for cancelling">
+                            <option value="Changed my mind">Reason: Changed my mind</option>
+                            <option value="Found another repair shop">Reason: Found another shop</option>
+                            <option value="Repair cost is too high">Reason: Cost is too high</option>
+                            <option value="Created a duplicate booking">Reason: Duplicate booking</option>
+                            <option value="Schedule no longer works for me">Reason: Schedule changed</option>
+                        </select>
                         <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">
                             Cancel Booking
                         </button>
