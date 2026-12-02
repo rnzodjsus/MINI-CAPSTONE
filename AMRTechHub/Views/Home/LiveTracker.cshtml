@@ -69,6 +69,18 @@
                                 <span class="badge rounded-pill bg-white text-dark border fw-semibold" style="font-size:0.66rem;">
                                     <i class="bi @DeviceIcon(t.DeviceType) me-1"></i>@DeviceLabel(t.DeviceType)
                                 </span>
+                                @if (t.IsWalkIn)
+                                {
+                                    <span class="badge rounded-pill fw-semibold" style="font-size:0.66rem;background:#FFF1E0;color:#9A4B00;border:1px solid #F0C79A;">
+                                        <i class="bi bi-shop me-1"></i>Walk-in
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="badge rounded-pill fw-semibold" style="font-size:0.66rem;background:#E6F4F1;color:#0F5C54;border:1px solid #BCE3DA;">
+                                        <i class="bi bi-globe2 me-1"></i>Booking
+                                    </span>
+                                }
                                 @if (!string.IsNullOrWhiteSpace(ScheduleText(t.PreferredDate, t.PreferredTime)))
                                 {
                                     <span class="badge rounded-pill bg-white text-secondary border fw-medium" style="font-size:0.66rem;">
@@ -110,6 +122,18 @@
                             <span class="badge rounded-pill bg-white text-dark border fw-semibold px-3 py-2">
                                 <i class="bi @DeviceIcon(ticket.DeviceType) me-1"></i>@DeviceLabel(ticket.DeviceType)
                             </span>
+                            @if (ticket.IsWalkIn)
+                            {
+                                <span class="badge rounded-pill px-3 py-2 fw-semibold" style="background:#FFF1E0;color:#9A4B00;border:1px solid #F0C79A;">
+                                    <i class="bi bi-shop me-1"></i>Walk-in
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="badge rounded-pill px-3 py-2 fw-semibold" style="background:#E6F4F1;color:#0F5C54;border:1px solid #BCE3DA;">
+                                    <i class="bi bi-globe2 me-1"></i>Booking
+                                </span>
+                            }
                             @if (!string.IsNullOrWhiteSpace(ScheduleText(ticket.PreferredDate, ticket.PreferredTime)))
                             {
                                 <span class="badge rounded-pill px-3 py-2 fw-semibold" style="background:#E6F4F1;color:#0F5C54;">
