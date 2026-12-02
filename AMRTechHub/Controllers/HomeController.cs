@@ -1396,7 +1396,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
 
         // ==================== STAFF WORKSPACE, ACCOUNTS & CATALOG CRUD ====================
         [HttpGet]
-        public IActionResult StaffInbox(string? search, string? statusFilter, string? channel, string? tab, int page = 1)
+        public IActionResult StaffInbox(string? search, string? statusFilter, string? channel, string? deviceType, string? tab, int page = 1)
         {
             string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
             if (!IsStaffOrAdmin(role))
@@ -1409,14 +1409,15 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             {
                 const int pageSize = 20;
                 string channelFilter = channel == "Walk-in" || channel == "Booking" ? channel : "All";
+                string deviceFilter = deviceType == "Phone" || deviceType == "Laptop" || deviceType == "Computer" ? deviceType : "All";
                 ViewData["InitialStaffTab"] = tab ?? "tickets";
                 var allTickets = _db.GetTickets();
-                var paged = _db.GetTicketsPage(search, statusFilter, page, pageSize, channelFilter);
+                var paged = _db.GetTicketsPage(search, statusFilter, page, pageSize, channelFilter, deviceFilter);
 
                 int totalPages = Math.Max(1, (int)Math.Ceiling(paged.Total / (double)pageSize));
                 int currentPage = Math.Clamp(page, 1, totalPages);
                 if (currentPage != page)
-                    paged = _db.GetTicketsPage(search, statusFilter, currentPage, pageSize, channelFilter);
+                    paged = _db.GetTicketsPage(search, statusFilter, currentPage, pageSize, channelFilter, deviceFilter);
 
                 var vm = new StaffInboxViewModel
                 {
@@ -1435,6 +1436,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                     SearchQuery = search ?? string.Empty,
                     StatusFilter = string.IsNullOrWhiteSpace(statusFilter) ? "All" : statusFilter,
                     ChannelFilter = channelFilter,
+                    DeviceTypeFilter = deviceFilter,
                     CurrentStaffId = HttpContext.Session.GetInt32("UserId") ?? 0,
                     StaffName = HttpContext.Session.GetString("UserName") ?? "AMR Staff"
                 };

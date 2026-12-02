@@ -137,7 +137,7 @@ namespace AMRTechHub.Data
             return tickets;
         }
 
-        public (List<RepairTicket> Items, int Total) GetTicketsPage(string? search = null, string? statusFilter = null, int page = 1, int pageSize = 20, string? channel = null)
+        public (List<RepairTicket> Items, int Total) GetTicketsPage(string? search = null, string? statusFilter = null, int page = 1, int pageSize = 20, string? channel = null, string? deviceType = null)
         {
             page = Math.Max(1, page);
             pageSize = Math.Clamp(pageSize, 5, 100);
@@ -158,6 +158,12 @@ namespace AMRTechHub.Data
             {
                 filter.Append(" AND IntakeChannel = @Channel ");
                 parameters.Add(("@Channel", channel));
+            }
+
+            if (!string.IsNullOrWhiteSpace(deviceType) && deviceType != "All")
+            {
+                filter.Append(" AND DeviceType = @DeviceType ");
+                parameters.Add(("@DeviceType", deviceType));
             }
 
             if (!string.IsNullOrWhiteSpace(search))

@@ -12,6 +12,12 @@
     var recentCounter = counterTickets.OrderByDescending(t => t.CreatedAt).Take(6).ToList();
     decimal onlineValue = onlineTickets.Where(t => t.Status != "Cancelled").Sum(t => t.EstimatedTotal);
     decimal counterValue = counterTickets.Where(t => t.Status != "Cancelled").Sum(t => t.EstimatedTotal);
+    var channelScoped = Model.AllTickets.Where(t => Model.ChannelFilter == "All" ||
+        (Model.ChannelFilter == "Walk-in" ? t.IsWalkIn : !t.IsWalkIn)).ToList();
+    int DeviceCount(string device) => channelScoped.Count(t => t.DeviceType == device);
+    int StatusCount(string status) => channelScoped.Count(t =>
+        t.Status == status && (Model.DeviceTypeFilter == "All" || t.DeviceType == Model.DeviceTypeFilter));
+    int ScopedCount() => channelScoped.Count(t => Model.DeviceTypeFilter == "All" || t.DeviceType == Model.DeviceTypeFilter);
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
@@ -96,24 +102,69 @@
 
 <div class="tab-content">
     <div class="tab-pane fade show active" id="ticketsPane">
-        <div class="d-flex flex-wrap gap-2 mb-3">
-            <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-search="@Model.SearchQuery" asp-route-statusFilter="@Model.StatusFilter"
+        <div class="d-flex flex-wrap gap-2 mb-2">
+            <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-search="@Model.SearchQuery" asp-route-statusFilter="@Model.StatusFilter" asp-route-deviceType="@Model.DeviceTypeFilter"
                class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.ChannelFilter == "All" ? "btn-dark" : "btn-outline-dark")">
                 <i class="bi bi-collection me-1"></i>All sources (@Model.AllTickets.Count)
             </a>
-            <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-search="@Model.SearchQuery" asp-route-statusFilter="@Model.StatusFilter" asp-route-channel="Booking"
+            <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-search="@Model.SearchQuery" asp-route-statusFilter="@Model.StatusFilter" asp-route-deviceType="@Model.DeviceTypeFilter" asp-route-channel="Booking"
                class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.ChannelFilter == "Booking" ? "btn-primary" : "btn-outline-primary")">
                 <i class="bi bi-globe2 me-1"></i>Online bookings (@onlineTickets.Count)
             </a>
-            <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-search="@Model.SearchQuery" asp-route-statusFilter="@Model.StatusFilter" asp-route-channel="Walk-in"
+            <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-search="@Model.SearchQuery" asp-route-statusFilter="@Model.StatusFilter" asp-route-deviceType="@Model.DeviceTypeFilter" asp-route-channel="Walk-in"
                class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.ChannelFilter == "Walk-in" ? "btn-warning text-dark" : "btn-outline-warning text-dark")">
                 <i class="bi bi-person-walking me-1"></i>Walk-in counter (@counterTickets.Count)
+            </a>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mb-2 align-items-center">
+            <span class="small fw-bold text-uppercase me-1" style="color:#0F5C54;letter-spacing:.04em;">Device</span>
+            <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-search="@Model.SearchQuery" asp-route-statusFilter="@Model.StatusFilter" asp-route-channel="@Model.ChannelFilter"
+               class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.DeviceTypeFilter == "All" ? "btn-secondary" : "btn-outline-secondary")">
+                All devices (@channelScoped.Count)
+            </a>
+            <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-search="@Model.SearchQuery" asp-route-statusFilter="@Model.StatusFilter" asp-route-channel="@Model.ChannelFilter" asp-route-deviceType="Phone"
+               class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.DeviceTypeFilter == "Phone" ? "btn-info text-dark" : "btn-outline-info")">
+                <i class="bi bi-phone me-1"></i>Mobile (@DeviceCount("Phone"))
+            </a>
+            <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-search="@Model.SearchQuery" asp-route-statusFilter="@Model.StatusFilter" asp-route-channel="@Model.ChannelFilter" asp-route-deviceType="Laptop"
+               class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.DeviceTypeFilter == "Laptop" ? "btn-success" : "btn-outline-success")">
+                <i class="bi bi-laptop me-1"></i>Laptop (@DeviceCount("Laptop"))
+            </a>
+            <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-search="@Model.SearchQuery" asp-route-statusFilter="@Model.StatusFilter" asp-route-channel="@Model.ChannelFilter" asp-route-deviceType="Computer"
+               class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.DeviceTypeFilter == "Computer" ? "btn-primary" : "btn-outline-primary")">
+                <i class="bi bi-pc-display me-1"></i>Computer (@DeviceCount("Computer"))
+            </a>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+            <span class="small fw-bold text-uppercase me-1" style="color:#0F5C54;letter-spacing:.04em;">Status</span>
+            <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-search="@Model.SearchQuery" asp-route-channel="@Model.ChannelFilter" asp-route-deviceType="@Model.DeviceTypeFilter"
+               class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.StatusFilter == "All" ? "btn-dark" : "btn-outline-dark")">
+                All statuses (@ScopedCount())
+            </a>
+            <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-search="@Model.SearchQuery" asp-route-channel="@Model.ChannelFilter" asp-route-deviceType="@Model.DeviceTypeFilter" asp-route-statusFilter="Diagnostics"
+               class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.StatusFilter == "Diagnostics" ? "btn-dark" : "btn-outline-dark")">
+                <i class="bi bi-clipboard-pulse me-1"></i>Diagnostics (@StatusCount("Diagnostics"))
+            </a>
+            <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-search="@Model.SearchQuery" asp-route-channel="@Model.ChannelFilter" asp-route-deviceType="@Model.DeviceTypeFilter" asp-route-statusFilter="In Repair"
+               class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.StatusFilter == "In Repair" ? "btn-warning text-dark" : "btn-outline-warning text-dark")">
+                <i class="bi bi-tools me-1"></i>In Repair (@StatusCount("In Repair"))
+            </a>
+            <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-search="@Model.SearchQuery" asp-route-channel="@Model.ChannelFilter" asp-route-deviceType="@Model.DeviceTypeFilter" asp-route-statusFilter="Ready for Pickup"
+               class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.StatusFilter == "Ready for Pickup" ? "btn-success" : "btn-outline-success")">
+                <i class="bi bi-bag-check me-1"></i>Ready for Pickup (@StatusCount("Ready for Pickup"))
+            </a>
+            <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-search="@Model.SearchQuery" asp-route-channel="@Model.ChannelFilter" asp-route-deviceType="@Model.DeviceTypeFilter" asp-route-statusFilter="Completed"
+               class="btn btn-sm rounded-pill px-3 fw-semibold @(Model.StatusFilter == "Completed" ? "btn-primary" : "btn-outline-primary")">
+                <i class="bi bi-patch-check me-1"></i>Completed (@StatusCount("Completed"))
             </a>
         </div>
 
         <form asp-action="StaffInbox" method="get" class="card border-0 shadow-sm rounded-4 p-3 mb-4 bg-white">
             <input type="hidden" name="tab" value="tickets" />
             <input type="hidden" name="channel" value="@Model.ChannelFilter" />
+            <input type="hidden" name="deviceType" value="@Model.DeviceTypeFilter" />
             <div class="row g-2 align-items-center">
                 <div class="col-md-6">
                     <input type="text" name="search" class="form-control" value="@Model.SearchQuery"
@@ -141,7 +192,7 @@
                     <div class="col-lg-5 border-end-lg">
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                             <span class="badge bg-dark fs-6">@t.TicketCode</span>
-                            <span class="badge rounded-pill bg-secondary">@t.DeviceType</span>
+                            <span class="badge rounded-pill bg-secondary">@(t.DeviceType == "Phone" ? "Mobile" : t.DeviceType)</span>
                             <span class="badge rounded-pill @(t.IsWalkIn ? "bg-warning-subtle text-warning-emphasis border border-warning-subtle" : "bg-primary-subtle text-primary-emphasis border border-primary-subtle")">
                                 <i class="bi @(t.IsWalkIn ? "bi-person-walking" : "bi-globe2") me-1"></i>@(t.IsWalkIn ? "Walk-in" : "Online booking")
                             </span>
@@ -288,11 +339,11 @@
             <nav class="d-flex justify-content-between align-items-center mt-3" aria-label="Ticket pages">
                 <a class="btn btn-sm btn-outline-dark rounded-pill px-3 @(Model.Page <= 1 ? "disabled" : "")"
                    asp-action="StaffInbox" asp-route-search="@Model.SearchQuery" asp-route-statusFilter="@Model.StatusFilter"
-                   asp-route-channel="@Model.ChannelFilter" asp-route-tab="tickets" asp-route-page="@(Model.Page - 1)">Previous</a>
+                   asp-route-channel="@Model.ChannelFilter" asp-route-deviceType="@Model.DeviceTypeFilter" asp-route-tab="tickets" asp-route-page="@(Model.Page - 1)">Previous</a>
                 <span class="small text-muted">Page @Model.Page of @Model.TotalPages &bull; @Model.FilteredTotal ticket(s)</span>
                 <a class="btn btn-sm btn-outline-dark rounded-pill px-3 @(Model.Page >= Model.TotalPages ? "disabled" : "")"
                    asp-action="StaffInbox" asp-route-search="@Model.SearchQuery" asp-route-statusFilter="@Model.StatusFilter"
-                   asp-route-channel="@Model.ChannelFilter" asp-route-tab="tickets" asp-route-page="@(Model.Page + 1)">Next</a>
+                   asp-route-channel="@Model.ChannelFilter" asp-route-deviceType="@Model.DeviceTypeFilter" asp-route-tab="tickets" asp-route-page="@(Model.Page + 1)">Next</a>
             </nav>
         }
     </div>

@@ -238,6 +238,7 @@ namespace AMRTechHub.Models
         public string SearchQuery { get; set; } = string.Empty;
         public string StatusFilter { get; set; } = "All";
         public string ChannelFilter { get; set; } = "All";
+        public string DeviceTypeFilter { get; set; } = "All";
         public int CurrentStaffId { get; set; }
         public string StaffName { get; set; } = "Staff";
         public int Page { get; set; } = 1;
