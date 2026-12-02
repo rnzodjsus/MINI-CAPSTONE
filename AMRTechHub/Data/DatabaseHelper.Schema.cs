@@ -249,6 +249,7 @@ namespace AMRTechHub.Data
             );
 
             ALTER TABLE RepairTickets ADD COLUMN IF NOT EXISTS PaymentPreference varchar(40) NOT NULL DEFAULT 'Pay after repair';
+            ALTER TABLE RepairTickets ADD COLUMN IF NOT EXISTS PayToken varchar(48) NULL;
             ALTER TABLE RepairTickets ADD COLUMN IF NOT EXISTS IntakeChannel varchar(20) NOT NULL DEFAULT 'Booking';
             UPDATE RepairTickets SET IntakeChannel = 'Walk-in'
                 WHERE IntakeChannel = 'Booking' AND TechnicianNotes LIKE 'Walk-in intake%';

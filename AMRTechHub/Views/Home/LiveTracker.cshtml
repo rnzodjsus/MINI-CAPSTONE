@@ -197,6 +197,21 @@
                         }
                         else if (ticket.PaymentStatus != "Paid")
                         {
+                            @if (ticket.PaymentPreference.Contains("GCash"))
+                            {
+                                <div class="d-flex flex-wrap align-items-center gap-3 p-3 rounded-3 bg-white border mb-3">
+                                    <div class="text-center">
+                                        <img src="@Url.Action("PaymentQr", new { ticketCode = ticket.TicketCode })" width="118" height="118"
+                                             alt="AMR GCash scan-to-pay QR code" class="rounded-2 border" />
+                                        <div class="fw-bold text-uppercase mt-1" style="font-size:0.63rem;color:#0F5C54;letter-spacing:.06em;">Scan to pay</div>
+                                    </div>
+                                    <div class="small flex-grow-1" style="min-width:200px;">
+                                        <div class="fw-800 text-dark mb-1"><i class="bi bi-phone me-1"></i>Scan this custom AMR QR with your phone</div>
+                                        <div class="text-muted">Open your phone camera or GCash, scan the code, then enter how much you want to pay and confirm. The amount is posted to this ticket immediately — numbers only.</div>
+                                    </div>
+                                </div>
+                            }
+                            <div class="small fw-bold text-uppercase mb-2" style="color:#0F5C54;letter-spacing:.04em;">Or record a transfer manually</div>
                             <form asp-action="SubmitAdvancePayment" method="post" class="row g-2 align-items-end">
                                 <input type="hidden" name="ticketCode" value="@ticket.TicketCode" />
                                 <div class="col-md-3">
@@ -397,6 +412,26 @@
                                             <span>Transfer the <strong>remaining settlement of ₱@remainingBalance.ToString("N2")</strong>.</span>
                                         }
                                     </div>
+                                    <div class="d-flex flex-wrap gap-3 align-items-center p-2 p-sm-3 rounded-3 bg-white border mb-3">
+                                        <div class="text-center">
+                                            <img src="@Url.Action("PaymentQr", new { ticketCode = ticket.TicketCode })" width="142" height="142"
+                                                 alt="AMR GCash scan-to-pay QR code" class="rounded-2 border" />
+                                            <div class="fw-bold text-uppercase mt-1" style="font-size:0.63rem; color:#0F5C54; letter-spacing:.06em;">SCAN TO PAY</div>
+                                        </div>
+                                        <div class="small flex-grow-1" style="min-width:200px;">
+                                            <div class="fw-800 text-dark mb-1"><i class="bi bi-phone me-1"></i>Pay from your phone in seconds</div>
+                                            <ol class="text-muted ps-3 mb-2" style="font-size:0.78rem;">
+                                                <li>Scan this custom AMR QR with your phone camera.</li>
+                                                <li>Type how much you need to pay (numbers only), then confirm.</li>
+                                                <li>The payment posts to <strong>@ticket.TicketCode</strong> automatically — refresh this page to see the updated balance.</li>
+                                            </ol>
+                                            <div class="text-muted" style="font-size:0.72rem;">
+                                                <i class="bi bi-shield-lock me-1"></i>Each QR is unique to this repair order and cannot be reused for another ticket.
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="small fw-bold text-uppercase mb-2" style="color:#0F5C54;letter-spacing:.04em;">Or record a manual transfer</div>
                                     <div class="row g-2 mb-3">
                                         <div class="col-sm-6">
                                             <label class="form-label small fw-semibold mb-1">Amount to Transfer (₱) *</label>
@@ -410,13 +445,7 @@
                                     </div>
 
                                     <div class="row g-3 align-items-center mb-2">
-                                        <div class="col-sm-4 text-center">
-                                            <div class="bg-white border rounded-3 p-2 d-inline-block shadow-sm">
-                                                <i class="bi bi-qr-code" style="font-size:4.2rem; color:#0F5C54; line-height:1;"></i>
-                                                <div class="fw-bold" style="font-size:0.68rem; color:#0F5C54;">SCAN TO PAY</div>
-                                            </div>
-                                        </div>
-                                        <div class="col-sm-8">
+                                        <div class="col-12">
                                             <div class="p-2 px-3 rounded-3 bg-white border mb-2 small">
                                                 <div class="text-muted" style="font-size:0.72rem;">AMR Tech Hub Official Merchant</div>
                                                 <div class="fw-bold text-dark">GCash / Maya: 0917-555-0199</div>
@@ -510,6 +539,25 @@
                                             <span class="badge bg-white text-dark border">BancNet</span>
                                         </div>
                                     </div>
+
+                                    <div class="amr-card-preview mb-3" aria-hidden="true">
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <i class="bi bi-credit-card-2-front"></i>
+                                            <span id="cardPreviewBrand" class="fw-bold" style="letter-spacing:.08em;font-size:.7rem;">DEBIT</span>
+                                        </div>
+                                        <div class="amr-card-number" id="cardPreviewNumber">•••• •••• •••• ••••</div>
+                                        <div class="d-flex justify-content-between align-items-end">
+                                            <div>
+                                                <div class="amr-card-label">Cardholder</div>
+                                                <div class="amr-card-value" id="cardPreviewName">YOUR NAME</div>
+                                            </div>
+                                            <div class="text-end">
+                                                <div class="amr-card-label">Expires</div>
+                                                <div class="amr-card-value" id="cardPreviewExpiry">MM/YY</div>
+                                            </div>
+                                        </div>
+                                    </div>
+
                                     <div class="mb-3">
                                         <label class="form-label small fw-semibold mb-1">Amount to Charge (₱) *</label>
                                         <input type="number" step="0.01" min="0.01" max="@remainingBalance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
@@ -522,24 +570,42 @@
                                         <div class="col-12">
                                             <label class="form-label small fw-semibold mb-1">Cardholder Name *</label>
                                             <input type="text" id="debitNameInput" class="form-control form-control-sm bg-white"
-                                                   placeholder="e.g., ALEX RIVERA"
-                                                   oninput="validateCardholderName(this)" />
+                                                   placeholder="e.g., ALEX RIVERA" autocomplete="cc-name"
+                                                   oninput="onDebitNameInput(this)" />
                                         </div>
                                         <div class="col-12">
                                             <label class="form-label small fw-semibold mb-1">Debit Card Number *</label>
                                             <input type="text" id="debitNumberInput" inputmode="numeric" maxlength="19" class="form-control form-control-sm bg-white"
-                                                   placeholder="0000 0000 0000 0000" oninput="formatCardNumber(this)" />
+                                                   placeholder="0000 0000 0000 0000" autocomplete="cc-number" oninput="formatCardNumber(this)" />
+                                            <div id="debitNumberError" class="text-danger fw-semibold mt-1 d-none" style="font-size:0.73rem;">
+                                                <i class="bi bi-exclamation-circle-fill me-1"></i>Card number failed the checksum. Re-check the digits.
+                                            </div>
                                         </div>
                                         <div class="col-6">
                                             <label class="form-label small fw-semibold mb-1">Expiry (MM/YY) *</label>
                                             <input type="text" id="debitExpiryInput" inputmode="numeric" maxlength="5" class="form-control form-control-sm bg-white"
-                                                   placeholder="08/29" oninput="formatExpiry(this)" />
+                                                   placeholder="08/29" autocomplete="cc-exp" oninput="formatExpiry(this)" />
                                         </div>
                                         <div class="col-6">
                                             <label class="form-label small fw-semibold mb-1">CVV / PIN Code *</label>
                                             <input type="password" id="debitCvvInput" inputmode="numeric" maxlength="4" class="form-control form-control-sm bg-white"
-                                                   placeholder="•••" oninput="this.value = this.value.replace(/\D/g, '').substring(0, 4)" />
+                                                   placeholder="•••" autocomplete="cc-csc" oninput="this.value = this.value.replace(/\D/g, '').substring(0, 4)" />
                                         </div>
+                                    </div>
+                                    <div class="small text-muted mt-3">
+                                        <i class="bi bi-lock-fill me-1"></i>Secured by AMR PayShield — the card is authorized for this exact amount only, and card details are never stored.
+                                    </div>
+
+                                    <input type="hidden" name="cardNumber" id="debitCardNumberHidden" />
+                                    <input type="hidden" name="cardExpiry" id="debitExpiryHidden" />
+                                    <input type="hidden" name="cardCvv" id="debitCvvHidden" />
+                                </div>
+
+                                <div id="paymentProcessingOverlay" class="pay-processing d-none" role="status" aria-live="polite">
+                                    <div class="pay-processing-box text-center">
+                                        <div class="spinner-border" style="color:#0F5C54;width:2.6rem;height:2.6rem;" role="status" aria-hidden="true"></div>
+                                        <div class="fw-bold mt-3" id="processingStatus">Connecting to your bank…</div>
+                                        <div class="text-muted small mt-1">Please keep this page open. Do not close or refresh.</div>
                                     </div>
                                 </div>
 
@@ -697,6 +763,28 @@
         return valid;
     }
 
+    function onDebitNameInput(input) {
+        validateCardholderName(input);
+        const preview = document.getElementById('cardPreviewName');
+        if (preview) preview.textContent = input.value.trim().toUpperCase() || 'YOUR NAME';
+    }
+
+    function luhnValid(digits) {
+        let sum = 0;
+        let doubleDigit = false;
+        for (let i = digits.length - 1; i >= 0; i--) {
+            let digit = Number(digits[i]);
+            if (Number.isNaN(digit)) return false;
+            if (doubleDigit) {
+                digit *= 2;
+                if (digit > 9) digit -= 9;
+            }
+            sum += digit;
+            doubleDigit = !doubleDigit;
+        }
+        return digits.length > 0 && sum % 10 === 0;
+    }
+
     function validateEwalletRefInput(input) {
         const errBox = document.getElementById('ewalletRefError');
         const raw = input.value;
@@ -720,6 +808,25 @@
     function formatCardNumber(input) {
         let digits = input.value.replace(/\D/g, '').substring(0, 16);
         input.value = digits.replace(/(.{4})/g, '$1 ').trim();
+
+        const preview = document.getElementById('cardPreviewNumber');
+        if (preview) {
+            const padded = (digits + '0000000000000000').substring(0, 16);
+            preview.textContent = padded.replace(/(.{4})/g, '$1 ').trim();
+        }
+        const brand = document.getElementById('cardPreviewBrand');
+        if (brand) {
+            if (/^4/.test(digits)) brand.textContent = 'VISA';
+            else if (/^5[1-5]/.test(digits)) brand.textContent = 'MASTERCARD';
+            else if (/^6/.test(digits)) brand.textContent = 'BANCNET';
+            else brand.textContent = 'DEBIT';
+        }
+
+        const errorBox = document.getElementById('debitNumberError');
+        const complete = digits.length >= 13;
+        const ok = !complete || luhnValid(digits);
+        input.classList.toggle('is-invalid', !ok);
+        if (errorBox) errorBox.classList.toggle('d-none', ok);
     }
 
     function formatExpiry(input) {
@@ -729,6 +836,27 @@
         } else {
             input.value = digits;
         }
+        const preview = document.getElementById('cardPreviewExpiry');
+        if (preview) preview.textContent = input.value || 'MM/YY';
+    }
+
+    function startCardProcessing() {
+        const overlay = document.getElementById('paymentProcessingOverlay');
+        const status = document.getElementById('processingStatus');
+        if (!overlay) return;
+
+        overlay.classList.remove('d-none');
+        const messages = ['Connecting to your bank…', 'Verifying card details…', 'Authorizing payment…'];
+        let index = 0;
+        const timer = setInterval(function () {
+            index++;
+            if (index < messages.length) {
+                if (status) status.textContent = messages[index];
+            } else {
+                clearInterval(timer);
+                document.getElementById('checkoutPaymentForm').submit();
+            }
+        }, 800);
     }
 
     function buildPaymentReference() {
@@ -819,24 +947,59 @@
                 alert('Enter a debit amount no greater than the remaining balance of ' + remainingPesoFormatted + '.');
                 return false;
             }
-            const name = document.getElementById('debitNameInput').value.trim();
+            const nameInput = document.getElementById('debitNameInput');
+            const name = nameInput.value.trim();
             const digits = document.getElementById('debitNumberInput').value.replace(/\s+/g, '');
             const exp = document.getElementById('debitExpiryInput').value.trim();
             const cvv = document.getElementById('debitCvvInput').value.trim();
 
-            if (!name || !validateCardholderName(document.getElementById('debitNameInput')) || digits.length < 13 || digits.length > 16 || exp.length !== 5 || cvv.length < 3) {
-                alert('Please enter valid Debit Card details. Cardholder Name accepts letters and spaces only.');
+            if (!name || !validateCardholderName(nameInput)) {
+                alert('Name Exception: Cardholder Name may contain letters and spaces only.');
+                nameInput.focus();
                 return false;
             }
-            const month = parseInt(exp.substring(0, 2), 10);
-            if (isNaN(month) || month < 1 || month > 12) {
-                alert('Invalid card expiry month. Use MM/YY format (01–12).');
+            if (digits.length < 13 || digits.length > 16) {
+                alert('Debit Card Number must contain 13 to 16 digits (numbers only).');
+                document.getElementById('debitNumberInput').focus();
                 return false;
             }
+            if (!luhnValid(digits)) {
+                document.getElementById('debitNumberInput').classList.add('is-invalid');
+                const numberError = document.getElementById('debitNumberError');
+                if (numberError) numberError.classList.remove('d-none');
+                alert('Card number failed the bank checksum. Re-check the 16 digits on your card and try again.');
+                document.getElementById('debitNumberInput').focus();
+                return false;
+            }
+            const expiryDigits = exp.replace(/\D/g, '');
+            const month = parseInt(expiryDigits.substring(0, 2), 10);
+            const year = 2000 + parseInt(expiryDigits.substring(2), 10);
+            const now = new Date();
+            if (expiryDigits.length !== 4 || isNaN(month) || month < 1 || month > 12) {
+                alert('Invalid card expiry. Use MM/YY format (01–12).');
+                document.getElementById('debitExpiryInput').focus();
+                return false;
+            }
+            if (year < now.getFullYear() || (year === now.getFullYear() && month < now.getMonth() + 1)) {
+                alert('This debit card has expired. Please enter the expiry date printed on an active card.');
+                document.getElementById('debitExpiryInput').focus();
+                return false;
+            }
+            if (!/^\d{3,4}$/.test(cvv)) {
+                alert('Invalid CVV/PIN: enter the 3–4 digit security code (numbers only).');
+                document.getElementById('debitCvvInput').focus();
+                return false;
+            }
+
             const last4 = digits.slice(-4);
             document.getElementById('debitCardholderNameHidden').value = name;
+            document.getElementById('debitCardNumberHidden').value = digits;
+            document.getElementById('debitExpiryHidden').value = exp;
+            document.getElementById('debitCvvHidden').value = cvv;
+            document.getElementById('debitNumberInput').classList.remove('is-invalid');
             out.value = `Debit Card •••• ${last4} (${name})`;
-            return true;
+            startCardProcessing();
+            return false;
         }
 
         return true;

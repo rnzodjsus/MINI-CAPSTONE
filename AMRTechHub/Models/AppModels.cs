@@ -174,6 +174,16 @@ namespace AMRTechHub.Models
         public List<ChatMessage> Messages { get; set; } = new();
     }
 
+    public class QrPayViewModel
+    {
+        public string Token { get; set; } = string.Empty;
+        public RepairTicket? Ticket { get; set; }
+        public decimal? PaidAmount { get; set; }
+        public string? PaymentReference { get; set; }
+        public string? Error { get; set; }
+        public bool IsSettled => Ticket == null || Ticket.PaymentStatus == "Paid" || Ticket.RemainingBalance <= 0;
+    }
+
     public class NotificationCenterViewModel
     {
         public List<AppNotification> Notifications { get; set; } = new();

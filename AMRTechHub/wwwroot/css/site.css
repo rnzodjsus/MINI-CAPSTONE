@@ -773,8 +773,13 @@ a {
 }
 
 /* ===================== Payment chooser cards ===================== */
+.pay-choice-grid { display: grid; gap: 0.5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 992px) { .pay-choice-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .pay-choice {
-    display: block;
+    display: flex;
+    align-items: center;
+    height: 100%;
+    min-height: 54px;
     position: relative;
     cursor: pointer;
     border: 1px solid #DCE7E2;
@@ -786,17 +791,51 @@ a {
 .pay-choice:hover { border-color: #9FD3C4; background: #F6FBFA; }
 .pay-choice:focus-within { outline: 2px solid rgba(15, 92, 84, 0.35); outline-offset: 2px; }
 .pay-choice input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
-.pay-choice-body { display: flex; align-items: center; gap: 0.6rem; }
+.pay-choice-body { display: flex; align-items: center; gap: 0.5rem; flex: 1; min-width: 0; }
 .pay-choice-icon {
     width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
     display: inline-flex; align-items: center; justify-content: center;
     background: #EAF6F2; color: #0F5C54; font-size: 1rem;
     transition: background .15s ease, color .15s ease;
 }
-.pay-choice-text { display: flex; flex-direction: column; min-width: 0; }
-.pay-choice-title { font-weight: 700; font-size: 0.82rem; color: #0F172A; line-height: 1.15; }
-.pay-choice-note { font-size: 0.68rem; color: #64748B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pay-choice-text { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.pay-choice-title { font-weight: 700; font-size: 0.82rem; color: #0F172A; line-height: 1.2; white-space: normal; word-break: normal; overflow-wrap: break-word; }
 .pay-choice.is-selected { border-color: #0F5C54; background: #F4FBF9; box-shadow: 0 0 0 2px rgba(15, 92, 84, 0.14); }
 .pay-choice.is-selected .pay-choice-icon { background: #0F5C54; color: #fff; }
-.pay-choice .pay-choice-check { margin-left: auto; color: #0F5C54; opacity: 0; transition: opacity .15s ease; }
+.pay-choice .pay-choice-check { margin-left: auto; color: #0F5C54; opacity: 0; transition: opacity .15s ease; flex-shrink: 0; }
 .pay-choice.is-selected .pay-choice-check { opacity: 1; }
+
+/* ===================== Debit card preview & authorization overlay ===================== */
+.amr-card-preview {
+    border-radius: 16px;
+    padding: 1rem 1.1rem;
+    color: #fff;
+    background: linear-gradient(135deg, #0B3B32 0%, #0F5C54 55%, #177A6B 100%);
+    box-shadow: 0 10px 24px rgba(11, 59, 50, 0.28);
+    letter-spacing: .02em;
+}
+.amr-card-preview > .d-flex:first-child i { font-size: 1.4rem; opacity: .9; }
+.amr-card-number { font-size: 1.15rem; font-weight: 700; letter-spacing: .1em; margin: .85rem 0 1rem; font-variant-numeric: tabular-nums; }
+.amr-card-label { font-size: 0.6rem; text-transform: uppercase; letter-spacing: .08em; opacity: .72; }
+.amr-card-value { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.pay-processing {
+    position: fixed;
+    inset: 0;
+    z-index: 1080;
+    background: rgba(9, 40, 34, 0.55);
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+}
+.pay-processing-box {
+    background: #fff;
+    border-radius: 20px;
+    padding: 2rem 1.6rem;
+    width: 100%;
+    max-width: 330px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+}

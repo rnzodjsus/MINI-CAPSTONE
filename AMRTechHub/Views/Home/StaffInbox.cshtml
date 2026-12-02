@@ -448,59 +448,47 @@
 
                             <div class="col-12">
                                 <label class="form-label fw-semibold small d-block">Payment Preference</label>
-                                <div class="row g-2" id="walkInPaymentChoices">
-                                    <div class="col-sm-6 col-xl-3">
-                                        <label class="pay-choice w-100 mb-0">
-                                            <input type="radio" name="paymentPreference" value="Pay after repair" checked onchange="toggleWalkInAdvance()" />
-                                            <span class="pay-choice-body">
-                                                <span class="pay-choice-icon"><i class="bi bi-cash-coin"></i></span>
-                                                <span class="pay-choice-text">
-                                                    <span class="pay-choice-title">Pay at pickup</span>
-                                                    <span class="pay-choice-note">Standard</span>
-                                                </span>
-                                                <i class="bi bi-check-circle-fill pay-choice-check"></i>
+                                <div class="pay-choice-grid" id="walkInPaymentChoices">
+                                    <label class="pay-choice">
+                                        <input type="radio" name="paymentPreference" value="Pay after repair" checked onchange="toggleWalkInAdvance()" />
+                                        <span class="pay-choice-body">
+                                            <span class="pay-choice-icon"><i class="bi bi-cash-coin"></i></span>
+                                            <span class="pay-choice-text">
+                                                <span class="pay-choice-title">Pay at pickup</span>
                                             </span>
-                                        </label>
-                                    </div>
-                                    <div class="col-sm-6 col-xl-3">
-                                        <label class="pay-choice w-100 mb-0">
-                                            <input type="radio" name="paymentPreference" value="Advance – GCash" onchange="toggleWalkInAdvance()" />
-                                            <span class="pay-choice-body">
-                                                <span class="pay-choice-icon"><i class="bi bi-phone"></i></span>
-                                                <span class="pay-choice-text">
-                                                    <span class="pay-choice-title">GCash</span>
-                                                    <span class="pay-choice-note">Pay first</span>
-                                                </span>
-                                                <i class="bi bi-check-circle-fill pay-choice-check"></i>
+                                            <i class="bi bi-check-circle-fill pay-choice-check"></i>
+                                        </span>
+                                    </label>
+                                    <label class="pay-choice">
+                                        <input type="radio" name="paymentPreference" value="Advance – GCash" onchange="toggleWalkInAdvance()" />
+                                        <span class="pay-choice-body">
+                                            <span class="pay-choice-icon"><i class="bi bi-phone"></i></span>
+                                            <span class="pay-choice-text">
+                                                <span class="pay-choice-title">GCash</span>
                                             </span>
-                                        </label>
-                                    </div>
-                                    <div class="col-sm-6 col-xl-3">
-                                        <label class="pay-choice w-100 mb-0">
-                                            <input type="radio" name="paymentPreference" value="Advance – Bank Transfer" onchange="toggleWalkInAdvance()" />
-                                            <span class="pay-choice-body">
-                                                <span class="pay-choice-icon"><i class="bi bi-bank"></i></span>
-                                                <span class="pay-choice-text">
-                                                    <span class="pay-choice-title">Bank transfer</span>
-                                                    <span class="pay-choice-note">Pay first</span>
-                                                </span>
-                                                <i class="bi bi-check-circle-fill pay-choice-check"></i>
+                                            <i class="bi bi-check-circle-fill pay-choice-check"></i>
+                                        </span>
+                                    </label>
+                                    <label class="pay-choice">
+                                        <input type="radio" name="paymentPreference" value="Advance – Bank Transfer" onchange="toggleWalkInAdvance()" />
+                                        <span class="pay-choice-body">
+                                            <span class="pay-choice-icon"><i class="bi bi-bank"></i></span>
+                                            <span class="pay-choice-text">
+                                                <span class="pay-choice-title">Bank transfer</span>
                                             </span>
-                                        </label>
-                                    </div>
-                                    <div class="col-sm-6 col-xl-3">
-                                        <label class="pay-choice w-100 mb-0">
-                                            <input type="radio" name="paymentPreference" value="Advance – Cash at counter" onchange="toggleWalkInAdvance()" />
-                                            <span class="pay-choice-body">
-                                                <span class="pay-choice-icon"><i class="bi bi-shop"></i></span>
-                                                <span class="pay-choice-text">
-                                                    <span class="pay-choice-title">Cash at counter</span>
-                                                    <span class="pay-choice-note">Pay first</span>
-                                                </span>
-                                                <i class="bi bi-check-circle-fill pay-choice-check"></i>
+                                            <i class="bi bi-check-circle-fill pay-choice-check"></i>
+                                        </span>
+                                    </label>
+                                    <label class="pay-choice">
+                                        <input type="radio" name="paymentPreference" value="Advance – Cash at counter" onchange="toggleWalkInAdvance()" />
+                                        <span class="pay-choice-body">
+                                            <span class="pay-choice-icon"><i class="bi bi-shop"></i></span>
+                                            <span class="pay-choice-text">
+                                                <span class="pay-choice-title">Cash at counter</span>
                                             </span>
-                                        </label>
-                                    </div>
+                                            <i class="bi bi-check-circle-fill pay-choice-check"></i>
+                                        </span>
+                                    </label>
                                 </div>
                             </div>
 

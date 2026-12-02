@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Npgsql" Version="8.0.6" />
+    <PackageReference Include="QRCoder" Version="1.5.1" />
   </ItemGroup>
 </Project>

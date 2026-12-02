@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using QRCoder;
 using AMRTechHub.Data;
 using AMRTechHub.Models;
 using AMRTechHub.Services;
@@ -961,7 +963,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
-        public async Task<IActionResult> SubmitPayment(string ticketCode, string paymentMethod, string? paymentReference, decimal? cashAmount, decimal? digitalAmount, string? ewalletRefDigits, string? cardholderName)
+        public async Task<IActionResult> SubmitPayment(string ticketCode, string paymentMethod, string? paymentReference, decimal? cashAmount, decimal? digitalAmount, string? ewalletRefDigits, string? cardholderName, string? cardNumber, string? cardExpiry, string? cardCvv)
         {
             string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
             if (IsStaffOrAdmin(role))
@@ -1070,10 +1072,43 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                     TempData["Error"] = "Please select Cash, E-Wallet, Bank Transfer, or Debit Card.";
                     return RedirectToAction("LiveTracker", new { ticketCode });
                 }
-                if (paymentMethod == "Debit Card" && !DatabaseHelper.IsValidName(cardholderName))
+                if (paymentMethod == "Debit Card")
                 {
-                    TempData["Error"] = "Name Exception: Cardholder Name may contain letters and spaces only. Numbers and symbols are not allowed.";
-                    return RedirectToAction("LiveTracker", new { ticketCode });
+                    if (!DatabaseHelper.IsValidName(cardholderName))
+                    {
+                        TempData["Error"] = "Name Exception: Cardholder Name may contain letters and spaces only. Numbers and symbols are not allowed.";
+                        return RedirectToAction("LiveTracker", new { ticketCode });
+                    }
+
+                    string cardDigits = Regex.Replace(cardNumber ?? string.Empty, @"\D", "");
+                    if (cardDigits.Length < 13 || cardDigits.Length > 19 || !PassesLuhnCheck(cardDigits))
+                    {
+                        TempData["Error"] = "Invalid Debit Card number: re-check the 13–19 digits printed on the card and try again.";
+                        return RedirectToAction("LiveTracker", new { ticketCode });
+                    }
+
+                    string expiry = (cardExpiry ?? string.Empty).Trim();
+                    if (!Regex.IsMatch(expiry, @"^(0[1-9]|1[0-2])/\d{2}$"))
+                    {
+                        TempData["Error"] = "Invalid card expiry: choose the month and year exactly as printed (MM/YY).";
+                        return RedirectToAction("LiveTracker", new { ticketCode });
+                    }
+                    int expiryMonth = int.Parse(expiry[..2], CultureInfo.InvariantCulture);
+                    int expiryYear = 2000 + int.Parse(expiry[3..], CultureInfo.InvariantCulture);
+                    DateTime today = DateTime.Now;
+                    if (expiryYear < today.Year || (expiryYear == today.Year && expiryMonth < today.Month))
+                    {
+                        TempData["Error"] = "This debit card has expired. Please use a card with a future expiry date.";
+                        return RedirectToAction("LiveTracker", new { ticketCode });
+                    }
+
+                    if (!Regex.IsMatch(cardCvv ?? string.Empty, @"^\d{3,4}$"))
+                    {
+                        TempData["Error"] = "Invalid CVV/PIN: enter the 3–4 digit security code shown on the card (numbers only).";
+                        return RedirectToAction("LiveTracker", new { ticketCode });
+                    }
+
+                    paymentReference = $"Debit Card •••• {cardDigits[^4..]} ({cardholderName!.Trim().ToUpperInvariant()}) • Auth {GenerateNumericCode(6)}";
                 }
 
                 _db.SubmitTicketPayment(ticketCode, paymentMethod, paymentReference ?? "N/A", 0m, amount, actorId, actorName);
@@ -1584,6 +1619,130 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 TempData["Error"] = "Unable to create account: " + ex.Message;
             }
             return RedirectToAction("AdminConsole", new { tab = "team" });
+        }
+
+        // ==================== SCAN-TO-PAY QR (E-WALLET) ====================
+        // Renders the custom AMR payment QR for a ticket. The QR points at the
+        // public confirmation page; the token protects the link from guessing.
+        [HttpGet]
+        public IActionResult PaymentQr(string ticketCode)
+        {
+            if (HttpContext.Session.GetInt32("UserId") == null || string.IsNullOrWhiteSpace(ticketCode))
+                return NotFound();
+
+            var ticket = _db.GetTicketByCode(ticketCode);
+            if (ticket == null || ticket.Status == "Cancelled")
+                return NotFound();
+
+            string token = _db.GetOrCreatePayToken(ticket.TicketCode);
+            if (string.IsNullOrEmpty(token))
+                return NotFound();
+
+            string payUrl = Url.Action("ScanPay", "Home", new { token }, Request.Scheme)!;
+            using QRCodeGenerator generator = new();
+            using QRCodeData data = generator.CreateQrCode(payUrl, QRCodeGenerator.ECCLevel.Q);
+            byte[] png = new PngByteQRCode(data).GetGraphic(8);
+
+            Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
+            return File(png, "image/png");
+        }
+
+        [HttpGet]
+        public IActionResult ScanPay(string? token)
+        {
+            var ticket = string.IsNullOrWhiteSpace(token) ? null : _db.GetTicketByPayToken(token);
+            var vm = new QrPayViewModel
+            {
+                Token = token ?? string.Empty,
+                Ticket = ticket,
+                Error = TempData["QrError"] as string,
+                PaidAmount = TempData["QrPaidAmount"] is decimal paid ? paid : null,
+                PaymentReference = TempData["QrPaidRef"] as string
+            };
+            return View(vm);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ScanPayConfirm(string token, string? amount)
+        {
+            var ticket = string.IsNullOrWhiteSpace(token) ? null : _db.GetTicketByPayToken(token);
+            if (ticket == null)
+            {
+                TempData["QrError"] = "This payment link is invalid or has expired. Ask the front desk for a fresh QR code.";
+                return RedirectToAction("ScanPay", new { token });
+            }
+            if (ticket.Status == "Cancelled")
+            {
+                TempData["QrError"] = "This repair booking was cancelled, so it can no longer accept payments.";
+                return RedirectToAction("ScanPay", new { token });
+            }
+            if (ticket.PaymentStatus == "Paid" || ticket.RemainingBalance <= 0)
+            {
+                TempData["QrError"] = "This repair order is already fully paid. No further payment is needed.";
+                return RedirectToAction("ScanPay", new { token });
+            }
+
+            string raw = (amount ?? string.Empty).Trim();
+            if (!Regex.IsMatch(raw, @"^\d{1,7}(\.\d{1,2})?$"))
+            {
+                TempData["QrError"] = "Amount Exception: numbers only are accepted (up to two decimal places), for example 1000 or 1250.50.";
+                return RedirectToAction("ScanPay", new { token });
+            }
+            decimal value = decimal.Parse(raw, CultureInfo.InvariantCulture);
+            if (value <= 0)
+            {
+                TempData["QrError"] = "Enter an amount greater than ₱0.00.";
+                return RedirectToAction("ScanPay", new { token });
+            }
+            if (value > ticket.RemainingBalance)
+            {
+                TempData["QrError"] = $"The amount exceeds the remaining balance of ₱{ticket.RemainingBalance:N2}.";
+                return RedirectToAction("ScanPay", new { token });
+            }
+
+            try
+            {
+                string reference = "GCash QR • Ref #" + GenerateNumericCode(12);
+                _db.SubmitTicketPayment(ticket.TicketCode, "E-Wallet", reference, 0m, value, null,
+                    "QR Scan-to-Pay", allowBeforeCompletion: ticket.Status != "Completed");
+                _messenger.SendToContact(ticket.CustomerContact, $"Payment received for {ticket.TicketCode}",
+                    $"₱{value:N2} was received via the AMR scan-to-pay QR for {ticket.TicketCode}. The receipt reference is {reference}.");
+                await _live.NotifyStaffAsync($"QR e-wallet payment ₱{value:N2} received for {ticket.TicketCode}", ticket.TicketCode);
+                TempData["QrPaidAmount"] = value;
+                TempData["QrPaidRef"] = reference;
+            }
+            catch (Exception ex)
+            {
+                TempData["QrError"] = "Payment could not be completed: " + ex.Message;
+            }
+            return RedirectToAction("ScanPay", new { token });
+        }
+
+        private static bool PassesLuhnCheck(string digits)
+        {
+            int sum = 0;
+            bool doubleDigit = false;
+            for (int i = digits.Length - 1; i >= 0; i--)
+            {
+                int digit = digits[i] - '0';
+                if (digit < 0 || digit > 9) return false;
+                if (doubleDigit)
+                {
+                    digit *= 2;
+                    if (digit > 9) digit -= 9;
+                }
+                sum += digit;
+                doubleDigit = !doubleDigit;
+            }
+            return digits.Length > 0 && sum % 10 == 0;
+        }
+
+        private static string GenerateNumericCode(int length)
+        {
+            Span<char> chars = stackalloc char[length];
+            for (int i = 0; i < length; i++) chars[i] = (char)('0' + Random.Shared.Next(0, 10));
+            return new string(chars);
         }
 
         // ==================== PUBLIC PAGES ====================

@@ -1,0 +1,253 @@
+@model AMRTechHub.Models.QrPayViewModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Secure Payment";
+    var ticket = Model.Ticket;
+    string maskedName = "Customer";
+    if (ticket != null)
+    {
+        var parts = ticket.CustomerName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 1) maskedName = parts[0];
+        else if (parts.Length > 1) maskedName = parts[0] + " " + char.ToUpperInvariant(parts[^1][0]) + ".";
+    }
+    string remainingInvariant = ticket?.RemainingBalance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) ?? "0.00";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0E3D32" />
+    <title>@ViewData["Title"] - AMR Tech Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <style>
+        body { min-height: 100vh; background: radial-gradient(circle at 20% 0%, #E7F6F1 0%, #F7FAF9 45%, #EEF5F2 100%); }
+        .qrpay-wrap { max-width: 460px; }
+        .qrpay-card { border: 0; border-radius: 22px; box-shadow: 0 18px 45px rgba(15, 92, 84, 0.14); }
+        .qrpay-brand-badge { width: 44px; height: 44px; border-radius: 14px; background: #0F5C54; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 1.3rem; }
+        .qrpay-amount { font-size: 2rem; font-weight: 800; letter-spacing: 0.02em; }
+        .qrpay-summary dt { font-weight: 600; color: #64748B; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; }
+        .qrpay-summary dd { font-weight: 700; color: #0F172A; margin-bottom: 0.55rem; }
+        .qrpay-step-num { width: 22px; height: 22px; border-radius: 50%; background: #EAF6F2; color: #0F5C54; font-size: 0.72rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .qrpay-success-icon { width: 74px; height: 74px; border-radius: 50%; background: #E7F7EF; color: #12805C; display: inline-flex; align-items: center; justify-content: center; font-size: 2.4rem; }
+    </style>
+</head>
+<body class="d-flex align-items-center py-4">
+    <div class="container qrpay-wrap">
+        <div class="d-flex align-items-center justify-content-center gap-2 mb-3">
+            <span class="qrpay-brand-badge"><i class="bi bi-cpu-fill"></i></span>
+            <div>
+                <div class="fw-800 lh-1">AMR TECH HUB</div>
+                <small class="text-muted" style="font-size:0.72rem;">Secure Scan-to-Pay</small>
+            </div>
+        </div>
+
+        @if (ticket == null)
+        {
+            <div class="card qrpay-card p-4 p-sm-5 text-center">
+                <i class="bi bi-qr-code text-secondary" style="font-size:2.6rem;"></i>
+                <h5 class="fw-800 mt-3 mb-1">Payment link not available</h5>
+                <p class="text-muted small mb-0">This QR code is invalid or no longer active. Please ask the AMR Tech Hub front desk to show a fresh scan-to-pay code.</p>
+            </div>
+        }
+        else if (Model.PaidAmount.HasValue)
+        {
+            <div class="card qrpay-card p-4 p-sm-5 text-center">
+                <div class="qrpay-success-icon mx-auto"><i class="bi bi-check-lg"></i></div>
+                <h4 class="fw-800 mt-3 mb-1">Payment received</h4>
+                <p class="text-muted small mb-3">Thank you, @maskedName. This payment is now posted to your repair order.</p>
+
+                <div class="rounded-4 bg-light border p-3 text-start mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="text-muted small">Amount paid</span>
+                        <span class="fw-800 fs-5 text-dark">₱@Model.PaidAmount.Value.ToString("N2")</span>
+                    </div>
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span class="text-muted">Reference</span>
+                        <span class="fw-semibold">@Model.PaymentReference</span>
+                    </div>
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span class="text-muted">Repair order</span>
+                        <span class="fw-semibold">@ticket.TicketCode</span>
+                    </div>
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span class="text-muted">Remaining balance</span>
+                        <span class="fw-semibold">₱@ticket.RemainingBalance.ToString("N2")</span>
+                    </div>
+                    <div class="d-flex justify-content-between small">
+                        <span class="text-muted">Recorded</span>
+                        <span class="fw-semibold">@DateTime.Now.ToString("MMM dd, yyyy hh:mm tt")</span>
+                    </div>
+                </div>
+
+                <div class="alert alert-success border-success-subtle rounded-3 small mb-0">
+                    <i class="bi bi-info-circle-fill me-1"></i>
+                    Show this screen to the AMR Tech Hub staff so they can verify and release your device.
+                </div>
+            </div>
+        }
+        else if (Model.IsSettled)
+        {
+            <div class="card qrpay-card p-4 p-sm-5 text-center">
+                <div class="qrpay-success-icon mx-auto"><i class="bi bi-patch-check-fill"></i></div>
+                <h5 class="fw-800 mt-3 mb-1">Already fully paid</h5>
+                <p class="text-muted small mb-0">Repair order <strong>@ticket.TicketCode</strong> has no remaining balance. No further payment is needed.</p>
+            </div>
+        }
+        else
+        {
+            <div class="card qrpay-card p-4 p-sm-4">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                        <div class="text-uppercase fw-bold small" style="color:#0F5C54;letter-spacing:.05em;">
+                            <i class="bi bi-qr-code-scan me-1"></i> GCash E-Wallet Payment
+                        </div>
+                        <h5 class="fw-800 mb-0">@ticket.TicketCode</h5>
+                    </div>
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">Scan verified</span>
+                </div>
+
+                <dl class="qrpay-summary row g-0 mb-3">
+                    <div class="col-7">
+                        <dt>Customer</dt>
+                        <dd>@maskedName</dd>
+                    </div>
+                    <div class="col-5">
+                        <dt>Order status</dt>
+                        <dd>@ticket.Status</dd>
+                    </div>
+                    <div class="col-12">
+                        <dt>Device &amp; repair</dt>
+                        <dd class="mb-1">@ticket.DeviceModel</dd>
+                        <dd class="fw-semibold text-muted" style="font-size:0.82rem;">@ticket.ServiceCategory</dd>
+                    </div>
+                </dl>
+
+                <div class="rounded-4 border p-3 mb-3" style="background:#F4FBF9;border-color:#BCE3DA!important;">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="text-muted small">Amount you need to pay</div>
+                            <div class="fs-4 fw-800 text-dark">₱@ticket.RemainingBalance.ToString("N2")</div>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" id="fillFullAmount">Pay full amount</button>
+                    </div>
+                    @if (ticket.TotalPaid > 0)
+                    {
+                        <div class="text-muted mt-1" style="font-size:0.72rem;">₱@ticket.TotalPaid.ToString("N2") has already been paid and is deducted from this bill.</div>
+                    }
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(Model.Error))
+                {
+                    <div class="alert alert-danger border-danger-subtle rounded-3 small py-2" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill me-1"></i>@Model.Error
+                    </div>
+                }
+
+                <form asp-action="ScanPayConfirm" method="post" id="qrPayForm" novalidate>
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="token" value="@Model.Token" />
+                    <label class="form-label fw-semibold small" for="qrAmountInput">How much are you paying? (₱)</label>
+                    <div class="input-group input-group-lg mb-2">
+                        <span class="input-group-text bg-white fw-bold">₱</span>
+                        <input type="text" name="amount" id="qrAmountInput" class="form-control fw-bold qrpay-amount"
+                               inputmode="decimal" autocomplete="off" placeholder="@remainingInvariant"
+                               maxlength="10" aria-describedby="qrAmountHelp" />
+                    </div>
+                    <div class="form-text mb-2" id="qrAmountHelp">
+                        <i class="bi bi-shield-lock me-1"></i>Numbers only — decimals allowed up to 2 places. The amount cannot exceed ₱@ticket.RemainingBalance.ToString("N2").
+                    </div>
+                    <div id="qrAmountError" class="text-danger fw-semibold small mb-2 d-none"></div>
+
+                    <button type="submit" class="btn btn-lg w-100 rounded-3 fw-bold text-white mt-1" style="background-color:#0F5C54;">
+                        <i class="bi bi-lock-fill me-1"></i> Confirm Payment
+                    </button>
+                </form>
+
+                <div class="d-flex align-items-center gap-2 text-muted mt-3" style="font-size:0.72rem;">
+                    <span class="qrpay-step-num">1</span> Type the amount
+                    <span class="qrpay-step-num">2</span> Confirm
+                    <span class="qrpay-step-num">3</span> Show receipt at the counter
+                </div>
+            </div>
+        }
+
+        <div class="text-center text-muted mt-3" style="font-size:0.72rem;">
+            <i class="bi bi-shield-check me-1"></i>AMR TECH HUB REPAIR SERVICES &bull; Payments are posted to your repair order instantly.
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const remaining = Number('@remainingInvariant');
+            const input = document.getElementById('qrAmountInput');
+            const errorBox = document.getElementById('qrAmountError');
+            const form = document.getElementById('qrPayForm');
+            if (!input || !form) return;
+
+            function showError(message) {
+                if (!errorBox) return;
+                errorBox.textContent = message;
+                errorBox.classList.remove('d-none');
+                input.classList.add('is-invalid');
+            }
+
+            function clearError() {
+                if (!errorBox) return;
+                errorBox.classList.add('d-none');
+                input.classList.remove('is-invalid');
+            }
+
+            input.addEventListener('input', function () {
+                let value = input.value.replace(/[^\d.]/g, '');
+                const firstDot = value.indexOf('.');
+                if (firstDot >= 0) {
+                    value = value.slice(0, firstDot + 1) + value.slice(firstDot + 1).replace(/\./g, '');
+                }
+                const parts = value.split('.');
+                if (parts[1] && parts[1].length > 2) value = parts[0] + '.' + parts[1].slice(0, 2);
+                input.value = value;
+                clearError();
+            });
+
+            const fill = document.getElementById('fillFullAmount');
+            if (fill) {
+                fill.addEventListener('click', function () {
+                    input.value = remaining.toFixed(2);
+                    clearError();
+                    input.focus();
+                });
+            }
+
+            form.addEventListener('submit', function (event) {
+                const raw = input.value.trim();
+                if (!/^\d{1,7}(\.\d{1,2})?$/.test(raw)) {
+                    event.preventDefault();
+                    showError('Amount Exception: enter numbers only, for example 500 or 1250.50.');
+                    input.focus();
+                    return;
+                }
+                const value = Number(raw);
+                if (value <= 0) {
+                    event.preventDefault();
+                    showError('Enter an amount greater than ₱0.00.');
+                    input.focus();
+                    return;
+                }
+                if (value > remaining) {
+                    event.preventDefault();
+                    showError('The amount cannot exceed the remaining balance of ₱' + remaining.toFixed(2) + '.');
+                    input.focus();
+                    return;
+                }
+                clearError();
+            });
+        })();
+    </script>
+</body>
+</html>
