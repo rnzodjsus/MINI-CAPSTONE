@@ -69,7 +69,11 @@
                         <div class="text-muted small">Total Repair Bill</div>
                         <div class="fs-3 fw-800 text-dark">₱@ticket.EstimatedTotal.ToString("N2")</div>
                         <span class="badge @(ticket.Status == "Cancelled" ? "bg-danger" : (ticket.Status == "Completed" ? "bg-success" : "bg-dark"))">@ticket.Status</span>
-                        <div class="mt-2 no-print">
+                        <div class="mt-2 no-print d-flex flex-wrap gap-2 justify-content-md-end">
+                            <a asp-action="OrderDetails" asp-route-ticketCode="@ticket.TicketCode"
+                               class="btn btn-sm btn-brand rounded-pill px-3">
+                                <i class="bi bi-receipt me-1"></i> Order Details
+                            </a>
                             <a asp-action="JobOrder" asp-route-ticketCode="@ticket.TicketCode" target="_blank"
                                class="btn btn-sm btn-outline-secondary rounded-pill px-3">
                                 <i class="bi bi-printer me-1"></i> Print Job Order

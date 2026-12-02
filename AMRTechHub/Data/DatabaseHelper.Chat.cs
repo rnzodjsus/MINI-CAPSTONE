@@ -226,5 +226,69 @@ namespace AMRTechHub.Data
                 Data = (byte[])r[2]
             };
         }
+
+        // ==================== AUTOMATED SUPPORT MESSAGES ====================
+        // Resolves the support-side sender for automated messages: the preferred staff member
+        // when provided (e.g. the staffer who updated the ticket), otherwise the primary Admin,
+        // falling back to the first active Staff account.
+        public int? GetSupportSenderUserId(int? preferredUserId = null)
+        {
+            using NpgsqlConnection conn = new(_connectionString);
+            conn.Open();
+
+            if (preferredUserId.HasValue)
+            {
+                using NpgsqlCommand preferred = new("SELECT UserId FROM Users WHERE UserId = @UserId AND IsActive = TRUE AND Role IN ('Staff', 'Admin')", conn);
+                preferred.Parameters.AddWithValue("@UserId", preferredUserId.Value);
+                object? hit = preferred.ExecuteScalar();
+                if (hit != null && hit != DBNull.Value) return Convert.ToInt32(hit);
+            }
+
+            using NpgsqlCommand cmd = new(@"SELECT UserId FROM Users
+                                           WHERE IsActive = TRUE AND Role IN ('Staff', 'Admin')
+                                           ORDER BY CASE Role WHEN 'Admin' THEN 0 ELSE 1 END, UserId
+                                           LIMIT 1", conn);
+            object? result = cmd.ExecuteScalar();
+            return result != null && result != DBNull.Value ? Convert.ToInt32(result) : null;
+        }
+
+        // Writes a support-to-customer chat message on behalf of the support team and notifies
+        // the customer. Returns the sender UserId, or null when the message could not be sent
+        // (no active customer, no support account, or empty text).
+        public int? SendAutomatedChatMessage(int customerUserId, string messageText, int? preferredSenderId = null)
+        {
+            string clean = (messageText ?? string.Empty).Trim();
+            if (clean.Length == 0) return null;
+            if (clean.Length > 1000) clean = clean[..1000];
+
+            using NpgsqlConnection conn = new(_connectionString);
+            conn.Open();
+
+            using (NpgsqlCommand checkCmd = new("SELECT COUNT(1) FROM Users WHERE UserId = @UserId AND IsActive = TRUE AND Role = 'Customer'", conn))
+            {
+                checkCmd.Parameters.AddWithValue("@UserId", customerUserId);
+                if (Convert.ToInt32(checkCmd.ExecuteScalar()) == 0) return null;
+            }
+
+            int? senderId = GetSupportSenderUserId(preferredSenderId);
+            if (!senderId.HasValue) return null;
+
+            using NpgsqlTransaction transaction = conn.BeginTransaction();
+            using (NpgsqlCommand cmd = new(@"INSERT INTO ChatMessages (SenderUserId, RecipientUserId, MessageText)
+                                            VALUES (@SenderUserId, @RecipientUserId, @MessageText)", conn, transaction))
+            {
+                cmd.Parameters.AddWithValue("@SenderUserId", senderId.Value);
+                cmd.Parameters.AddWithValue("@RecipientUserId", customerUserId);
+                cmd.Parameters.AddWithValue("@MessageText", clean);
+                cmd.ExecuteNonQuery();
+            }
+
+            string snippet = clean.Length > 160 ? clean[..157] + "..." : clean;
+            snippet = snippet.Replace("\r", " ").Replace("\n", " ");
+            InsertNotification(conn, transaction, customerUserId, "New message from AMR Tech Hub", snippet,
+                "Chat", $"/Home/Chat?userId={senderId.Value}");
+            transaction.Commit();
+            return senderId.Value;
+        }
     }
 }

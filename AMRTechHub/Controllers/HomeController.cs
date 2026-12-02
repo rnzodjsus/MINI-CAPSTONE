@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
@@ -23,6 +24,32 @@ namespace AMRTechHub.Controllers
         }
 
         private static bool IsStaffOrAdmin(string? role) => role == "Staff" || role == "Admin";
+
+        private static string BuildBookingChatMessage(RepairTicket ticket) =>
+            $@"Hi {ticket.CustomerName}!
+
+Thank you for booking with AMR Tech Hub — your repair request is confirmed.
+
+Ticket: {ticket.TicketCode}
+Device: {ticket.DeviceModel}
+Service: {ticket.ServiceCategory}
+Estimated total: ₱{ticket.EstimatedTotal:N2}
+
+Follow the repair and view your order details here:
+/Home/OrderDetails?ticketCode={ticket.TicketCode}
+
+We will message you again once your device is ready for pickup.";
+
+        private static string BuildReadyForPickupChatMessage(RepairTicket ticket) =>
+            $@"Good news, {ticket.CustomerName}! Your {ticket.DeviceModel} is now ready for pickup at AMR Tech Hub.
+
+Ticket: {ticket.TicketCode}
+Service: {ticket.ServiceCategory}
+Total repair bill: ₱{ticket.EstimatedTotal:N2}
+Amount due at the counter: ₱{ticket.RemainingBalance:N2}
+
+Please bring your tracking code and a valid ID when claiming the device. View your order details here:
+/Home/OrderDetails?ticketCode={ticket.TicketCode}";
 
         private void SignInUser(UserAccount user)
         {
@@ -499,6 +526,21 @@ namespace AMRTechHub.Controllers
                     $"Hi {customerName.Trim()}, your {catalogDevice.FullDisplayName} is scheduled for '{serviceCategory}'. Tracking code: {ticketCode}. Track progress in the AMR Live Tracker.");
                 await _live.NotifyStaffAsync($"New booking {ticketCode} from {customerName.Trim()}", ticketCode);
 
+                // Automated thank-you chat with the order summary for registered customers.
+                string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
+                var createdTicket = _db.GetTicketByCode(ticketCode);
+                int? chatRecipient = userId.HasValue && role == "Customer"
+                    ? userId
+                    : _db.GetAllUsers().FirstOrDefault(u => u.Role == "Customer" &&
+                        (string.Equals(u.Email, customerContact.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(u.Phone, customerContact.Trim(), StringComparison.OrdinalIgnoreCase)))?.UserId;
+                if (createdTicket != null && chatRecipient.HasValue)
+                {
+                    int? chatSender = _db.SendAutomatedChatMessage(chatRecipient.Value, BuildBookingChatMessage(createdTicket));
+                    if (chatSender.HasValue)
+                        await _live.NotifyChatMessageAsync(chatRecipient.Value, chatSender.Value);
+                }
+
                 TempData["Success"] = $"Repair booked! Your live tracking code is {ticketCode}.";
                 return RedirectToAction("LiveTracker", new { ticketCode });
             }
@@ -510,7 +552,7 @@ namespace AMRTechHub.Controllers
         }
 
         [HttpPost]
-        public IActionResult WalkInRepair(string customerName, string customerContact, string deviceType, string deviceModel, string serviceCategory, string issueDescription)
+        public async Task<IActionResult> WalkInRepair(string customerName, string customerContact, string deviceType, string deviceModel, string serviceCategory, string issueDescription)
         {
             if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
                 return RedirectToAction("Login");
@@ -554,6 +596,13 @@ namespace AMRTechHub.Controllers
                     _db.UpdateTicketByStaff(created.TicketId, "Booked",
                         $"Walk-in intake at the counter — device received by {staffName}.",
                         null, 0, HttpContext.Session.GetInt32("UserId"), staffName);
+
+                    if (linkedCustomer != null)
+                    {
+                        int? chatSender = _db.SendAutomatedChatMessage(linkedCustomer.UserId, BuildBookingChatMessage(created));
+                        if (chatSender.HasValue)
+                            await _live.NotifyChatMessageAsync(linkedCustomer.UserId, chatSender.Value);
+                    }
                 }
 
                 TempData["Success"] = linkedCustomer != null
@@ -622,6 +671,62 @@ namespace AMRTechHub.Controllers
             ViewData["IssuedBy"] = HttpContext.Session.GetString("UserName") ?? "AMR Tech Hub";
             ViewData["IssuedRole"] = HttpContext.Session.GetString("UserRole") ?? "Guest";
             return View(ticket);
+        }
+
+        // Shopee-style order details page for a single repair ticket.
+        [HttpGet]
+        public IActionResult OrderDetails(string ticketCode)
+        {
+            if (string.IsNullOrWhiteSpace(ticketCode))
+                return RedirectToAction("LiveTracker");
+
+            string code = ticketCode.Trim();
+            int? userId = HttpContext.Session.GetInt32("UserId");
+            string userEmail = HttpContext.Session.GetString("UserEmail") ?? string.Empty;
+            string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
+
+            var ticket = _db.GetTicketByCode(code);
+            if (ticket == null)
+            {
+                TempData["Error"] = $"Order '{code}' was not found.";
+                return RedirectToAction("LiveTracker");
+            }
+
+            bool isStaff = IsStaffOrAdmin(role);
+            bool isOwner = role == "Customer" && userId.HasValue &&
+                (ticket.UserId == userId || (!string.IsNullOrEmpty(userEmail) &&
+                    string.Equals(ticket.CustomerContact, userEmail, StringComparison.OrdinalIgnoreCase)));
+
+            if (role == "Customer" && !isOwner)
+            {
+                TempData["Error"] = "Permission denied: this order belongs to another customer account.";
+                return RedirectToAction("LiveTracker");
+            }
+
+            var timeline = _db.GetTicketAuditLogs(ticket.TicketCode);
+            DateTime? FirstStamp(string stage) => timeline
+                .FirstOrDefault(l => l.Details.Contains($"'{stage}'", StringComparison.Ordinal))?.CreatedAt;
+
+            var stageTimes = new Dictionary<string, DateTime?>
+            {
+                ["Booked"] = ticket.CreatedAt,
+                ["Diagnostics"] = FirstStamp("Diagnostics"),
+                ["In Repair"] = FirstStamp("In Repair"),
+                ["Ready for Pickup"] = FirstStamp("Ready for Pickup"),
+                ["Completed"] = FirstStamp("Completed")
+            };
+
+            var vm = new OrderDetailsViewModel
+            {
+                Ticket = ticket,
+                Timeline = timeline,
+                StageTimes = stageTimes,
+                Service = _db.GetAllServices(activeOnly: false)
+                    .FirstOrDefault(s => string.Equals(s.ServiceName, ticket.ServiceCategory, StringComparison.OrdinalIgnoreCase)),
+                IsStaffViewer = isStaff,
+                IsOwner = isOwner
+            };
+            return View(vm);
         }
 
         [HttpPost]
@@ -946,6 +1051,7 @@ namespace AMRTechHub.Controllers
 
                 int? staffId = HttpContext.Session.GetInt32("UserId");
                 string staffName = HttpContext.Session.GetString("UserName") ?? "Staff";
+                var priorTicket = _db.GetTicketById(ticketId);
                 bool sentQuote = _db.UpdateTicketByStaff(ticketId, status, technicianNotes, quoteDescription, quoteAmount, staffId, staffName);
                 var updatedTicket = _db.GetTicketById(ticketId);
                 if (updatedTicket != null)
@@ -957,6 +1063,17 @@ namespace AMRTechHub.Controllers
                     _messenger.SendToContact(updatedTicket.CustomerContact, subject, body);
                     if (updatedTicket.UserId.HasValue)
                         await _live.NotifyUserAsync(updatedTicket.UserId.Value, subject);
+
+                    // Automated pickup notice with order details the moment the bench marks it Ready for Pickup.
+                    bool becameReady = string.Equals(status, "Ready for Pickup", StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(priorTicket?.Status, "Ready for Pickup", StringComparison.OrdinalIgnoreCase);
+                    if (becameReady && updatedTicket.UserId.HasValue)
+                    {
+                        int? chatSender = _db.SendAutomatedChatMessage(updatedTicket.UserId.Value,
+                            BuildReadyForPickupChatMessage(updatedTicket), staffId);
+                        if (chatSender.HasValue)
+                            await _live.NotifyChatMessageAsync(updatedTicket.UserId.Value, chatSender.Value);
+                    }
                 }
                 TempData["Success"] = sentQuote
                     ? $"Ticket updated to '{status}' and mid-repair quote request sent to customer!"

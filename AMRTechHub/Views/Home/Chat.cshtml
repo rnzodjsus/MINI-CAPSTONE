@@ -141,6 +141,28 @@
     const renderedMessageIds = new Set();
     let sending = false;
 
+    const linkPattern = /((?:https?:\/\/|\/Home\/)[^\s]+)/g;
+
+    function linkifyInto(container, text) {
+        let lastIndex = 0;
+        let match;
+        linkPattern.lastIndex = 0;
+        while ((match = linkPattern.exec(text)) !== null) {
+            const trimmed = match[0].replace(/[.,;:!?)\]]+$/, '');
+            const trailing = match[0].slice(trimmed.length);
+            if (match.index > lastIndex) container.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+            const link = document.createElement('a');
+            link.href = trimmed;
+            link.textContent = trimmed;
+            link.rel = 'noopener';
+            if (/^https?:/i.test(trimmed)) link.target = '_blank';
+            container.appendChild(link);
+            if (trailing) container.appendChild(document.createTextNode(trailing));
+            lastIndex = match.index + match[0].length;
+        }
+        if (lastIndex < text.length) container.appendChild(document.createTextNode(text.slice(lastIndex)));
+    }
+
     function scrollChat() {
         if (messageBox) messageBox.scrollTop = messageBox.scrollHeight;
     }
@@ -187,7 +209,7 @@
             const text = document.createElement('div');
             text.className = 'small chat-text';
             text.style.whiteSpace = 'pre-wrap';
-            text.textContent = message.messageText;
+            linkifyInto(text, message.messageText);
             bubble.appendChild(text);
         }
 
@@ -281,6 +303,13 @@
     }
 
     scrollChat();
+
+    // Make order links tappable in already-rendered server-side bubbles.
+    document.querySelectorAll('#chatMessages .chat-text').forEach(function (el) {
+        const raw = el.textContent;
+        el.textContent = '';
+        linkifyInto(el, raw);
+    });
 
     // Reuse the layout's live connection when present; otherwise open one for this page.
     let liveConnection = window.amrLiveConnection || null;

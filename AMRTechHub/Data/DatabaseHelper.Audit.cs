@@ -37,6 +37,38 @@ namespace AMRTechHub.Data
             cmd.ExecuteNonQuery();
         }
 
+        public List<AuditLogEntry> GetTicketAuditLogs(string ticketCode, int top = 60)
+        {
+            List<AuditLogEntry> logs = new();
+            using NpgsqlConnection conn = new(_connectionString);
+            conn.Open();
+
+            string sql = $@"SELECT AuditId, ActorUserId, ActorName, ActorRole, ActionType, TargetEntity, TargetReference, Details, CreatedAt
+                            FROM AuditLogs
+                            WHERE TargetEntity = 'RepairTicket' AND UPPER(TargetReference) = UPPER(@TicketCode)
+                            ORDER BY CreatedAt ASC, AuditId ASC
+                            LIMIT {Math.Clamp(top, 1, 200)}";
+            using NpgsqlCommand cmd = new(sql, conn);
+            cmd.Parameters.AddWithValue("@TicketCode", ticketCode.Trim());
+            using NpgsqlDataReader r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                logs.Add(new AuditLogEntry
+                {
+                    AuditId = r.GetInt32(0),
+                    ActorUserId = r.IsDBNull(1) ? null : r.GetInt32(1),
+                    ActorName = r.GetString(2),
+                    ActorRole = r.GetString(3),
+                    ActionType = r.GetString(4),
+                    TargetEntity = r.GetString(5),
+                    TargetReference = r.IsDBNull(6) ? null : r.GetString(6),
+                    Details = r.GetString(7),
+                    CreatedAt = r.GetDateTime(8)
+                });
+            }
+            return logs;
+        }
+
         public List<AuditLogEntry> GetAuditLogs(int top = 100)
         {
             List<AuditLogEntry> logs = new();

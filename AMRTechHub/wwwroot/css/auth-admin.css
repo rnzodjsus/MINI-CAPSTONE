@@ -534,6 +534,7 @@ body.auth-body > main.auth-stage {
 }
 .chat-widget-msg:not(.mine) .chat-widget-bubble { border-bottom-left-radius: 6px; }
 .chat-widget-bubble-text { white-space: pre-wrap; word-break: break-word; }
+.chat-widget-bubble-text a { color: inherit; font-weight: 600; text-decoration: underline; word-break: break-all; }
 .chat-widget-bubble-time { font-size: 0.62rem; margin-top: 0.25rem; opacity: 0.65; }
 .chat-widget-img { max-width: 100%; border-radius: 10px; display: block; margin-bottom: 0.25rem; }
 .chat-widget-empty { padding: 2rem 1rem; text-align: center; color: #64748B; font-size: 0.8rem; }

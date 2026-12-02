@@ -1,0 +1,308 @@
+@model AMRTechHub.Models.OrderDetailsViewModel
+@{
+    ViewData["Title"] = "Order Details";
+    var ticket = Model.Ticket;
+    string[] stages = { "Booked", "Diagnostics", "In Repair", "Ready for Pickup", "Completed" };
+    int currentIdx = Array.IndexOf(stages, ticket.Status);
+
+    var stamps = new DateTime?[stages.Length];
+    for (int i = 0; i < stages.Length; i++)
+    {
+        Model.StageTimes.TryGetValue(stages[i], out var stageStamp);
+        if (stageStamp == null && i == currentIdx) stageStamp = ticket.UpdatedAt;
+        stamps[i] = stageStamp;
+    }
+
+    string headline = ticket.Status switch
+    {
+        "Booked" => "Order placed",
+        "Diagnostics" => "Diagnostics in progress",
+        "In Repair" => "Repair in progress",
+        "Ready for Pickup" => "Ready for pickup",
+        "Completed" => "Order completed",
+        "Cancelled" => "Order cancelled",
+        _ => ticket.Status
+    };
+    string blurb = ticket.Status switch
+    {
+        "Booked" => "We have received your repair request. A technician will start diagnostics soon.",
+        "Diagnostics" => "A certified technician is inspecting your device and will post bench notes here.",
+        "In Repair" => "Your device is on the repair bench. We will message you once it is fixed.",
+        "Ready for Pickup" => "Your device is fixed and waiting at the AMR Tech Hub counter.",
+        "Completed" => "This repair is finished. Thank you for trusting AMR Tech Hub.",
+        "Cancelled" => "This booking was cancelled. You can book a new repair anytime.",
+        _ => string.Empty
+    };
+    string heroIcon = ticket.Status switch
+    {
+        "Booked" => "bi-clipboard-check-fill",
+        "Diagnostics" => "bi-search",
+        "In Repair" => "bi-tools",
+        "Ready for Pickup" => "bi-bag-check-fill",
+        "Completed" => "bi-patch-check-fill",
+        "Cancelled" => "bi-x-octagon-fill",
+        _ => "bi-receipt"
+    };
+
+    bool addOnApproved = ticket.QuoteStatus == "Approved" && ticket.QuoteAmount > 0;
+    bool addOnPending = ticket.QuoteStatus == "Pending" && ticket.QuoteAmount > 0;
+    decimal baseAmount = addOnApproved ? ticket.EstimatedTotal - ticket.QuoteAmount : ticket.EstimatedTotal;
+
+    string payBadge = ticket.PaymentStatus switch
+    {
+        "Paid" => "text-bg-success",
+        "Pending Cash Verification" => "text-bg-warning",
+        "Incomplete Payment" => "text-bg-danger",
+        _ => "text-bg-secondary"
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <a asp-action="LiveTracker" asp-route-ticketCode="@ticket.TicketCode" class="small text-decoration-none text-muted">
+            <i class="bi bi-arrow-left me-1"></i>Live Tracker
+        </a>
+        <h2 class="fw-800 mb-1 mt-1">Order Details</h2>
+        <div class="text-muted small">
+            Order <strong class="text-dark">@ticket.TicketCode</strong> &bull; placed @ticket.CreatedAt.ToString("MMM dd, yyyy hh:mm tt")
+        </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-action="JobOrder" asp-route-ticketCode="@ticket.TicketCode" target="_blank"
+           class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+            <i class="bi bi-printer me-1"></i> Print Job Order
+        </a>
+        @if (Model.IsStaffViewer)
+        {
+            <a asp-action="StaffInbox" asp-route-search="@ticket.TicketCode" class="btn btn-sm btn-brand rounded-pill px-3">
+                <i class="bi bi-kanban me-1"></i> Staff Workspace
+            </a>
+        }
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+    <div class="p-4 d-flex flex-wrap align-items-center gap-3" style="background:#0F5C54;color:#fff;">
+        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+             style="width:64px;height:64px;background:rgba(255,255,255,0.16);">
+            <i class="bi @heroIcon fs-2"></i>
+        </div>
+        <div class="flex-grow-1">
+            <div class="text-uppercase fw-bold small" style="opacity:.72;letter-spacing:.06em;">@headline</div>
+            <h4 class="fw-800 mb-1">@ticket.DeviceModel</h4>
+            <div class="small" style="opacity:.85;">@blurb</div>
+        </div>
+        <div class="text-md-end">
+            <div class="small" style="opacity:.72;">Total repair bill</div>
+            <div class="fs-3 fw-800">₱@ticket.EstimatedTotal.ToString("N2")</div>
+            <span class="badge rounded-pill text-bg-light text-dark">@ticket.Status</span>
+        </div>
+    </div>
+</div>
+
+@if (ticket.Status != "Cancelled")
+{
+    <div class="card border-0 shadow-sm rounded-4 p-3 p-md-4 bg-white mb-4">
+        <div class="row g-2 text-center">
+            @for (int i = 0; i < stages.Length; i++)
+            {
+                bool done = i <= currentIdx;
+                bool isCurrent = i == currentIdx;
+                <div class="col">
+                    <div class="rounded-3 border p-2 h-100 @(isCurrent ? "border-2" : "")"
+                         style="@(done ? "background-color:#0F5C54;color:#fff;" : "background:#F8FAFC;color:#94A3B8;") @(isCurrent ? "border-color:#0F5C54;" : "")">
+                        <div class="fw-bold" style="font-size:0.76rem;">@stages[i]</div>
+                        <div style="font-size:0.64rem;opacity:.82;">
+                            @(stamps[i].HasValue ? stamps[i]!.Value.ToString("MMM dd, hh:mm tt") : (done ? "—" : ""))
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@if (addOnPending)
+{
+    <div class="alert alert-warning rounded-4 border-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div class="small">
+            <strong>Add-on quote awaiting approval:</strong> @ticket.QuoteDescription
+            <span class="fw-800">(+₱@ticket.QuoteAmount.ToString("N2"))</span>
+        </div>
+        <a asp-action="LiveTracker" asp-route-ticketCode="@ticket.TicketCode" class="btn btn-sm btn-dark rounded-pill px-3">
+            Review in Live Tracker
+        </a>
+    </div>
+}
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
+            <h6 class="fw-800 mb-3"><i class="bi bi-box-seam me-1" style="color:#0F5C54;"></i>Repair Item</h6>
+            <div class="d-flex flex-wrap gap-3 align-items-center mb-3">
+                <div class="rounded-4 d-flex align-items-center justify-content-center flex-shrink-0"
+                     style="width:64px;height:64px;background:#E6F4F1;color:#0F5C54;">
+                    <i class="bi @(ticket.DeviceType == "Laptop" ? "bi-laptop" : ticket.DeviceType == "Computer" ? "bi-pc-display" : "bi-phone") fs-3"></i>
+                </div>
+                <div class="flex-grow-1">
+                    <div class="fw-800">
+                        @ticket.DeviceModel
+                        <span class="badge bg-light text-dark border ms-1">@ticket.DeviceType</span>
+                    </div>
+                    <div class="text-muted small">@ticket.ServiceCategory</div>
+                    @if (Model.Service != null)
+                    {
+                        <div class="text-muted" style="font-size:0.75rem;">
+                            @Model.Service.WarrantyDays-day warranty &bull; @Model.Service.TurnaroundEstimate turnaround
+                        </div>
+                    }
+                </div>
+                <div class="text-end">
+                    <div class="fw-800">₱@ticket.EstimatedTotal.ToString("N2")</div>
+                    <div class="text-muted" style="font-size:0.7rem;">Repair total</div>
+                </div>
+            </div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="p-3 rounded-3 bg-light border h-100">
+                        <div class="small text-muted fw-semibold mb-1">Reported issue</div>
+                        <div class="small text-dark">@ticket.IssueDescription</div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 rounded-3 bg-light border h-100">
+                        <div class="small text-muted fw-semibold mb-1">Technician notes</div>
+                        <div class="small text-dark">
+                            @(string.IsNullOrWhiteSpace(ticket.TechnicianNotes) ? "No bench notes yet." : ticket.TechnicianNotes)
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+            <h6 class="fw-800 mb-3"><i class="bi bi-clock-history me-1" style="color:#0F5C54;"></i>Order History</h6>
+            @if (!Model.Timeline.Any())
+            {
+                <p class="text-muted small mb-0">No history has been recorded for this order yet.</p>
+            }
+            else
+            {
+                <div class="d-flex flex-column gap-3">
+                    @foreach (var log in Model.Timeline.AsEnumerable().Reverse().Take(12))
+                    {
+                        var tlIcon = log.ActionType switch
+                        {
+                            "Repair Booked" => "bi-clipboard-check",
+                            "Ticket Updated" => "bi-wrench-adjustable",
+                            "Payment Submitted" => "bi-cash-coin",
+                            "Payment Verified" => "bi-patch-check",
+                            "Add-On Quote Approved" => "bi-check-circle",
+                            "Add-On Quote Declined" => "bi-x-circle",
+                            "Ticket Cancelled" => "bi-x-octagon",
+                            _ => "bi-clock-history"
+                        };
+                        <div class="d-flex gap-3">
+                            <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                                 style="width:34px;height:34px;background:#E6F4F1;color:#0F5C54;">
+                                <i class="bi @tlIcon"></i>
+                            </div>
+                            <div class="flex-grow-1">
+                                <div class="small fw-semibold text-dark">@log.Details</div>
+                                <div class="text-muted" style="font-size:0.72rem;">
+                                    @log.CreatedAt.ToString("MMM dd, yyyy hh:mm tt") &bull; @log.ActorName (@log.ActorRole)
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
+            <h6 class="fw-800 mb-3"><i class="bi bi-receipt me-1" style="color:#0F5C54;"></i>Order Summary</h6>
+            <div class="d-flex justify-content-between small text-muted mb-1">
+                <span>Base repair service</span>
+                <span>₱@baseAmount.ToString("N2")</span>
+            </div>
+            @if (addOnApproved)
+            {
+                <div class="d-flex justify-content-between small text-muted mb-1">
+                    <span>Approved add-on</span>
+                    <span>+ ₱@ticket.QuoteAmount.ToString("N2")</span>
+                </div>
+            }
+            @if (addOnPending)
+            {
+                <div class="d-flex justify-content-between small text-warning mb-1">
+                    <span>Add-on awaiting approval</span>
+                    <span>+ ₱@ticket.QuoteAmount.ToString("N2")</span>
+                </div>
+            }
+            <hr class="my-2" />
+            <div class="d-flex justify-content-between fw-800">
+                <span>Total repair bill</span>
+                <span>₱@ticket.EstimatedTotal.ToString("N2")</span>
+            </div>
+            <div class="d-flex justify-content-between small text-muted mt-1">
+                <span>Amount paid</span>
+                <span>₱@ticket.TotalPaid.ToString("N2")</span>
+            </div>
+            <div class="d-flex justify-content-between small fw-bold mt-1 @(ticket.RemainingBalance > 0 ? "text-danger" : "text-success")">
+                <span>Remaining balance</span>
+                <span>₱@ticket.RemainingBalance.ToString("N2")</span>
+            </div>
+            <div class="mt-3 d-flex flex-wrap gap-2">
+                <span class="badge rounded-pill @payBadge">Payment: @ticket.PaymentStatus</span>
+                @if (!string.IsNullOrWhiteSpace(ticket.PaymentMethod))
+                {
+                    <span class="badge rounded-pill text-bg-light border text-dark">@ticket.PaymentMethod</span>
+                }
+            </div>
+            @if (!string.IsNullOrWhiteSpace(ticket.PaymentReference))
+            {
+                <div class="text-muted mt-2" style="font-size:0.72rem;">Ref: @ticket.PaymentReference</div>
+            }
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
+            <h6 class="fw-800 mb-3"><i class="bi bi-person-vcard me-1" style="color:#0F5C54;"></i>Customer &amp; Claim</h6>
+            <div class="small text-muted">Customer</div>
+            <div class="fw-semibold text-dark mb-2">@ticket.CustomerName</div>
+            <div class="small text-muted">Contact</div>
+            <div class="fw-semibold text-dark mb-2">@ticket.CustomerContact</div>
+            @if (!string.IsNullOrWhiteSpace(ticket.PreferredDate))
+            {
+                <div class="small text-muted">Preferred schedule</div>
+                <div class="fw-semibold text-dark mb-2">@ticket.PreferredDate @ticket.PreferredTime</div>
+            }
+            <div class="p-3 rounded-3 border text-center mt-2" style="background:#F8FAFC;">
+                <div class="text-muted" style="font-size:0.7rem;">CLAIM CODE</div>
+                <div class="fs-5 fw-800" style="letter-spacing:.08em;color:#0F5C54;">@ticket.TicketCode</div>
+                <div class="text-muted" style="font-size:0.7rem;">Show this code together with a valid ID.</div>
+            </div>
+        </div>
+
+        <div class="d-grid gap-2">
+            <a asp-action="LiveTracker" asp-route-ticketCode="@ticket.TicketCode" class="btn btn-brand rounded-3 fw-bold">
+                <i class="bi bi-radar me-1"></i> Open Live Tracker
+            </a>
+            @if (Model.IsOwner)
+            {
+                <a asp-action="Chat" class="btn btn-outline-secondary rounded-3 fw-semibold">
+                    <i class="bi bi-chat-dots me-1"></i> Chat with Support
+                </a>
+            }
+            @if (Model.IsOwner && ticket.Status == "Booked")
+            {
+                <form asp-action="CancelTicket" method="post" onsubmit="return confirm('Cancel this repair booking?');">
+                    <input type="hidden" name="ticketId" value="@ticket.TicketId" />
+                    <input type="hidden" name="ticketCode" value="@ticket.TicketCode" />
+                    <button type="submit" class="btn btn-outline-danger rounded-3 fw-semibold w-100">Cancel Booking</button>
+                </form>
+            }
+        </div>
+    </div>
+</div>

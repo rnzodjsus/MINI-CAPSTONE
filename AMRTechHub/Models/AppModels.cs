@@ -188,6 +188,16 @@ namespace AMRTechHub.Models
         public string CurrentUserRole { get; set; } = "Guest";
     }
 
+    public class OrderDetailsViewModel
+    {
+        public RepairTicket Ticket { get; set; } = new();
+        public List<AuditLogEntry> Timeline { get; set; } = new();
+        public Dictionary<string, DateTime?> StageTimes { get; set; } = new();
+        public RepairServiceItem? Service { get; set; }
+        public bool IsStaffViewer { get; set; }
+        public bool IsOwner { get; set; }
+    }
+
     public class StaffInboxViewModel
     {
         public List<RepairTicket> Tickets { get; set; } = new();

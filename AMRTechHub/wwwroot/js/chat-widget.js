@@ -173,6 +173,28 @@
             .catch(function () { });
     }
 
+    var linkPattern = /((?:https?:\/\/|\/Home\/)[^\s]+)/g;
+
+    function linkifyInto(container, text) {
+        var lastIndex = 0;
+        var match;
+        linkPattern.lastIndex = 0;
+        while ((match = linkPattern.exec(text)) !== null) {
+            var trimmed = match[0].replace(/[.,;:!?)\]]+$/, '');
+            var trailing = match[0].slice(trimmed.length);
+            if (match.index > lastIndex) container.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+            var link = document.createElement('a');
+            link.href = trimmed;
+            link.textContent = trimmed;
+            link.rel = 'noopener';
+            if (/^https?:/i.test(trimmed)) link.target = '_blank';
+            container.appendChild(link);
+            if (trailing) container.appendChild(document.createTextNode(trailing));
+            lastIndex = match.index + match[0].length;
+        }
+        if (lastIndex < text.length) container.appendChild(document.createTextNode(text.slice(lastIndex)));
+    }
+
     function appendMessage(m) {
         if (m.messageId && renderedIds.has(m.messageId)) return;
         if (m.messageId) renderedIds.add(m.messageId);
@@ -203,7 +225,7 @@
         if (m.messageText) {
             var text = document.createElement('div');
             text.className = 'chat-widget-bubble-text';
-            text.textContent = m.messageText;
+            linkifyInto(text, m.messageText);
             bubble.appendChild(text);
         }
 
