@@ -509,6 +509,65 @@ namespace AMRTechHub.Controllers
             }
         }
 
+        [HttpPost]
+        public IActionResult WalkInRepair(string customerName, string customerContact, string deviceType, string deviceModel, string serviceCategory, string issueDescription)
+        {
+            if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
+                return RedirectToAction("Login");
+
+            if (!DatabaseHelper.IsValidName(customerName))
+            {
+                TempData["Error"] = "Name Exception: Full Name may contain letters and spaces only. Numbers and symbols are not allowed.";
+                return RedirectToAction("StaffInbox", new { tab = "walkin" });
+            }
+
+            if (string.IsNullOrWhiteSpace(customerContact) || string.IsNullOrWhiteSpace(deviceModel) ||
+                string.IsNullOrWhiteSpace(serviceCategory) || string.IsNullOrWhiteSpace(issueDescription))
+            {
+                TempData["Error"] = "Please complete all required walk-in intake fields.";
+                return RedirectToAction("StaffInbox", new { tab = "walkin" });
+            }
+
+            var catalogDevice = _db.FindCatalogDevice(deviceType, deviceModel);
+            if (catalogDevice == null)
+            {
+                TempData["Error"] = $"Device Exception: '{deviceModel.Trim()}' is not in our available {deviceType} database catalog. Please select a valid Brand & Model.";
+                return RedirectToAction("StaffInbox", new { tab = "walkin" });
+            }
+
+            try
+            {
+                string contact = customerContact.Trim();
+                var linkedCustomer = _db.GetAllUsers().FirstOrDefault(u =>
+                    u.Role == "Customer" &&
+                    (string.Equals(u.Email, contact, StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(u.Phone, contact, StringComparison.OrdinalIgnoreCase)));
+
+                string ticketCode = _db.CreateRepairTicket(
+                    linkedCustomer?.UserId, customerName, contact, catalogDevice.DeviceType, catalogDevice.FullDisplayName,
+                    serviceCategory, issueDescription, DateTime.Now.ToString("yyyy-MM-dd"), null);
+
+                string staffName = HttpContext.Session.GetString("UserName") ?? "Staff";
+                var created = _db.GetTicketByCode(ticketCode);
+                if (created != null)
+                {
+                    _db.UpdateTicketByStaff(created.TicketId, "Booked",
+                        $"Walk-in intake at the counter — device received by {staffName}.",
+                        null, 0, HttpContext.Session.GetInt32("UserId"), staffName);
+                }
+
+                TempData["Success"] = linkedCustomer != null
+                    ? $"Walk-in ticket {ticketCode} created for {customerName.Trim()} and linked to {linkedCustomer.FullName}'s portal account."
+                    : $"Walk-in ticket {ticketCode} created for {customerName.Trim()}. Give the code to the customer for live tracking.";
+                return RedirectToAction("StaffInbox", new { tab = "walkin" });
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Walk-in intake failed: " + ex.Message;
+                return RedirectToAction("StaffInbox", new { tab = "walkin" });
+            }
+        }
+
         // ==================== LIVE TRACKER & MID-REPAIR QUOTE APPROVAL ====================
         [HttpGet]
         public IActionResult LiveTracker(string? ticketCode)
