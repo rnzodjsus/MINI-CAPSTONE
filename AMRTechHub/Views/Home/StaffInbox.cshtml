@@ -4,8 +4,8 @@
     ViewData["Title"] = "Staff Repair Workspace";
     string[] allStatuses = { "Booked", "Diagnostics", "In Repair", "Ready for Pickup", "Completed", "Cancelled" };
     var incompletePaymentTickets = Model.Tickets.Where(t => t.Status == "Completed" && t.PaymentStatus == "Incomplete Payment").ToList();
-    var walkInDevicesJson = JsonSerializer.Serialize(Model.Devices.Select(d => new { type = d.DeviceType, name = d.FullDisplayName }));
-    var walkInServicesJson = JsonSerializer.Serialize(Model.Services.Where(s => s.IsActive).Select(s => new { name = s.ServiceName, price = s.BasePrice }));
+    var walkInDevicesJson = JsonSerializer.Serialize(Model.Devices.Select(d => new { type = d.DeviceType, brand = d.Brand, name = d.FullDisplayName }));
+    var walkInServicesJson = JsonSerializer.Serialize(Model.Services.Where(s => s.IsActive).Select(s => new { name = s.ServiceName, category = s.DeviceCategory, brandScope = s.BrandScope, price = s.BasePrice }));
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
@@ -615,6 +615,10 @@
             : walkInType.value === 'Computer'
                 ? 'e.g., Dell OptiPlex 7020'
                 : 'e.g., Samsung Galaxy A15 5G';
+        walkInService.value = '';
+        walkInService.classList.remove('is-invalid', 'is-valid');
+        walkInEstimate.classList.add('d-none');
+        refreshWalkInServiceOptions();
     }
 
     function findWalkInDevice() {
@@ -623,23 +627,60 @@
         return walkInDevices.find(d => d.type === walkInType.value && d.name.toLowerCase() === typed) || null;
     }
 
+    function walkInBrandScope() {
+        if (walkInType.value === 'Laptop') return { category: 'Laptop', scope: 'All', noun: 'laptop' };
+        if (walkInType.value === 'Computer') return { category: 'Computer', scope: 'All', noun: 'desktop' };
+        const exact = findWalkInDevice();
+        const text = (exact ? exact.brand : walkInModel.value.trim()).toLowerCase();
+        if (text.includes('samsung') || text.includes('galaxy')) return { category: 'Phone', scope: 'Samsung', noun: 'Samsung phone' };
+        if (text.includes('apple') || text.includes('iphone')) return { category: 'Phone', scope: 'Apple', noun: 'iPhone' };
+        if (exact) return { category: 'Phone', scope: 'Android', noun: exact.brand + ' phone' };
+        return { category: 'Phone', scope: 'AnyPhone', noun: 'cellphone' };
+    }
+
+    function walkInMatchingServices() {
+        const device = findWalkInDevice();
+        if (!device) return [];
+        const ctx = walkInBrandScope();
+        let list = walkInServices.filter(s => s.category === ctx.category);
+        if (ctx.category === 'Phone' && ctx.scope !== 'AnyPhone') {
+            list = list.filter(s => s.brandScope === ctx.scope);
+        }
+        return list;
+    }
+
+    function refreshWalkInServiceOptions() {
+        const device = findWalkInDevice();
+        const list = device ? walkInMatchingServices() : [];
+        fillDatalist('walkInServiceOptions', Array.from(new Set(list.map(s => s.name))));
+        walkInService.placeholder = device
+            ? 'Pick an available ' + walkInBrandScope().noun + ' repair...'
+            : 'Pick the brand & model first...';
+    }
+
     function onWalkInModelInput() {
         const typed = walkInModel.value.trim();
         const device = findWalkInDevice();
         walkInModel.classList.toggle('is-invalid', typed.length > 0 && !device);
         walkInModel.classList.toggle('is-valid', !!device);
         walkInModelError.classList.toggle('d-none', !!device || typed.length === 0);
+        refreshWalkInServiceOptions();
+        updateWalkInEstimate();
     }
 
     function updateWalkInEstimate() {
-        const typed = walkInService.value.trim().toLowerCase();
-        if (!typed) {
+        const typed = walkInService.value.trim();
+        const device = findWalkInDevice();
+        walkInService.classList.remove('is-invalid', 'is-valid');
+        if (!typed || !device) {
             walkInEstimate.classList.add('d-none');
             return;
         }
-        const match = walkInServices.find(s => s.name.toLowerCase() === typed);
+        const scoped = walkInMatchingServices();
+        const match = scoped.find(s => s.name.toLowerCase() === typed.toLowerCase());
         walkInEstimate.classList.remove('d-none');
         if (match) {
+            walkInService.classList.add('is-valid');
             walkInEstimate.className = 'small mt-1 text-success fw-semibold';
             walkInEstimate.innerHTML = '<i class="bi bi-tag-fill me-1"></i>Catalog estimate: \u20B1'
                 + Number(match.price).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -649,10 +690,19 @@
             if (amountInput && box && !box.classList.contains('d-none') && !amountInput.value) {
                 amountInput.value = Number(match.price).toFixed(2);
             }
-        } else {
-            walkInEstimate.className = 'small mt-1 text-muted';
-            walkInEstimate.textContent = 'Custom repair \u2014 the standard diagnostic estimate applies until a quote is set.';
+            return;
         }
+        const otherScope = walkInServices.find(s => s.name.toLowerCase() === typed.toLowerCase());
+        if (otherScope) {
+            walkInService.classList.add('is-invalid');
+            walkInEstimate.className = 'small mt-1 text-danger fw-semibold';
+            walkInEstimate.textContent = 'Not available for ' + device.name + ' \u2014 that is a '
+                + (otherScope.category === 'Phone' ? otherScope.brandScope + ' phone' : otherScope.category.toLowerCase())
+                + ' service. Pick an available ' + walkInBrandScope().noun + ' repair from the list.';
+            return;
+        }
+        walkInEstimate.className = 'small mt-1 text-muted';
+        walkInEstimate.textContent = 'Custom repair \u2014 the standard diagnostic estimate applies until a quote is set.';
     }
 
     function validateWalkInName(input) {
@@ -695,6 +745,19 @@
         }
         walkInModel.value = device.name;
 
+        const typedService = walkInService.value.trim();
+        const scopedServices = walkInMatchingServices();
+        const serviceMatch = scopedServices.find(s => s.name.toLowerCase() === typedService.toLowerCase());
+        const otherScope = walkInServices.find(s => s.name.toLowerCase() === typedService.toLowerCase());
+        if (otherScope && !serviceMatch) {
+            walkInService.classList.add('is-invalid');
+            alert("Service Exception: '" + otherScope.name + "' is not available for " + device.name
+                + ". Pick an available " + walkInBrandScope().noun + " repair from the list.");
+            walkInService.focus();
+            return false;
+        }
+        walkInService.classList.remove('is-invalid');
+
         const pref = document.getElementById('walkInPaymentPreference');
         const amountInput = document.getElementById('walkInAdvanceAmount');
         const refInput = document.getElementById('walkInAdvanceRef');
@@ -725,7 +788,7 @@
         const listId = type === 'Laptop' ? 'walkInLaptopModels' : type === 'Computer' ? 'walkInComputerModels' : 'walkInPhoneModels';
         fillDatalist(listId, walkInDevices.filter(d => d.type === type).map(d => d.name));
     });
-    fillDatalist('walkInServiceOptions', Array.from(new Set(walkInServices.map(s => s.name))));
+    refreshWalkInServiceOptions();
 
     document.addEventListener('DOMContentLoaded', () => {
         const initialStaffTab = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(ViewData["InitialStaffTab"]?.ToString() ?? "tickets"));

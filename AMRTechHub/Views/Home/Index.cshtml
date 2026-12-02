@@ -467,24 +467,24 @@
     function detectBrandScope() {
         const selectedType = typeSelect.value;
         if (selectedType === 'Laptop') {
-            return { category: 'Laptop', scope: 'All', label: 'Laptop Repairs Only' };
+            return { category: 'Laptop', scope: 'All', label: 'Laptop Repairs Only', noun: 'laptop' };
         }
         if (selectedType === 'Computer') {
-            return { category: 'Computer', scope: 'All', label: 'Desktop Parts & Software Repairs' };
+            return { category: 'Computer', scope: 'All', label: 'Desktop Parts & Software Repairs', noun: 'desktop' };
         }
 
         const exact = findCatalogMatch(selectedType, modelInput.value);
         const text = (exact ? exact.brand : modelInput.value.trim()).toLowerCase();
         if (text.includes('samsung') || text.includes('galaxy')) {
-            return { category: 'Phone', scope: 'Samsung', label: 'Samsung Phone Repairs Only' };
+            return { category: 'Phone', scope: 'Samsung', label: 'Samsung Phone Repairs Only', noun: 'Samsung phone' };
         }
         if (text.includes('apple') || text.includes('iphone')) {
-            return { category: 'Phone', scope: 'Apple', label: 'iPhone Repairs Only' };
+            return { category: 'Phone', scope: 'Apple', label: 'iPhone Repairs Only', noun: 'iPhone' };
         }
         if (exact) {
-            return { category: 'Phone', scope: 'Android', label: `${exact.brand} Phone Repairs` };
+            return { category: 'Phone', scope: 'Android', label: `${exact.brand} Phone Repairs`, noun: exact.brand + ' phone' };
         }
-        return { category: 'Phone', scope: 'AnyPhone', label: 'Cellphone Repairs' };
+        return { category: 'Phone', scope: 'AnyPhone', label: 'Cellphone Repairs', noun: 'cellphone' };
     }
 
     function getMatchingServices(queryText = '') {
@@ -532,8 +532,7 @@
         }
 
         const partialMatches = scopedServices.filter(s => s.name.toLowerCase().includes(typedService.toLowerCase()));
-        if (partialMatches.length > 0) {
-            const prices = partialMatches.map(m => Number(m.price));
+        if (partialMatches.length > 0) {            const prices = partialMatches.map(m => Number(m.price));
             const minPrice = Math.min(...prices);
             const maxPrice = Math.max(...prices);
             suggestedServiceLabel.textContent = partialMatches.length === 1
@@ -546,6 +545,16 @@
             suggestedPriceTag.textContent = 'Suggested Estimate';
             suggestedPriceBanner.classList.remove('d-none');
         } else {
+            const otherScope = serviceCatalog.find(s => s.name.toLowerCase() === typedService.toLowerCase());
+            if (otherScope) {
+                const scopeLabel = otherScope.category === 'Phone' ? otherScope.brandScope + ' phone' : otherScope.category;
+                suggestedServiceLabel.textContent = 'Not available for this device';
+                suggestedMetaLabel.textContent = `That is a ${scopeLabel} service — pick an available ${detectBrandScope().noun} repair`;
+                suggestedPriceValue.textContent = '—';
+                suggestedPriceTag.textContent = 'Wrong device category';
+                suggestedPriceBanner.classList.remove('d-none');
+                return;
+            }
             suggestedServiceLabel.textContent = `Custom Repair: "${typedService}"`;
             suggestedMetaLabel.textContent = 'Diagnostic inspection included before final quote';
             suggestedPriceValue.textContent = '₱2,500.00';
@@ -726,6 +735,17 @@
             return false;
         }
         modelInput.value = validDevice.name;
+
+        const typedService = serviceInput.value.trim();
+        if (typedService) {
+            const inScope = getMatchingServices('').some(s => s.name.toLowerCase() === typedService.toLowerCase());
+            const anywhere = serviceCatalog.find(s => s.name.toLowerCase() === typedService.toLowerCase());
+            if (anywhere && !inScope) {
+                alert(`Service Exception: '${anywhere.name}' is not available for ${validDevice.name}. Please pick an available ${detectBrandScope().noun} repair from the list.`);
+                serviceInput.focus();
+                return false;
+            }
+        }
         return true;
     }
 

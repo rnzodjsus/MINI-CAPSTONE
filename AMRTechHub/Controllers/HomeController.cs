@@ -34,6 +34,33 @@ namespace AMRTechHub.Controllers
             PaymentPreferences.FirstOrDefault(p => string.Equals(p, preference?.Trim(), StringComparison.OrdinalIgnoreCase))
             ?? "Pay after repair";
 
+        private static string PhoneBrandScope(string? brand)
+        {
+            string b = (brand ?? string.Empty).ToLowerInvariant();
+            if (b.Contains("samsung")) return "Samsung";
+            if (b.Contains("apple")) return "Apple";
+            return "Android";
+        }
+
+        private static bool IsServiceAvailableForDevice(RepairServiceItem service, DeviceCatalogItem device)
+        {
+            if (!string.Equals(service.DeviceCategory, device.DeviceType, StringComparison.OrdinalIgnoreCase))
+                return false;
+            if (!string.Equals(device.DeviceType, "Phone", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(service.BrandScope, "All", StringComparison.OrdinalIgnoreCase))
+                return true;
+            return string.Equals(service.BrandScope, PhoneBrandScope(device.Brand), StringComparison.OrdinalIgnoreCase);
+        }
+
+        // Custom repair descriptions stay allowed; a catalog service from the wrong device scope is rejected.
+        private string? ValidateServiceScope(string serviceCategory, DeviceCatalogItem device)
+        {
+            var service = _db.GetAllServices().FirstOrDefault(s =>
+                string.Equals(s.ServiceName.Trim(), serviceCategory.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (service == null || IsServiceAvailableForDevice(service, device)) return null;
+            return $"Service Exception: '{service.ServiceName}' is not available for {device.FullDisplayName}. Please choose a repair listed for {device.DeviceType.ToLowerInvariant()} devices.";
+        }
+
         private static string BuildBookingChatMessage(RepairTicket ticket) =>
             $@"Hi {ticket.CustomerName}!
 
@@ -524,6 +551,13 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 return RedirectToAction("Index");
             }
 
+            string? serviceScopeError = ValidateServiceScope(serviceCategory, catalogDevice);
+            if (serviceScopeError != null)
+            {
+                TempData["Error"] = serviceScopeError;
+                return RedirectToAction("Index");
+            }
+
             try
             {
                 string preference = NormalizePaymentPreference(paymentPreference);
@@ -585,6 +619,13 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             if (catalogDevice == null)
             {
                 TempData["Error"] = $"Device Exception: '{deviceModel.Trim()}' is not in our available {deviceType} database catalog. Please select a valid Brand & Model.";
+                return RedirectToAction("StaffInbox", new { tab = "walkin" });
+            }
+
+            string? serviceScopeError = ValidateServiceScope(serviceCategory, catalogDevice);
+            if (serviceScopeError != null)
+            {
+                TempData["Error"] = serviceScopeError;
                 return RedirectToAction("StaffInbox", new { tab = "walkin" });
             }
 
