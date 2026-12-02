@@ -5,16 +5,37 @@ using AMRTechHub.Models;
 
 namespace AMRTechHub.Data
 {
+    public sealed class ChatSendResult
+    {
+        public int MessageId { get; set; }
+        public int? AttachmentId { get; set; }
+    }
+
+    public sealed class ChatAttachmentFile
+    {
+        public string FileName { get; set; } = string.Empty;
+        public string ContentType { get; set; } = "application/octet-stream";
+        public byte[] Data { get; set; } = Array.Empty<byte>();
+    }
+
     public partial class DatabaseHelper
     {
-        public List<ChatParticipant> GetChatParticipants(int currentUserId, string currentRole)
+        public const int MaxChatAttachmentBytes = 4 * 1024 * 1024;
+
+        private static readonly string[] AllowedChatImageTypes =
+            { "image/jpeg", "image/png", "image/gif", "image/webp" };
+
+        public static bool IsAllowedChatImageType(string? contentType) =>
+            contentType != null && Array.IndexOf(AllowedChatImageTypes, contentType.ToLowerInvariant()) >= 0;
+
+        // Customers chat with the support side (Staff + Admin); support chats with customers.
+        public List<ChatParticipant> GetChatParticipants(int currentUserId, string? currentRole)
         {
-            List<ChatParticipant> participants = new();
-            string otherRole = currentRole == "Staff" ? "Customer" : "Staff";
+            bool isCustomer = (currentRole ?? string.Empty) == "Customer";
             using NpgsqlConnection conn = new(_connectionString);
             conn.Open();
             const string sql = @"SELECT u.UserId, u.FullName, u.Email,
-                                        COALESCE((SELECT cm.MessageText FROM ChatMessages cm
+                                        COALESCE((SELECT COALESCE(NULLIF(cm.MessageText, ''), 'Photo') FROM ChatMessages cm
                                                 WHERE (cm.SenderUserId = u.UserId AND cm.RecipientUserId = @CurrentUserId)
                                                    OR (cm.SenderUserId = @CurrentUserId AND cm.RecipientUserId = u.UserId)
                                                 ORDER BY cm.SentAt DESC, cm.MessageId DESC LIMIT 1), 'No messages yet'),
@@ -24,12 +45,16 @@ namespace AMRTechHub.Data
                                         (SELECT COUNT(1) FROM ChatMessages cm
                                          WHERE cm.SenderUserId = u.UserId AND cm.RecipientUserId = @CurrentUserId AND cm.ReadAt IS NULL)
                                  FROM Users u
-                                 WHERE u.Role = @OtherRole AND u.IsActive = TRUE
+                                 WHERE u.IsActive = TRUE
+                                   AND u.UserId <> @CurrentUserId
+                                   AND ((@IsCustomer = TRUE AND u.Role IN ('Staff', 'Admin'))
+                                     OR (@IsCustomer = FALSE AND u.Role = 'Customer'))
                                  ORDER BY 6 DESC, 5 DESC, 2";
             using NpgsqlCommand cmd = new(sql, conn);
             cmd.Parameters.AddWithValue("@CurrentUserId", currentUserId);
-            cmd.Parameters.AddWithValue("@OtherRole", otherRole);
+            cmd.Parameters.AddWithValue("@IsCustomer", isCustomer);
             using NpgsqlDataReader r = cmd.ExecuteReader();
+            List<ChatParticipant> participants = new();
             while (r.Read())
             {
                 participants.Add(new ChatParticipant
@@ -57,9 +82,11 @@ namespace AMRTechHub.Data
             }
 
             List<ChatMessage> messages = new();
-            const string sql = @"SELECT cm.MessageId, cm.SenderUserId, cm.RecipientUserId, u.FullName, cm.MessageText, cm.SentAt, cm.ReadAt
+            const string sql = @"SELECT cm.MessageId, cm.SenderUserId, cm.RecipientUserId, u.FullName, cm.MessageText, cm.SentAt, cm.ReadAt,
+                                        a.AttachmentId, a.FileName, a.ContentType, a.SizeBytes
                                  FROM ChatMessages cm
                                  JOIN Users u ON u.UserId = cm.SenderUserId
+                                 LEFT JOIN ChatAttachments a ON a.MessageId = cm.MessageId
                                  WHERE ((cm.SenderUserId = @CurrentUserId AND cm.RecipientUserId = @OtherUserId)
                                     OR (cm.SenderUserId = @OtherUserId AND cm.RecipientUserId = @CurrentUserId))
                                    AND cm.MessageId > @AfterId
@@ -79,17 +106,36 @@ namespace AMRTechHub.Data
                     SenderName = r.GetString(3),
                     MessageText = r.GetString(4),
                     SentAt = r.GetDateTime(5),
-                    ReadAt = r.IsDBNull(6) ? null : r.GetDateTime(6)
+                    ReadAt = r.IsDBNull(6) ? null : r.GetDateTime(6),
+                    AttachmentId = r.IsDBNull(7) ? null : r.GetInt32(7),
+                    AttachmentName = r.IsDBNull(8) ? null : r.GetString(8),
+                    AttachmentType = r.IsDBNull(9) ? null : r.GetString(9),
+                    AttachmentSize = r.IsDBNull(10) ? null : Convert.ToInt32(r.GetInt32(10))
                 });
             }
             return messages;
         }
 
-        public int SendChatMessage(int senderUserId, int recipientUserId, string messageText)
+        public ChatSendResult SendChatMessage(int senderUserId, int recipientUserId, string messageText,
+            byte[]? attachmentData = null, string? attachmentName = null, string? attachmentType = null)
         {
             string cleanMessage = (messageText ?? string.Empty).Trim();
-            if (string.IsNullOrWhiteSpace(cleanMessage) || cleanMessage.Length > 1000)
-                throw new ArgumentException("Message must contain 1 to 1000 characters.");
+            bool hasAttachment = attachmentData != null && attachmentData.Length > 0;
+
+            if (cleanMessage.Length > 1000)
+                throw new ArgumentException("Message must contain at most 1000 characters.");
+            if (!hasAttachment && cleanMessage.Length == 0)
+                throw new ArgumentException("Write a message or attach a photo.");
+            if (hasAttachment)
+            {
+                if (!IsAllowedChatImageType(attachmentType))
+                    throw new ArgumentException("Only JPG, PNG, GIF, or WEBP images can be attached.");
+                if (attachmentData!.Length > MaxChatAttachmentBytes)
+                    throw new ArgumentException("Photos must be 4 MB or smaller.");
+                attachmentName = string.IsNullOrWhiteSpace(attachmentName) ? "photo" : attachmentName!.Trim();
+                if (attachmentName.Length > 200)
+                    attachmentName = attachmentName.Substring(attachmentName.Length - 200);
+            }
 
             using NpgsqlConnection conn = new(_connectionString);
             conn.Open();
@@ -118,10 +164,15 @@ namespace AMRTechHub.Data
                 }
             }
 
-            if (string.IsNullOrEmpty(senderRole) || string.IsNullOrEmpty(recipientRole) || senderRole == recipientRole)
-                throw new InvalidOperationException("Chat is available only between an active customer and an active staff member.");
+            bool senderIsSupport = senderRole == "Staff" || senderRole == "Admin";
+            bool recipientIsSupport = recipientRole == "Staff" || recipientRole == "Admin";
+            bool supportToCustomer =
+                (senderIsSupport && recipientRole == "Customer") ||
+                (senderRole == "Customer" && recipientIsSupport);
+            if (string.IsNullOrEmpty(senderRole) || string.IsNullOrEmpty(recipientRole) || !supportToCustomer)
+                throw new InvalidOperationException("Chat is available only between an active customer and the support team.");
 
-            int messageId;
+            ChatSendResult result = new();
             using (NpgsqlCommand cmd = new(@"INSERT INTO ChatMessages (SenderUserId, RecipientUserId, MessageText)
                                          VALUES (@SenderUserId, @RecipientUserId, @MessageText)
                                          RETURNING MessageId", conn, transaction))
@@ -129,13 +180,51 @@ namespace AMRTechHub.Data
                 cmd.Parameters.AddWithValue("@SenderUserId", senderUserId);
                 cmd.Parameters.AddWithValue("@RecipientUserId", recipientUserId);
                 cmd.Parameters.AddWithValue("@MessageText", cleanMessage);
-                messageId = Convert.ToInt32(cmd.ExecuteScalar());
+                result.MessageId = Convert.ToInt32(cmd.ExecuteScalar());
+            }
+
+            if (hasAttachment)
+            {
+                using NpgsqlCommand cmd = new(@"INSERT INTO ChatAttachments (MessageId, FileName, ContentType, SizeBytes, Data)
+                                             VALUES (@MessageId, @FileName, @ContentType, @SizeBytes, @Data)
+                                             RETURNING AttachmentId", conn, transaction);
+                cmd.Parameters.AddWithValue("@MessageId", result.MessageId);
+                cmd.Parameters.AddWithValue("@FileName", attachmentName!);
+                cmd.Parameters.AddWithValue("@ContentType", attachmentType!.ToLowerInvariant());
+                cmd.Parameters.AddWithValue("@SizeBytes", attachmentData!.Length);
+                cmd.Parameters.AddWithValue("@Data", attachmentData);
+                result.AttachmentId = Convert.ToInt32(cmd.ExecuteScalar());
             }
 
             InsertNotification(conn, transaction, recipientUserId, "New chat message",
-                $"You have a new message from {senderName}.", "Chat", $"/Home/Chat?userId={senderUserId}");
+                hasAttachment && cleanMessage.Length == 0
+                    ? $"You have a new photo from {senderName}."
+                    : $"You have a new message from {senderName}.",
+                "Chat", $"/Home/Chat?userId={senderUserId}");
             transaction.Commit();
-            return messageId;
+            return result;
+        }
+
+        public ChatAttachmentFile? GetChatAttachment(int attachmentId, int userId)
+        {
+            using NpgsqlConnection conn = new(_connectionString);
+            conn.Open();
+            const string sql = @"SELECT a.FileName, a.ContentType, a.Data
+                                 FROM ChatAttachments a
+                                 JOIN ChatMessages cm ON cm.MessageId = a.MessageId
+                                 WHERE a.AttachmentId = @AttachmentId
+                                   AND (cm.SenderUserId = @UserId OR cm.RecipientUserId = @UserId)";
+            using NpgsqlCommand cmd = new(sql, conn);
+            cmd.Parameters.AddWithValue("@AttachmentId", attachmentId);
+            cmd.Parameters.AddWithValue("@UserId", userId);
+            using NpgsqlDataReader r = cmd.ExecuteReader();
+            if (!r.Read()) return null;
+            return new ChatAttachmentFile
+            {
+                FileName = r.GetString(0),
+                ContentType = r.GetString(1),
+                Data = (byte[])r[2]
+            };
         }
     }
 }

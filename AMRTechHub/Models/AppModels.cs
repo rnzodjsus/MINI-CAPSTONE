@@ -130,6 +130,11 @@ namespace AMRTechHub.Models
         public string MessageText { get; set; } = string.Empty;
         public DateTime SentAt { get; set; }
         public DateTime? ReadAt { get; set; }
+        public int? AttachmentId { get; set; }
+        public string? AttachmentName { get; set; }
+        public string? AttachmentType { get; set; }
+        public int? AttachmentSize { get; set; }
+        public bool HasImageAttachment => AttachmentId.HasValue && AttachmentType != null && AttachmentType.StartsWith("image/");
     }
 
     public class ChatParticipant

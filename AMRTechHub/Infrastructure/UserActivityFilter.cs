@@ -12,7 +12,7 @@ public class UserActivityFilter : IAsyncActionFilter
     {
         "Login", "Logout", "Register", "ForgotPassword",
         "Notifications", "OpenNotification", "MarkNotificationRead", "MarkAllNotificationsRead",
-        "ChatUpdates", "SendMessage", "SendMessageAjax", "NavbarCounts", "Error"
+        "ChatUpdates", "ChatList", "ChatAttachment", "SendMessage", "SendMessageAjax", "NavbarCounts", "Error"
     };
 
     private readonly DatabaseHelper _db;

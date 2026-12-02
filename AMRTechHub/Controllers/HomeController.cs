@@ -323,23 +323,65 @@ namespace AMRTechHub.Controllers
             return RedirectToAction("Chat", new { userId = recipientUserId });
         }
 
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> SendMessageAjax(int recipientUserId, string messageText)
+        [HttpGet]
+        public IActionResult ChatList()
         {
             int? userId = HttpContext.Session.GetInt32("UserId");
             string? role = HttpContext.Session.GetString("UserRole");
             if (!userId.HasValue || (role != "Customer" && !IsStaffOrAdmin(role)))
                 return Unauthorized();
 
+            var participants = _db.GetChatParticipants(userId.Value, role);
+            return Json(participants.Select(p => new
+            {
+                userId = p.UserId,
+                fullName = p.FullName,
+                email = p.Email,
+                lastMessage = p.LastMessage,
+                lastMessageAt = p.LastMessageAt.ToString("MMM dd, hh:mm tt"),
+                unreadCount = p.UnreadCount
+            }));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SendMessageAjax(int recipientUserId, string? messageText, IFormFile? attachment)
+        {
+            int? userId = HttpContext.Session.GetInt32("UserId");
+            string? role = HttpContext.Session.GetString("UserRole");
+            if (!userId.HasValue || (role != "Customer" && !IsStaffOrAdmin(role)))
+                return Unauthorized();
+
+            byte[]? attachmentData = null;
+            string? attachmentName = null;
+            string? attachmentType = null;
+
+            if (attachment != null && attachment.Length > 0)
+            {
+                if (attachment.Length > DatabaseHelper.MaxChatAttachmentBytes)
+                    return BadRequest(new { success = false, message = "Photos must be 4 MB or smaller." });
+                string contentType = (attachment.ContentType ?? string.Empty).ToLowerInvariant();
+                if (!DatabaseHelper.IsAllowedChatImageType(contentType))
+                    return BadRequest(new { success = false, message = "Only JPG, PNG, GIF, or WEBP images can be attached." });
+                using var buffer = new MemoryStream();
+                await attachment.CopyToAsync(buffer);
+                attachmentData = buffer.ToArray();
+                attachmentName = System.IO.Path.GetFileName(attachment.FileName);
+                attachmentType = contentType;
+            }
+
             try
             {
-                int messageId = _db.SendChatMessage(userId.Value, recipientUserId, messageText);
+                var sent = _db.SendChatMessage(userId.Value, recipientUserId, messageText ?? string.Empty,
+                    attachmentData, attachmentName, attachmentType);
                 await _live.NotifyChatMessageAsync(recipientUserId, userId.Value);
                 return Json(new
                 {
                     success = true,
-                    messageId,
+                    messageId = sent.MessageId,
+                    attachmentId = sent.AttachmentId,
+                    attachmentName,
+                    attachmentType,
                     senderName = HttpContext.Session.GetString("UserName") ?? "You",
                     messageText = (messageText ?? string.Empty).Trim(),
                     sentAt = DateTime.Now.ToString("MMM dd, yyyy hh:mm tt")
@@ -349,6 +391,18 @@ namespace AMRTechHub.Controllers
             {
                 return BadRequest(new { success = false, message = ex.Message });
             }
+        }
+
+        [HttpGet]
+        public IActionResult ChatAttachment(int id)
+        {
+            int? userId = HttpContext.Session.GetInt32("UserId");
+            if (!userId.HasValue) return Unauthorized();
+
+            var file = _db.GetChatAttachment(id, userId.Value);
+            if (file == null) return NotFound();
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+            return File(file.Data, file.ContentType);
         }
 
         [HttpGet]
@@ -369,7 +423,10 @@ namespace AMRTechHub.Controllers
                 senderName = m.SenderName,
                 messageText = m.MessageText,
                 sentAt = m.SentAt.ToString("MMM dd, yyyy hh:mm tt"),
-                isMine = m.SenderUserId == currentUserId.Value
+                isMine = m.SenderUserId == currentUserId.Value,
+                attachmentId = m.AttachmentId,
+                attachmentName = m.AttachmentName,
+                attachmentType = m.AttachmentType
             }));
         }
 

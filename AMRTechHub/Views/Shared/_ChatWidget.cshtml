@@ -1,0 +1,67 @@
+@using Microsoft.AspNetCore.Http
+@{
+    var widgetRole = Context.Session.GetString("UserRole") ?? "Customer";
+    var widgetUnread = (int)(Context.Items["UnreadChats"] ?? 0);
+    bool widgetIsSupport = widgetRole == "Staff" || widgetRole == "Admin";
+}
+
+<div id="chatWidget" class="chat-widget" data-support="@(widgetIsSupport ? "true" : "false")">
+    <button type="button" id="chatWidgetToggle" class="chat-widget-toggle" aria-label="Open chat" aria-expanded="false" aria-controls="chatWidgetPanel">
+        <i class="bi bi-chat-dots-fill chat-widget-toggle-open"></i>
+        <i class="bi bi-chevron-down chat-widget-toggle-close"></i>
+        <span id="chatBadge" class="chat-widget-badge @(widgetUnread > 0 ? "" : "d-none")">@widgetUnread</span>
+    </button>
+
+    <section id="chatWidgetPanel" class="chat-widget-panel" aria-label="Chat" hidden>
+        <header class="chat-widget-header">
+            <div class="d-flex align-items-center gap-2 overflow-hidden">
+                <span class="chat-widget-avatar"><i class="bi bi-headset"></i></span>
+                <div class="overflow-hidden">
+                    <div class="chat-widget-title" id="chatWidgetTitle">Messages</div>
+                    <div class="chat-widget-subtitle" id="chatWidgetSubtitle">@(widgetIsSupport ? "Customer conversations" : "AMR Tech Hub support")</div>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-1">
+                <button type="button" id="chatWidgetBack" class="chat-widget-icon-btn d-none" aria-label="Back to conversations">
+                    <i class="bi bi-chevron-left"></i>
+                </button>
+                <button type="button" id="chatWidgetClose" class="chat-widget-icon-btn" aria-label="Minimize chat">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+        </header>
+
+        <div id="chatWidgetList" class="chat-widget-list" role="list">
+            <div class="chat-widget-placeholder">
+                <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Loading conversations...
+            </div>
+        </div>
+
+        <div id="chatWidgetThread" class="chat-widget-thread d-none">
+            <div id="chatWidgetMessages" class="chat-widget-messages" aria-live="polite"></div>
+            <div id="chatWidgetError" class="chat-widget-error d-none" role="alert"></div>
+            <div id="chatWidgetPreview" class="chat-widget-preview d-none">
+                <img id="chatWidgetPreviewImg" alt="Photo preview">
+                <div class="chat-widget-preview-meta">
+                    <span id="chatWidgetPreviewName" class="chat-widget-preview-name text-truncate"></span>
+                    <span class="chat-widget-preview-hint">Photo ready to send</span>
+                </div>
+                <button type="button" id="chatWidgetPreviewRemove" class="chat-widget-preview-remove" aria-label="Remove photo">
+                    <i class="bi bi-x"></i>
+                </button>
+            </div>
+            <form id="chatWidgetForm" class="chat-widget-composer" autocomplete="off">
+                <input type="file" id="chatWidgetFile" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+                <button type="button" id="chatWidgetAttach" class="chat-widget-icon-btn" title="Send a photo" aria-label="Attach a photo">
+                    <i class="bi bi-image"></i>
+                </button>
+                <label for="chatWidgetInput" class="visually-hidden">Message</label>
+                <textarea id="chatWidgetInput" rows="1" maxlength="1000" placeholder="Type a message..."></textarea>
+                <button type="submit" id="chatWidgetSend" class="chat-widget-send" title="Send" aria-label="Send message">
+                    <i class="bi bi-send-fill"></i>
+                </button>
+            </form>
+        </div>
+    </section>
+</div>
+<form id="chatWidgetAntiForgery" class="d-none" aria-hidden="true">@Html.AntiForgeryToken()</form>
