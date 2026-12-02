@@ -25,6 +25,15 @@ namespace AMRTechHub.Controllers
 
         private static bool IsStaffOrAdmin(string? role) => role == "Staff" || role == "Admin";
 
+        private static readonly string[] PaymentPreferences =
+        {
+            "Pay after repair", "Advance – GCash", "Advance – Bank Transfer", "Advance – Cash at counter"
+        };
+
+        private static string NormalizePaymentPreference(string? preference) =>
+            PaymentPreferences.FirstOrDefault(p => string.Equals(p, preference?.Trim(), StringComparison.OrdinalIgnoreCase))
+            ?? "Pay after repair";
+
         private static string BuildBookingChatMessage(RepairTicket ticket) =>
             $@"Hi {ticket.CustomerName}!
 
@@ -34,6 +43,7 @@ Ticket: {ticket.TicketCode}
 Device: {ticket.DeviceModel}
 Service: {ticket.ServiceCategory}
 Estimated total: ₱{ticket.EstimatedTotal:N2}
+Payment option: {ticket.PaymentPreference}
 
 Follow the repair and view your order details here:
 /Home/OrderDetails?ticketCode={ticket.TicketCode}
@@ -386,7 +396,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             if (attachment != null && attachment.Length > 0)
             {
                 if (attachment.Length > DatabaseHelper.MaxChatAttachmentBytes)
-                    return BadRequest(new { success = false, message = "Photos must be 4 MB or smaller." });
+                    return BadRequest(new { success = false, message = "Photos must be 10 MB or smaller." });
                 string contentType = (attachment.ContentType ?? string.Empty).ToLowerInvariant();
                 if (!DatabaseHelper.IsAllowedChatImageType(contentType))
                     return BadRequest(new { success = false, message = "Only JPG, PNG, GIF, or WEBP images can be attached." });
@@ -491,7 +501,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
-        public async Task<IActionResult> BookRepair(string customerName, string customerContact, string deviceType, string deviceModel, string serviceCategory, string issueDescription, string? preferredDate, string? preferredTime)
+        public async Task<IActionResult> BookRepair(string customerName, string customerContact, string deviceType, string deviceModel, string serviceCategory, string issueDescription, string? preferredDate, string? preferredTime, string? paymentPreference)
         {
             if (!DatabaseHelper.IsValidName(customerName))
             {
@@ -516,10 +526,11 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
 
             try
             {
+                string preference = NormalizePaymentPreference(paymentPreference);
                 int? userId = HttpContext.Session.GetInt32("UserId");
                 string ticketCode = _db.CreateRepairTicket(
                     userId, customerName, customerContact, catalogDevice.DeviceType, catalogDevice.FullDisplayName,
-                    serviceCategory, issueDescription, preferredDate, preferredTime
+                    serviceCategory, issueDescription, preferredDate, preferredTime, preference
                 );
 
                 _messenger.SendToContact(customerContact, $"Repair booked: {ticketCode}",
@@ -552,7 +563,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
-        public async Task<IActionResult> WalkInRepair(string customerName, string customerContact, string deviceType, string deviceModel, string serviceCategory, string issueDescription)
+        public async Task<IActionResult> WalkInRepair(string customerName, string customerContact, string deviceType, string deviceModel, string serviceCategory, string issueDescription, string? paymentPreference, decimal? advanceAmount, string? advanceReference)
         {
             if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
                 return RedirectToAction("Login");
@@ -580,6 +591,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             try
             {
                 string contact = customerContact.Trim();
+                string preference = NormalizePaymentPreference(paymentPreference);
                 var linkedCustomer = _db.GetAllUsers().FirstOrDefault(u =>
                     u.Role == "Customer" &&
                     (string.Equals(u.Email, contact, StringComparison.OrdinalIgnoreCase) ||
@@ -587,15 +599,47 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
 
                 string ticketCode = _db.CreateRepairTicket(
                     linkedCustomer?.UserId, customerName, contact, catalogDevice.DeviceType, catalogDevice.FullDisplayName,
-                    serviceCategory, issueDescription, DateTime.Now.ToString("yyyy-MM-dd"), null);
+                    serviceCategory, issueDescription, DateTime.Now.ToString("yyyy-MM-dd"), null, preference);
 
                 string staffName = HttpContext.Session.GetString("UserName") ?? "Staff";
+                int? staffId = HttpContext.Session.GetInt32("UserId");
+                string paymentNote = string.Empty;
+
+                // A walk-in customer may insist on paying first; record the advance right away.
+                if (advanceAmount.HasValue && advanceAmount.Value > 0)
+                {
+                    string digitalMethod = preference.Contains("GCash", StringComparison.OrdinalIgnoreCase)
+                        ? "E-Wallet"
+                        : preference.Contains("Bank", StringComparison.OrdinalIgnoreCase) ? "Bank Transfer" : string.Empty;
+                    string reference = (advanceReference ?? string.Empty).Trim();
+                    if (digitalMethod.Length == 0)
+                    {
+                        paymentNote = " Advance payment not recorded: select an Advance – GCash or Advance – Bank Transfer option.";
+                    }
+                    else if (!Regex.IsMatch(reference, digitalMethod == "E-Wallet" ? @"^\d{6,20}$" : @"^[A-Za-z0-9-]{6,20}$"))
+                    {
+                        paymentNote = " Advance payment not recorded: enter a valid 6–20 character reference.";
+                    }
+                    else
+                    {
+                        try
+                        {
+                            string label = digitalMethod == "E-Wallet" ? $"GCash Ref #{reference}" : $"Bank Transfer Ref #{reference}";
+                            _db.SubmitTicketPayment(ticketCode, digitalMethod, label, 0m, advanceAmount.Value, staffId, staffName, allowBeforeCompletion: true);
+                            paymentNote = $" Advance payment of ₱{advanceAmount.Value:N2} via {digitalMethod} recorded.";
+                        }
+                        catch (Exception payEx)
+                        {
+                            paymentNote = " Advance payment not recorded: " + payEx.Message;
+                        }
+                    }
+                }
                 var created = _db.GetTicketByCode(ticketCode);
                 if (created != null)
                 {
                     _db.UpdateTicketByStaff(created.TicketId, "Booked",
-                        $"Walk-in intake at the counter — device received by {staffName}.",
-                        null, 0, HttpContext.Session.GetInt32("UserId"), staffName);
+                        $"Walk-in intake at the counter — device received by {staffName}. Payment option: {preference}.",
+                        null, 0, staffId, staffName);
 
                     if (linkedCustomer != null)
                     {
@@ -605,9 +649,9 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                     }
                 }
 
-                TempData["Success"] = linkedCustomer != null
+                TempData["Success"] = (linkedCustomer != null
                     ? $"Walk-in ticket {ticketCode} created for {customerName.Trim()} and linked to {linkedCustomer.FullName}'s portal account."
-                    : $"Walk-in ticket {ticketCode} created for {customerName.Trim()}. Give the code to the customer for live tracking.";
+                    : $"Walk-in ticket {ticketCode} created for {customerName.Trim()}. Give the code to the customer for live tracking.") + paymentNote;
                 return RedirectToAction("StaffInbox", new { tab = "walkin" });
             }
             catch (Exception ex)
@@ -894,9 +938,18 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                         return RedirectToAction("LiveTracker", new { ticketCode });
                     }
                 }
+                else if (paymentMethod == "Bank Transfer")
+                {
+                    string bankRef = (paymentReference ?? string.Empty).Trim();
+                    if (!Regex.IsMatch(bankRef, @"^[A-Za-z0-9-]{6,20}$"))
+                    {
+                        TempData["Error"] = "Invalid Bank Transfer reference: use 6 to 20 letters, digits, or dashes.";
+                        return RedirectToAction("LiveTracker", new { ticketCode });
+                    }
+                }
                 else if (paymentMethod != "Debit Card")
                 {
-                    TempData["Error"] = "Please select Cash, E-Wallet, or Debit Card.";
+                    TempData["Error"] = "Please select Cash, E-Wallet, Bank Transfer, or Debit Card.";
                     return RedirectToAction("LiveTracker", new { ticketCode });
                 }
                 if (paymentMethod == "Debit Card" && !DatabaseHelper.IsValidName(cardholderName))
@@ -920,6 +973,85 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 TempData["Error"] = "Payment processing error: " + ex.Message;
             }
 
+            return RedirectToAction("LiveTracker", new { ticketCode });
+        }
+
+        // Pay-first settlement via GCash or bank transfer while the repair is still on the bench.
+        [HttpPost]
+        public async Task<IActionResult> SubmitAdvancePayment(string ticketCode, string paymentMethod, string paymentReference, decimal amount)
+        {
+            string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
+            if (IsStaffOrAdmin(role))
+            {
+                TempData["Error"] = "Staff record advance payments inside the walk-in intake or staff workspace.";
+                return RedirectToAction("StaffInbox", new { search = ticketCode });
+            }
+            if (string.IsNullOrWhiteSpace(ticketCode))
+                return RedirectToAction("LiveTracker");
+
+            if (paymentMethod != "E-Wallet" && paymentMethod != "Bank Transfer")
+            {
+                TempData["Error"] = "Choose GCash (E-Wallet) or Bank Transfer for an advance payment.";
+                return RedirectToAction("LiveTracker", new { ticketCode });
+            }
+
+            try
+            {
+                var ticket = _db.GetTicketByCode(ticketCode);
+                if (ticket == null || ticket.Status == "Cancelled")
+                {
+                    TempData["Error"] = "This booking is not available for advance payment.";
+                    return RedirectToAction("LiveTracker", new { ticketCode });
+                }
+                if (ticket.PaymentStatus == "Paid" || ticket.RemainingBalance <= 0)
+                {
+                    TempData["Error"] = "This booking is already fully paid.";
+                    return RedirectToAction("LiveTracker", new { ticketCode });
+                }
+
+                int? actorId = HttpContext.Session.GetInt32("UserId");
+                string actorEmail = HttpContext.Session.GetString("UserEmail") ?? string.Empty;
+                if (role == "Customer" && ticket.UserId.HasValue && ticket.UserId.Value != (actorId ?? 0))
+                {
+                    TempData["Error"] = "Permission denied: this order belongs to another customer account.";
+                    return RedirectToAction("LiveTracker", new { ticketCode });
+                }
+                if (role == "Customer" && !ticket.UserId.HasValue &&
+                    !string.Equals(ticket.CustomerContact, actorEmail, StringComparison.OrdinalIgnoreCase))
+                {
+                    TempData["Error"] = "Permission denied: this ticket is not linked to your signed-in customer account.";
+                    return RedirectToAction("LiveTracker", new { ticketCode });
+                }
+
+                string reference = (paymentReference ?? string.Empty).Trim();
+                bool validRef = paymentMethod == "E-Wallet"
+                    ? Regex.IsMatch(reference, @"^\d{6,20}$")
+                    : Regex.IsMatch(reference, @"^[A-Za-z0-9-]{6,20}$");
+                if (!validRef)
+                {
+                    TempData["Error"] = paymentMethod == "E-Wallet"
+                        ? "Invalid GCash reference: enter 6 to 20 numeric digits."
+                        : "Invalid bank reference: use 6 to 20 letters, digits, or dashes.";
+                    return RedirectToAction("LiveTracker", new { ticketCode });
+                }
+                if (amount <= 0 || amount > ticket.RemainingBalance)
+                {
+                    TempData["Error"] = $"Enter an advance amount greater than ₱0.00 and no more than ₱{ticket.RemainingBalance:N2}.";
+                    return RedirectToAction("LiveTracker", new { ticketCode });
+                }
+
+                string actorName = HttpContext.Session.GetString("UserName") ?? ticket.CustomerName;
+                string label = paymentMethod == "E-Wallet" ? $"GCash Ref #{reference}" : $"Bank Transfer Ref #{reference}";
+                _db.SubmitTicketPayment(ticket.TicketCode, paymentMethod, label, 0m, amount, actorId, actorName, allowBeforeCompletion: true);
+                _messenger.SendToContact(ticket.CustomerContact, $"Advance payment received for {ticket.TicketCode}",
+                    $"₱{amount:N2} via {paymentMethod} was recorded before pickup for {ticket.TicketCode}.");
+                await _live.NotifyStaffAsync($"Advance {paymentMethod} payment ₱{amount:N2} recorded for {ticket.TicketCode}", ticket.TicketCode);
+                TempData["Success"] = $"Advance payment of ₱{amount:N2} via {paymentMethod} recorded for {ticket.TicketCode}. It is deducted from the final bill.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Advance payment error: " + ex.Message;
+            }
             return RedirectToAction("LiveTracker", new { ticketCode });
         }
 

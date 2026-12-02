@@ -20,7 +20,7 @@ namespace AMRTechHub.Data
 
     public partial class DatabaseHelper
     {
-        public const int MaxChatAttachmentBytes = 4 * 1024 * 1024;
+        public const int MaxChatAttachmentBytes = 10 * 1024 * 1024;
 
         private static readonly string[] AllowedChatImageTypes =
             { "image/jpeg", "image/png", "image/gif", "image/webp" };
@@ -131,7 +131,7 @@ namespace AMRTechHub.Data
                 if (!IsAllowedChatImageType(attachmentType))
                     throw new ArgumentException("Only JPG, PNG, GIF, or WEBP images can be attached.");
                 if (attachmentData!.Length > MaxChatAttachmentBytes)
-                    throw new ArgumentException("Photos must be 4 MB or smaller.");
+                    throw new ArgumentException("Photos must be 10 MB or smaller.");
                 attachmentName = string.IsNullOrWhiteSpace(attachmentName) ? "photo" : attachmentName!.Trim();
                 if (attachmentName.Length > 200)
                     attachmentName = attachmentName.Substring(attachmentName.Length - 200);

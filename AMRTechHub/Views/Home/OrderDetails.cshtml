@@ -55,6 +55,15 @@
         "Incomplete Payment" => "text-bg-danger",
         _ => "text-bg-secondary"
     };
+
+    int warrantyDays = Model.Service?.WarrantyDays ?? 90;
+    Model.StageTimes.TryGetValue("Completed", out var releasedAt);
+    DateTime warrantyStart = releasedAt ?? ticket.UpdatedAt;
+    DateTime warrantyEnd = warrantyStart.AddDays(warrantyDays);
+    if (warrantyStart.Date > DateTime.Today) warrantyStart = DateTime.Today;
+    string warrantyState = ticket.Status == "Completed" ? "Active"
+        : ticket.Status == "Cancelled" ? "Void (cancelled)"
+        : "Starts on release";
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
@@ -285,7 +294,51 @@
             </div>
         </div>
 
-        <div class="d-grid gap-2">
+        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <h6 class="fw-800 mb-0"><i class="bi bi-shield-check me-1" style="color:#0F5C54;"></i>Warranty &amp; After-Sales</h6>
+                <span class="badge rounded-pill @(ticket.Status == "Completed" ? "text-bg-success" : ticket.Status == "Cancelled" ? "text-bg-secondary" : "text-bg-light border text-dark")">@warrantyState</span>
+            </div>
+            <div class="p-3 rounded-3 mb-3" style="background:#F4FBF9;border:1px solid #BCE3DA;">
+                <div class="d-flex justify-content-between small">
+                    <span class="text-muted">Warranty type</span>
+                    <span class="fw-semibold text-dark">Carry-in service warranty</span>
+                </div>
+                <div class="d-flex justify-content-between small mt-1">
+                    <span class="text-muted">Coverage period</span>
+                    <span class="fw-semibold text-dark">@warrantyDays days from release</span>
+                </div>
+                <div class="d-flex justify-content-between small mt-1">
+                    <span class="text-muted">Valid from</span>
+                    <span class="fw-semibold text-dark">@warrantyStart.ToString("MMM dd, yyyy")</span>
+                </div>
+                <div class="d-flex justify-content-between small mt-1">
+                    <span class="text-muted">Valid until</span>
+                    <span class="fw-semibold text-dark">@warrantyEnd.ToString("MMM dd, yyyy")</span>
+                </div>
+            </div>
+            <div class="small fw-semibold text-dark mb-1">What is covered</div>
+            <ul class="small text-muted ps-3 mb-2">
+                <li>The replaced parts and labor for the repaired fault.</li>
+                <li>Free re-diagnosis if the same issue comes back within the period.</li>
+                <li>Coverage starts on the completion date of this repair order.</li>
+            </ul>
+            <div class="small fw-semibold text-dark mb-1">Not covered</div>
+            <ul class="small text-muted ps-3 mb-2">
+                <li>New damage: liquid spills, drops, cracked screens, or bent frames.</li>
+                <li>Wear and tear such as battery aging or cosmetic scratches.</li>
+                <li>Repairs done by other shops or self-disassembly attempts.</li>
+                <li>Lost or stolen devices — bring a valid ID when claiming.</li>
+            </ul>
+            <div class="small fw-semibold text-dark mb-1">How to claim</div>
+            <ol class="small text-muted ps-3 mb-0">
+                <li>Visit the AMR Tech Hub counter or message us in Chat with your claim code.</li>
+                <li>Present this order code <strong class="text-dark">@ticket.TicketCode</strong> and a valid ID.</li>
+                <li>We will re-test the device and honor the repair at no extra labor cost.</li>
+            </ol>
+        </div>
+
+        <div class="d-grid gap-2 my-4">
             <a asp-action="LiveTracker" asp-route-ticketCode="@ticket.TicketCode" class="btn btn-brand rounded-3 fw-bold">
                 <i class="bi bi-radar me-1"></i> Open Live Tracker
             </a>

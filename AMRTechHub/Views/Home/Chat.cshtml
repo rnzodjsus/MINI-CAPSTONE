@@ -111,18 +111,32 @@
                     }
                 </div>
 
-                <form id="chatForm" asp-action="SendMessage" method="post" class="p-3 border-top">
-                    <input type="hidden" name="recipientUserId" value="@Model.SelectedUserId">
-                    <label for="chatMessageInput" class="visually-hidden">Message</label>
-                    <div class="input-group">
-                        <textarea id="chatMessageInput" name="messageText" class="form-control" rows="2" maxlength="1000"
-                                  placeholder="Type your message..." required></textarea>
-                        <button id="chatSendButton" type="submit" class="btn text-white fw-semibold px-4" style="background-color:#0F5C54;">
-                            <i class="bi bi-send me-1"></i> Send
-                        </button>
-                    </div>
-                    <div class="text-muted mt-1" style="font-size:0.68rem;">Press Enter to send or Shift+Enter for a new line. Messages are limited to 1,000 characters.</div>
-                </form>
+                <div class="p-3 border-top bg-white">
+                    <div id="chatAttachmentPreview" class="d-none mb-2"></div>
+                    <form id="chatForm" asp-action="SendMessage" method="post" class="m-0">
+                        <input type="hidden" name="recipientUserId" value="@Model.SelectedUserId">
+                        <input type="file" id="chatAttachmentInput" class="d-none"
+                               accept="image/jpeg,image/png,image/gif,image/webp" />
+                        <div class="d-flex align-items-end gap-2">
+                            <button type="button" id="chatAttachButton" class="btn btn-outline-secondary px-3 py-2"
+                                    title="Attach a photo" aria-label="Attach a photo">
+                                <i class="bi bi-paperclip"></i>
+                            </button>
+                            <div class="flex-grow-1" style="min-width:0;">
+                                <label for="chatMessageInput" class="visually-hidden">Message</label>
+                                <textarea id="chatMessageInput" name="messageText" class="form-control" rows="2" maxlength="1000"
+                                          placeholder="Type your message..."></textarea>
+                            </div>
+                            <button id="chatSendButton" type="submit" class="btn text-white fw-semibold px-4 py-2"
+                                    style="background-color:#0F5C54;">
+                                <i class="bi bi-send me-1"></i> Send
+                            </button>
+                        </div>
+                        <div class="text-muted mt-1" style="font-size:0.68rem;">
+                            Enter to send &bull; Shift+Enter for a new line &bull; Photos up to 10 MB (JPG, PNG, GIF, WEBP).
+                        </div>
+                    </form>
+                </div>
             }
         </div>
     </div>
@@ -140,6 +154,83 @@
     const antiForgeryToken = document.querySelector('#chatForm input[name="__RequestVerificationToken"]')?.value ?? '';
     const renderedMessageIds = new Set();
     let sending = false;
+
+    const chatFileInput = document.getElementById('chatAttachmentInput');
+    const chatAttachButton = document.getElementById('chatAttachButton');
+    const attachmentPreview = document.getElementById('chatAttachmentPreview');
+    const maxAttachmentBytes = 10 * 1024 * 1024;
+    const allowedAttachmentTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    let selectedFile = null;
+
+    function clearAttachment() {
+        selectedFile = null;
+        if (chatFileInput) chatFileInput.value = '';
+        if (attachmentPreview) {
+            attachmentPreview.innerHTML = '';
+            attachmentPreview.classList.add('d-none');
+        }
+    }
+
+    function renderAttachmentPreview(file) {
+        if (!attachmentPreview) return;
+        attachmentPreview.innerHTML = '';
+        const wrap = document.createElement('div');
+        wrap.className = 'd-inline-flex align-items-center gap-2 p-2 rounded-3 border bg-light';
+
+        const img = document.createElement('img');
+        img.src = URL.createObjectURL(file);
+        img.alt = file.name;
+        img.className = 'rounded-2';
+        img.style.width = '52px';
+        img.style.height = '52px';
+        img.style.objectFit = 'cover';
+        wrap.appendChild(img);
+
+        const meta = document.createElement('div');
+        meta.className = 'small';
+        const name = document.createElement('div');
+        name.className = 'fw-semibold text-truncate';
+        name.style.maxWidth = '220px';
+        name.textContent = file.name;
+        const size = document.createElement('div');
+        size.className = 'text-muted';
+        size.style.fontSize = '0.7rem';
+        size.textContent = (file.size / (1024 * 1024)).toFixed(2) + ' MB';
+        meta.appendChild(name);
+        meta.appendChild(size);
+        wrap.appendChild(meta);
+
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'btn btn-sm btn-outline-secondary rounded-circle ms-1';
+        remove.innerHTML = '<i class="bi bi-x-lg"></i>';
+        remove.title = 'Remove photo';
+        remove.addEventListener('click', clearAttachment);
+        wrap.appendChild(remove);
+
+        attachmentPreview.appendChild(wrap);
+        attachmentPreview.classList.remove('d-none');
+    }
+
+    if (chatAttachButton && chatFileInput) {
+        chatAttachButton.addEventListener('click', () => chatFileInput.click());
+        chatFileInput.addEventListener('change', () => {
+            const file = chatFileInput.files && chatFileInput.files[0];
+            if (!file) { clearAttachment(); return; }
+            if (allowedAttachmentTypes.indexOf(file.type) < 0) {
+                alert('Only JPG, PNG, GIF, or WEBP photos can be attached.');
+                clearAttachment();
+                return;
+            }
+            if (file.size > maxAttachmentBytes) {
+                alert('Photos must be 10 MB or smaller.');
+                clearAttachment();
+                return;
+            }
+            selectedFile = file;
+            renderAttachmentPreview(file);
+        });
+    }
 
     const linkPattern = /((?:https?:\/\/|\/Home\/)[^\s]+)/g;
 
@@ -227,20 +318,20 @@
     async function sendMessage() {
         if (sending || !selectedUserId || !chatInput) return;
         const text = chatInput.value.trim();
-        if (!text) return;
+        if (!text && !selectedFile) return;
 
         sending = true;
         if (chatSendButton) chatSendButton.disabled = true;
         try {
-            const body = new URLSearchParams();
+            const body = new FormData();
             body.set('recipientUserId', selectedUserId);
             body.set('messageText', text);
             body.set('__RequestVerificationToken', antiForgeryToken);
+            if (selectedFile) body.set('attachment', selectedFile);
 
             const response = await fetch('/Home/SendMessageAjax', {
                 method: 'POST',
                 headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
                     'RequestVerificationToken': antiForgeryToken,
                     'X-Requested-With': 'XMLHttpRequest'
                 },
@@ -257,9 +348,13 @@
                 senderName: result.senderName,
                 messageText: result.messageText,
                 sentAt: result.sentAt,
-                isMine: true
+                isMine: true,
+                attachmentId: result.attachmentId,
+                attachmentName: result.attachmentName,
+                attachmentType: result.attachmentType
             });
             chatInput.value = '';
+            clearAttachment();
             scrollChat();
         } catch {
             alert('Message not sent. Please try again.');

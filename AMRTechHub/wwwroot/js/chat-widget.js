@@ -29,7 +29,7 @@
     var isSupport = widget.dataset.support === 'true';
     var defaultTitle = titleEl.textContent;
     var defaultSubtitle = subtitleEl.textContent;
-    var maxAttachmentBytes = 4 * 1024 * 1024;
+    var maxAttachmentBytes = 10 * 1024 * 1024;
 
     var participants = [];
     var selected = null;
@@ -415,7 +415,7 @@
             return;
         }
         if (file.size > maxAttachmentBytes) {
-            showError('Photos must be 4 MB or smaller.');
+            showError('Photos must be 10 MB or smaller.');
             fileInput.value = '';
             return;
         }

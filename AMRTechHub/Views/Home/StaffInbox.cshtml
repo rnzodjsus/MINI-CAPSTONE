@@ -309,6 +309,32 @@
                                           placeholder="What the customer reported and any visible damage..." required></textarea>
                             </div>
 
+                            <div class="col-12">
+                                <label class="form-label fw-semibold small" for="walkInPaymentPreference">Payment Preference</label>
+                                <select name="paymentPreference" id="walkInPaymentPreference" class="form-select" onchange="toggleWalkInAdvance()">
+                                    <option value="Pay after repair" selected>Pay after repair (at pickup)</option>
+                                    <option value="Advance – GCash">Customer insists to pay first — GCash</option>
+                                    <option value="Advance – Bank Transfer">Customer insists to pay first — Bank transfer</option>
+                                    <option value="Advance – Cash at counter">Customer insists to pay first — Cash at counter</option>
+                                </select>
+                            </div>
+
+                            <div class="col-12 d-none" id="walkInAdvanceFields">
+                                <div class="row g-2 p-3 rounded-3" style="background:#F4FBF9;border:1px solid #BCE3DA;">
+                                    <div class="col-md-5">
+                                        <label class="form-label small fw-semibold" for="walkInAdvanceAmount">Advance Amount Received (₱)</label>
+                                        <input type="number" name="advanceAmount" id="walkInAdvanceAmount" step="0.01" min="0"
+                                               class="form-control" placeholder="e.g., 1000.00" oninput="toggleWalkInAdvance()" />
+                                    </div>
+                                    <div class="col-md-7">
+                                        <label class="form-label small fw-semibold" for="walkInAdvanceRef">Reference No.</label>
+                                        <input type="text" name="advanceReference" id="walkInAdvanceRef" maxlength="20" class="form-control"
+                                               placeholder="GCash digits or bank reference" />
+                                        <div class="form-text" style="font-size:0.72rem;">Required when an advance amount is entered. GCash: 6–20 digits &bull; Bank: 6–20 letters/digits/dashes.</div>
+                                    </div>
+                                </div>
+                            </div>
+
                             <div class="col-12 pt-1">
                                 <button type="submit" class="btn btn-brand btn-lg w-100 rounded-3 fw-bold">
                                     <i class="bi bi-person-walking me-1"></i> Create Walk-In Ticket
@@ -618,6 +644,11 @@
             walkInEstimate.innerHTML = '<i class="bi bi-tag-fill me-1"></i>Catalog estimate: \u20B1'
                 + Number(match.price).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
                 + ' \u2014 parts and labor included.';
+            const amountInput = document.getElementById('walkInAdvanceAmount');
+            const box = document.getElementById('walkInAdvanceFields');
+            if (amountInput && box && !box.classList.contains('d-none') && !amountInput.value) {
+                amountInput.value = Number(match.price).toFixed(2);
+            }
         } else {
             walkInEstimate.className = 'small mt-1 text-muted';
             walkInEstimate.textContent = 'Custom repair \u2014 the standard diagnostic estimate applies until a quote is set.';
@@ -630,6 +661,20 @@
         input.classList.toggle('is-invalid', !valid);
         document.getElementById('walkInNameError').classList.toggle('d-none', valid);
         return valid;
+    }
+
+    function toggleWalkInAdvance() {
+        const pref = document.getElementById('walkInPaymentPreference');
+        const box = document.getElementById('walkInAdvanceFields');
+        if (!pref || !box) return;
+        const digital = pref.value.indexOf('GCash') >= 0 || pref.value.indexOf('Bank') >= 0;
+        box.classList.toggle('d-none', !digital);
+        if (!digital) {
+            const amount = document.getElementById('walkInAdvanceAmount');
+            const ref = document.getElementById('walkInAdvanceRef');
+            if (amount) amount.value = '';
+            if (ref) ref.value = '';
+        }
     }
 
     function validateWalkInForm() {
@@ -649,6 +694,30 @@
             return false;
         }
         walkInModel.value = device.name;
+
+        const pref = document.getElementById('walkInPaymentPreference');
+        const amountInput = document.getElementById('walkInAdvanceAmount');
+        const refInput = document.getElementById('walkInAdvanceRef');
+        const prefValue = pref ? pref.value : '';
+        const isDigital = prefValue.indexOf('GCash') >= 0 || prefValue.indexOf('Bank') >= 0;
+        const amount = amountInput ? parseFloat(amountInput.value) : 0;
+
+        if (isDigital && !isNaN(amount) && amount > 0) {
+            const ref = refInput ? refInput.value.trim() : '';
+            const pattern = prefValue.indexOf('GCash') >= 0 ? /^\d{6,20}$/ : /^[A-Za-z0-9-]{6,20}$/;
+            if (!pattern.test(ref)) {
+                if (refInput) { refInput.classList.add('is-invalid'); refInput.focus(); }
+                alert(prefValue.indexOf('GCash') >= 0
+                    ? 'Enter the GCash reference number (6–20 digits) before saving the advance payment.'
+                    : 'Enter the bank reference number (6–20 letters, digits, or dashes).');
+                return false;
+            }
+            if (refInput) refInput.classList.remove('is-invalid');
+        } else if (isDigital && refInput && refInput.value.trim() && !(amount > 0)) {
+            alert('Enter the advance amount received, or clear the reference number.');
+            if (amountInput) amountInput.focus();
+            return false;
+        }
         return true;
     }
 

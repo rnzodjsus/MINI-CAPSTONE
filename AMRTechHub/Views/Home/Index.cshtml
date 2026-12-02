@@ -215,6 +215,40 @@
                                       placeholder="Describe the issue (e.g., cracked screen, fast battery drain, charging port loose)..." required></textarea>
                         </div>
 
+                        <div class="col-12">
+                            <label class="form-label fw-semibold small d-block">Payment Option</label>
+                            <div class="row g-2">
+                                <div class="col-md-4">
+                                    <label class="p-3 border rounded-3 bg-white h-100 d-flex gap-2 w-100 mb-0">
+                                        <input class="form-check-input mt-1" type="radio" name="paymentPreference" value="Pay after repair" checked />
+                                        <span>
+                                            <span class="fw-bold small d-block text-dark">Pay after repair</span>
+                                            <span class="text-muted" style="font-size:0.72rem;">Settle when the device is ready for pickup.</span>
+                                        </span>
+                                    </label>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="p-3 border rounded-3 bg-white h-100 d-flex gap-2 w-100 mb-0">
+                                        <input class="form-check-input mt-1" type="radio" name="paymentPreference" value="Advance – GCash" />
+                                        <span>
+                                            <span class="fw-bold small d-block text-dark">Pay first via GCash</span>
+                                            <span class="text-muted" style="font-size:0.72rem;">Send an advance from your tracker after booking.</span>
+                                        </span>
+                                    </label>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="p-3 border rounded-3 bg-white h-100 d-flex gap-2 w-100 mb-0">
+                                        <input class="form-check-input mt-1" type="radio" name="paymentPreference" value="Advance – Bank Transfer" />
+                                        <span>
+                                            <span class="fw-bold small d-block text-dark">Pay first via bank</span>
+                                            <span class="text-muted" style="font-size:0.72rem;">BDO / BPI deposit, deducted from the final bill.</span>
+                                        </span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-text">Advance payments are deducted from the final repair bill; staff verifies the reference at the counter.</div>
+                        </div>
+
                         <div class="col-12 pt-2">
                             <button type="submit" class="btn btn-brand btn-lg w-100 rounded-3 fw-bold">
                                 <i class="bi bi-check2-circle me-1"></i> Submit Repair Ticket

@@ -237,6 +237,7 @@ namespace AMRTechHub.Data
                 QuoteDescription varchar(250) NULL,
                 QuoteAmount decimal(10,2) NOT NULL DEFAULT 0.00,
                 QuoteStatus varchar(30) NOT NULL DEFAULT 'None',
+                PaymentPreference varchar(40) NOT NULL DEFAULT 'Pay after repair',
                 PaymentMethod varchar(40) NULL,
                 PaymentStatus varchar(40) NOT NULL DEFAULT 'Unpaid',
                 PaymentReference varchar(150) NULL,
@@ -246,6 +247,8 @@ namespace AMRTechHub.Data
                 CreatedAt timestamp NOT NULL DEFAULT (now() AT TIME ZONE 'Asia/Manila'),
                 UpdatedAt timestamp NOT NULL DEFAULT (now() AT TIME ZONE 'Asia/Manila')
             );
+
+            ALTER TABLE RepairTickets ADD COLUMN IF NOT EXISTS PaymentPreference varchar(40) NOT NULL DEFAULT 'Pay after repair';
 
             INSERT INTO RepairTickets (
                 TicketCode, UserId, CustomerName, CustomerContact, DeviceType, DeviceModel,

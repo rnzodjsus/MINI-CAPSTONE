@@ -22,7 +22,7 @@ namespace AMRTechHub.Data
             return result != null && result != DBNull.Value ? Convert.ToDecimal(result) : 2500.00m;
         }
 
-        public string CreateRepairTicket(int? userId, string customerName, string customerContact, string deviceType, string deviceModel, string serviceCategory, string issueDescription, string? preferredDate, string? preferredTime)
+        public string CreateRepairTicket(int? userId, string customerName, string customerContact, string deviceType, string deviceModel, string serviceCategory, string issueDescription, string? preferredDate, string? preferredTime, string? paymentPreference = null)
         {
             if (!IsValidName(customerName))
                 throw new ArgumentException("Name Exception: Full Name may contain letters and spaces only. Numbers and symbols are not allowed.");
@@ -40,14 +40,17 @@ namespace AMRTechHub.Data
             decimal basePrice = GetServicePriceByName(serviceCategory);
             string ticketCode = $"AMR-{Random.Shared.Next(1050, 9999)}";
 
+            string preference = string.IsNullOrWhiteSpace(paymentPreference) ? "Pay after repair" : paymentPreference.Trim();
+            if (preference.Length > 40) preference = preference[..40];
+
             string query = @"INSERT INTO RepairTickets (
                                 TicketCode, UserId, CustomerName, CustomerContact, DeviceType, DeviceModel,
                                 ServiceCategory, IssueDescription, PreferredDate, PreferredTime,
-                                Status, EstimatedTotal, TechnicianNotes, QuoteStatus
+                                Status, EstimatedTotal, TechnicianNotes, QuoteStatus, PaymentPreference
                              ) VALUES (
                                 @TicketCode, @UserId, @CustomerName, @CustomerContact, @DeviceType, @DeviceModel,
                                 @ServiceCategory, @IssueDescription, @PreferredDate, @PreferredTime,
-                                'Booked', @EstimatedTotal, 'Ticket received in queue. Diagnostic check scheduled.', 'None'
+                                'Booked', @EstimatedTotal, 'Ticket received in queue. Diagnostic check scheduled.', 'None', @PaymentPreference
                              )";
 
             using NpgsqlCommand cmd = new(query, conn);
@@ -62,10 +65,11 @@ namespace AMRTechHub.Data
             cmd.Parameters.AddWithValue("@PreferredDate", string.IsNullOrWhiteSpace(preferredDate) ? DBNull.Value : preferredDate);
             cmd.Parameters.AddWithValue("@PreferredTime", string.IsNullOrWhiteSpace(preferredTime) ? DBNull.Value : preferredTime);
             cmd.Parameters.AddWithValue("@EstimatedTotal", basePrice);
+            cmd.Parameters.AddWithValue("@PaymentPreference", preference);
             cmd.ExecuteNonQuery();
 
             InsertAuditLog(conn, userId, customerName.Trim(), userId.HasValue ? "Customer" : "Guest", "Repair Booked", "RepairTicket", ticketCode,
-                $"Booked {catalogDevice.FullDisplayName} ({catalogDevice.DeviceType}) for '{serviceCategory.Trim()}' (Est. ₱{basePrice:N2}).");
+                $"Booked {catalogDevice.FullDisplayName} ({catalogDevice.DeviceType}) for '{serviceCategory.Trim()}' (Est. ₱{basePrice:N2}; {preference}).");
             if (userId.HasValue)
                 InsertNotification(conn, null, userId.Value, "Repair booking confirmed",
                     $"{ticketCode} for {catalogDevice.FullDisplayName} has been booked. Track diagnostics and repair progress in Live Tracker.",
@@ -86,7 +90,7 @@ namespace AMRTechHub.Data
             StringBuilder sql = new(@"SELECT TicketId, TicketCode, UserId, CustomerName, CustomerContact, DeviceType, DeviceModel,
                                              ServiceCategory, IssueDescription, PreferredDate, PreferredTime,
                                              Status, EstimatedTotal, TechnicianNotes, QuoteDescription, QuoteAmount, QuoteStatus,
-                                             PaymentMethod, PaymentStatus, PaymentReference, CashTendered, DigitalPaid, PaidAt,
+                                             PaymentMethod, PaymentStatus, PaymentReference, CashTendered, DigitalPaid, PaidAt, PaymentPreference,
                                              CreatedAt, UpdatedAt
                                       FROM RepairTickets WHERE 1=1 ");
 
@@ -155,7 +159,7 @@ namespace AMRTechHub.Data
                 using NpgsqlCommand cmd = new(@"SELECT TicketId, TicketCode, UserId, CustomerName, CustomerContact, DeviceType, DeviceModel,
                                                    ServiceCategory, IssueDescription, PreferredDate, PreferredTime,
                                                    Status, EstimatedTotal, TechnicianNotes, QuoteDescription, QuoteAmount, QuoteStatus,
-                                                   PaymentMethod, PaymentStatus, PaymentReference, CashTendered, DigitalPaid, PaidAt,
+                                                   PaymentMethod, PaymentStatus, PaymentReference, CashTendered, DigitalPaid, PaidAt, PaymentPreference,
                                                    CreatedAt, UpdatedAt
                                             FROM RepairTickets" + filter + @"
                                             ORDER BY UpdatedAt DESC, TicketId DESC
@@ -179,7 +183,7 @@ namespace AMRTechHub.Data
             string sql = @"SELECT TicketId, TicketCode, UserId, CustomerName, CustomerContact, DeviceType, DeviceModel,
                                   ServiceCategory, IssueDescription, PreferredDate, PreferredTime,
                                   Status, EstimatedTotal, TechnicianNotes, QuoteDescription, QuoteAmount, QuoteStatus,
-                                  PaymentMethod, PaymentStatus, PaymentReference, CashTendered, DigitalPaid, PaidAt,
+                                  PaymentMethod, PaymentStatus, PaymentReference, CashTendered, DigitalPaid, PaidAt, PaymentPreference,
                                   CreatedAt, UpdatedAt
                            FROM RepairTickets WHERE UPPER(TicketCode) = UPPER(@TicketCode)";
 
@@ -202,7 +206,7 @@ namespace AMRTechHub.Data
             const string sql = @"SELECT TicketId, TicketCode, UserId, CustomerName, CustomerContact, DeviceType, DeviceModel,
                                         ServiceCategory, IssueDescription, PreferredDate, PreferredTime,
                                         Status, EstimatedTotal, TechnicianNotes, QuoteDescription, QuoteAmount, QuoteStatus,
-                                        PaymentMethod, PaymentStatus, PaymentReference, CashTendered, DigitalPaid, PaidAt,
+                                        PaymentMethod, PaymentStatus, PaymentReference, CashTendered, DigitalPaid, PaidAt, PaymentPreference,
                                         CreatedAt, UpdatedAt
                                  FROM RepairTickets WHERE TicketId = @TicketId";
 
@@ -240,15 +244,16 @@ namespace AMRTechHub.Data
                 CashTendered = r.IsDBNull(20) ? 0m : r.GetDecimal(20),
                 DigitalPaid = r.IsDBNull(21) ? 0m : r.GetDecimal(21),
                 PaidAt = r.IsDBNull(22) ? null : r.GetDateTime(22),
-                CreatedAt = r.GetDateTime(23),
-                UpdatedAt = r.GetDateTime(24)
+                PaymentPreference = r.IsDBNull(23) ? "Pay after repair" : r.GetString(23),
+                CreatedAt = r.GetDateTime(24),
+                UpdatedAt = r.GetDateTime(25)
             };
         }
 
         private static string CombinePaymentMethods(string? existing, string current)
         {
             List<string> methods = new();
-            foreach (string method in new[] { "Cash", "E-Wallet", "Debit Card" })
+            foreach (string method in new[] { "Cash", "E-Wallet", "Bank Transfer", "Debit Card" })
             {
                 if (method == current || (existing?.Contains(method, StringComparison.OrdinalIgnoreCase) ?? false))
                     methods.Add(method);
@@ -257,11 +262,11 @@ namespace AMRTechHub.Data
         }
 
         public void SubmitTicketPayment(string ticketCode, string paymentMethod, string paymentReference, decimal cashAmount = 0m,
-            decimal digitalAmount = 0m, int? actorUserId = null, string actorName = "Customer")
+            decimal digitalAmount = 0m, int? actorUserId = null, string actorName = "Customer", bool allowBeforeCompletion = false)
         {
             string method = paymentMethod.Trim();
-            if (method != "Cash" && method != "E-Wallet" && method != "Debit Card")
-                throw new ArgumentException("Unsupported payment method. Choose Cash, E-Wallet, or Debit Card.");
+            if (method != "Cash" && method != "E-Wallet" && method != "Bank Transfer" && method != "Debit Card")
+                throw new ArgumentException("Unsupported payment method. Choose Cash, E-Wallet, Bank Transfer, or Debit Card.");
 
             using NpgsqlConnection conn = new(_connectionString);
             conn.Open();
@@ -269,7 +274,7 @@ namespace AMRTechHub.Data
             const string selectSql = @"SELECT TicketId, TicketCode, UserId, CustomerName, CustomerContact, DeviceType, DeviceModel,
                                                ServiceCategory, IssueDescription, PreferredDate, PreferredTime,
                                                Status, EstimatedTotal, TechnicianNotes, QuoteDescription, QuoteAmount, QuoteStatus,
-                                               PaymentMethod, PaymentStatus, PaymentReference, CashTendered, DigitalPaid, PaidAt,
+                                               PaymentMethod, PaymentStatus, PaymentReference, CashTendered, DigitalPaid, PaidAt, PaymentPreference,
                                                CreatedAt, UpdatedAt
                                         FROM RepairTickets WHERE UPPER(TicketCode) = UPPER(@TicketCode) FOR UPDATE";
             RepairTicket? ticket;
@@ -281,7 +286,9 @@ namespace AMRTechHub.Data
             }
 
             if (ticket == null) throw new InvalidOperationException("Repair ticket not found.");
-            if (ticket.Status != "Completed")
+            if (ticket.Status == "Cancelled")
+                throw new InvalidOperationException("This booking was cancelled; payment can no longer be recorded.");
+            if (ticket.Status != "Completed" && !allowBeforeCompletion)
                 throw new InvalidOperationException("Payment is only allowed once the repair is marked Completed.");
             if (ticket.PaymentStatus == "Paid")
                 throw new InvalidOperationException("This ticket is already fully paid.");
@@ -341,7 +348,7 @@ namespace AMRTechHub.Data
                                PaidAt = CASE WHEN @PaymentStatus = 'Paid' THEN (now() AT TIME ZONE 'Asia/Manila') ELSE PaidAt END,
                                TechnicianNotes = left(COALESCE(TechnicianNotes, '') || @NoteAppend, 500),
                                UpdatedAt = (now() AT TIME ZONE 'Asia/Manila')
-                           WHERE TicketId = @TicketId AND Status = 'Completed'";
+                           WHERE TicketId = @TicketId AND Status <> 'Cancelled' AND (Status = 'Completed' OR @AllowAdvance = TRUE)";
 
             using (NpgsqlCommand cmd = new(sql, conn, transaction))
             {
@@ -352,6 +359,7 @@ namespace AMRTechHub.Data
                 cmd.Parameters.AddWithValue("@CashTendered", recordedCash);
                 cmd.Parameters.AddWithValue("@DigitalPaid", recordedDigital);
                 cmd.Parameters.AddWithValue("@NoteAppend", noteAppend);
+                cmd.Parameters.AddWithValue("@AllowAdvance", allowBeforeCompletion);
                 if (cmd.ExecuteNonQuery() == 0) throw new InvalidOperationException("Payment could not be recorded. Refresh the ticket and try again.");
             }
 
@@ -380,7 +388,7 @@ namespace AMRTechHub.Data
             const string selectSql = @"SELECT TicketId, TicketCode, UserId, CustomerName, CustomerContact, DeviceType, DeviceModel,
                                                ServiceCategory, IssueDescription, PreferredDate, PreferredTime,
                                                Status, EstimatedTotal, TechnicianNotes, QuoteDescription, QuoteAmount, QuoteStatus,
-                                               PaymentMethod, PaymentStatus, PaymentReference, CashTendered, DigitalPaid, PaidAt,
+                                               PaymentMethod, PaymentStatus, PaymentReference, CashTendered, DigitalPaid, PaidAt, PaymentPreference,
                                                CreatedAt, UpdatedAt
                                         FROM RepairTickets WHERE TicketId = @TicketId FOR UPDATE";
             RepairTicket? ticket;
@@ -498,6 +506,9 @@ namespace AMRTechHub.Data
                 ? @"UPDATE RepairTickets
                     SET QuoteStatus = 'Approved',
                         EstimatedTotal = EstimatedTotal + QuoteAmount,
+                        PaymentStatus = CASE WHEN PaymentStatus = 'Paid'
+                                             AND (CashTendered + DigitalPaid) < (EstimatedTotal + QuoteAmount)
+                                             THEN 'Incomplete Payment' ELSE PaymentStatus END,
                         TechnicianNotes = left(COALESCE(TechnicianNotes, '') || ' [Customer APPROVED add-on quote.]', 500),
                         UpdatedAt = (now() AT TIME ZONE 'Asia/Manila')
                     WHERE TicketCode = @TicketCode AND QuoteStatus = 'Pending'"

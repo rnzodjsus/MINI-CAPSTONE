@@ -88,6 +88,7 @@ namespace AMRTechHub.Models
         public string? QuoteDescription { get; set; }
         public decimal QuoteAmount { get; set; }
         public string QuoteStatus { get; set; } = "None";
+        public string PaymentPreference { get; set; } = "Pay after repair";
         public string? PaymentMethod { get; set; }
         public string PaymentStatus { get; set; } = "Unpaid";
         public string? PaymentReference { get; set; }
