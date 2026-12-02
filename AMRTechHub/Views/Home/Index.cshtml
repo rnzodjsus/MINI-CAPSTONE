@@ -18,57 +18,88 @@
     }));
 }
 
-<section class="hero-card rounded-4 p-4 p-md-5 mb-5 text-white shadow-sm">
+<section class="amr-hero rounded-4 p-4 p-md-5 mb-4">
     <div class="row align-items-center g-4">
         <div class="col-lg-7">
-            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-                <span class="badge bg-white text-dark rounded-pill px-3 py-2 fw-semibold">
-                    <i class="bi bi-shield-check text-success me-1"></i> Certified Component-Level Repair
-                </span>
-                <span class="badge rounded-pill px-3 py-2 fw-semibold" style="background:rgba(255,255,255,0.16); border:1px solid rgba(255,255,255,0.35); color:#fff;">
-                    <i class="bi bi-clock-fill text-warning me-1"></i> Shop Hours: Monday – Saturday, 8:00 AM – 5:00 PM Only (Closed Sundays)
-                </span>
-            </div>
-            <h1 class="display-6 fw-800 mb-3">Precision Cellphone, Laptop &amp; Desktop Computer Repairs With Live Bench Tracking.</h1>
-            <p class="lead opacity-90 mb-4" style="font-size:1.05rem;">
-                Select your device model and type or pick a matching repair service below. Track your ticket in real time and approve any mid-repair add-on quotes before a single extra peso is charged.
+            <span class="amr-hero-eyebrow"><i class="bi bi-patch-check-fill"></i> Certified component-level repair</span>
+            <h1 class="display-6 fw-800 text-white mb-3">Relax — your device is in expert hands.</h1>
+            <p class="amr-hero-lead mb-4">
+                Fixed-price repairs for phones, laptops, and desktops — booked in minutes and tracked live from
+                diagnostics to pickup. Approve any add-on quote before a single extra peso is charged.
             </p>
-            <div class="d-flex flex-wrap gap-2">
-                <a href="#bookingSection" class="btn btn-light btn-lg rounded-3 fw-bold px-4" style="color:#0F5C54;">
+            <div class="d-flex flex-wrap gap-2 mb-4">
+                <a href="#bookingSection" class="btn btn-light btn-lg rounded-3 fw-bold px-4" style="color:#0E3D32;">
                     <i class="bi bi-calendar-check me-1"></i> Book a Repair
                 </a>
-                <a asp-action="LiveTracker" class="btn btn-outline-light btn-lg rounded-3 fw-semibold px-4">
-                    <i class="bi bi-radar me-1"></i> Track Ticket
+                <a asp-action="LiveTracker" class="btn btn-hero-ghost btn-lg rounded-3 fw-semibold px-4">
+                    <i class="bi bi-radar me-1"></i> Track My Ticket
                 </a>
+            </div>
+            <div class="amr-hero-facts">
+                <span><i class="bi bi-clock-fill"></i> Mon – Sat &middot; 8:00 AM – 5:00 PM</span>
+                <span><i class="bi bi-shield-check"></i> Warranty-backed repairs</span>
+                <span><i class="bi bi-cpu"></i> Phones &middot; Laptops &middot; Desktops</span>
             </div>
         </div>
         <div class="col-lg-5">
-            <div class="bg-white text-dark rounded-4 p-4 shadow">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <span class="fw-bold"><i class="bi bi-lightning-charge-fill text-warning me-1"></i> Bench Turnaround</span>
-                    <span class="badge bg-success-subtle text-success rounded-pill">Mon – Sat: 8 AM – 5 PM</span>
+            <div class="amr-bench-card text-dark p-4">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="fw-bold"><i class="bi bi-lightning-charge-fill me-1" style="color:#1B7C60;"></i> Bench Turnaround</span>
+                    <span class="amr-live-pill"><span class="amr-live-dot"></span> Live tracking</span>
                 </div>
-                <div class="alert alert-light border py-1 px-2 mb-3 small text-muted d-flex align-items-center gap-1" style="font-size:0.78rem;">
-                    <i class="bi bi-info-circle-fill text-success"></i>
+                <p class="text-muted small mb-3">Typical time on our bench for the most requested repairs.</p>
+                <div class="amr-bench-row">
+                    <span>iPhone &amp; Samsung screens</span>
+                    <strong>Under 2 hours</strong>
+                </div>
+                <div class="amr-bench-row">
+                    <span>Battery replacement</span>
+                    <strong>45 – 60 mins</strong>
+                </div>
+                <div class="amr-bench-row">
+                    <span>Laptop thermal &amp; SSD</span>
+                    <strong>Same day</strong>
+                </div>
+                <div class="amr-bench-row is-last">
+                    <span>Desktop OS install &amp; drivers</span>
+                    <strong>2 – 3 hours</strong>
+                </div>
+                <div class="amr-bench-note mt-3">
+                    <i class="bi bi-info-circle-fill"></i>
                     <span>Open <strong>Monday to Saturday, 8:00 AM – 5:00 PM</strong> only.</span>
                 </div>
-                <div class="d-flex justify-content-between border-bottom py-2 small">
-                    <span class="text-muted">iPhone &amp; Samsung Screens</span>
-                    <span class="fw-bold">Under 2 Hours</span>
-                </div>
-                <div class="d-flex justify-content-between border-bottom py-2 small">
-                    <span class="text-muted">Replace Battery</span>
-                    <span class="fw-bold">45 - 60 Mins</span>
-                </div>
-                <div class="d-flex justify-content-between border-bottom py-2 small">
-                    <span class="text-muted">Laptop Thermal &amp; SSD</span>
-                    <span class="fw-bold">Same Day</span>
-                </div>
-                <div class="d-flex justify-content-between pt-2 small">
-                    <span class="text-muted">Desktop OS Install &amp; Drivers</span>
-                    <span class="fw-bold">2 - 3 Hours</span>
-                </div>
             </div>
+        </div>
+    </div>
+</section>
+
+<section class="amr-feature-strip mb-5" aria-label="Why choose AMR Tech Hub">
+    <div class="amr-feature">
+        <span class="amr-feature-icon"><i class="bi bi-tag-fill"></i></span>
+        <div>
+            <h6>Transparent pricing</h6>
+            <p>Parts and labor shown before you book — no hidden charges.</p>
+        </div>
+    </div>
+    <div class="amr-feature">
+        <span class="amr-feature-icon"><i class="bi bi-radar"></i></span>
+        <div>
+            <h6>Live bench tracking</h6>
+            <p>Follow every stage from diagnostics to ready-for-pickup.</p>
+        </div>
+    </div>
+    <div class="amr-feature">
+        <span class="amr-feature-icon"><i class="bi bi-patch-check-fill"></i></span>
+        <div>
+            <h6>Certified technicians</h6>
+            <p>Component-level repairs across phones, laptops, and desktops.</p>
+        </div>
+    </div>
+    <div class="amr-feature">
+        <span class="amr-feature-icon"><i class="bi bi-shield-check"></i></span>
+        <div>
+            <h6>Warranty backed</h6>
+            <p>Coverage on parts and workmanship after every repair.</p>
         </div>
     </div>
 </section>
@@ -185,7 +216,7 @@
                         </div>
 
                         <div class="col-12 pt-2">
-                            <button type="submit" class="btn btn-lg w-100 rounded-3 fw-bold text-white shadow-sm" style="background-color:#0F5C54;">
+                            <button type="submit" class="btn btn-brand btn-lg w-100 rounded-3 fw-bold">
                                 <i class="bi bi-check2-circle me-1"></i> Submit Repair Ticket
                             </button>
                         </div>
@@ -249,7 +280,7 @@
         int CountFor(string key) => catalogGroupCounts.TryGetValue(key, out var c) ? c : 0;
     }
     <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
-        <div class="p-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-3" style="background:#F8FAFC;">
+        <div class="p-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-3" style="background:#F2F9F4;">
             <div class="d-flex align-items-center gap-3">
                 <span class="brand-badge flex-shrink-0" style="width:44px;height:44px;"><i class="bi bi-grid-3x3-gap"></i></span>
                 <div>

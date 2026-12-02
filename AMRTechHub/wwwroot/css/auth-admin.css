@@ -1,6 +1,7 @@
 /* ===================== Split-screen authentication (green & white) ===================== */
 body.auth-body {
-    background: radial-gradient(1100px 700px at 12% 8%, #EAF3F0 0%, #E4EDEA 40%, #D8E5E1 100%);
+    background:
+        radial-gradient(1150px 720px at 10% 0%, #EDF8F1 0%, #E3F1E8 42%, #D4E7DB 100%);
     min-height: 100vh;
     display: block;
 }
@@ -204,6 +205,10 @@ body.auth-body > main.auth-stage {
 .auth-foot { margin-top: 1.6rem; text-align: center; font-size: 0.7rem; color: #8AA29C; }
 .auth-foot a { color: #6C837E; text-decoration: none; }
 
+.auth-explore { margin-top: 0.75rem; }
+.auth-explore a { color: #14654F; font-weight: 600; font-size: 0.74rem; text-decoration: none; }
+.auth-explore a:hover { color: #0E3D32; text-decoration: underline; }
+
 .auth-switch { margin-top: 1.6rem; border-top: 1px solid #E2ECE9; padding-top: 1.2rem; text-align: center; }
 .auth-switch p { font-size: 0.8rem; color: #5F736E; margin-bottom: 0.6rem; }
 
@@ -241,36 +246,53 @@ body.auth-body > main.auth-stage {
 }
 
 /* ===================== Admin console ===================== */
-.role-chip.admin { background: linear-gradient(135deg, #0F5C54, #0A3F39); color: #fff; }
+.role-chip.admin { background: linear-gradient(135deg, #14654F, #0A2F27); color: #fff; }
 
 .btn-brand {
-    background: linear-gradient(135deg, #128073 0%, #0F5C54 100%);
+    background: linear-gradient(135deg, #1B7C60 0%, #114E40 100%);
     border: 0;
     color: #fff;
     font-weight: 600;
-    box-shadow: 0 8px 18px rgba(15, 92, 84, 0.22);
+    box-shadow: 0 10px 22px -10px rgba(17, 78, 64, 0.6);
 }
 
 .btn-brand:hover, .btn-brand:focus { color: #fff; filter: brightness(1.07); }
 
-.btn-brand-outline { background: #fff; border: 1px solid #0F5C54; color: #0F5C54; font-weight: 600; }
-.btn-brand-outline:hover, .btn-brand-outline:focus { background: #E6F4F1; border-color: #0A423C; color: #0A423C; }
+.btn-brand-outline { background: #fff; border: 1px solid #14654F; color: #14654F; font-weight: 600; }
+.btn-brand-outline:hover, .btn-brand-outline:focus { background: #EDF7F1; border-color: #114E40; color: #114E40; }
 
-.admin-kpi { border: 1px solid #E2E8F0; border-radius: 16px; background: #fff; padding: 1rem 1.1rem; height: 100%; }
+.admin-kpi {
+    border: 1px solid #E1ECE5;
+    border-radius: 16px;
+    background: #fff;
+    padding: 1rem 1.1rem;
+    height: 100%;
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+.admin-kpi:hover {
+    transform: translateY(-2px);
+    border-color: #C6DFD2;
+    box-shadow: 0 18px 32px -24px rgba(14, 61, 50, 0.5);
+}
 .admin-kpi .kpi-value { font-size: 1.45rem; font-weight: 800; color: #0F172A; line-height: 1.1; }
 .admin-kpi .kpi-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; font-weight: 700; margin-top: 0.25rem; }
 .admin-kpi .kpi-icon { width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-size: 1rem; }
 
-.admin-tabs .nav-link { color: #475569; font-weight: 600; border-radius: 999px; padding: 0.45rem 1rem; }
-.admin-tabs .nav-link.active { background: #0F5C54; color: #fff; }
+.admin-tabs .nav-link { color: #4A5F55; font-weight: 600; border-radius: 999px; padding: 0.45rem 1rem; }
+.admin-tabs .nav-link:hover { background: #EDF7F1; color: #14654F; }
+.admin-tabs .nav-link.active {
+    background: linear-gradient(135deg, #1B7C60, #114E40);
+    color: #fff;
+    box-shadow: 0 10px 18px -12px rgba(14, 61, 50, 0.7);
+}
 
 .admin-table thead th { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; color: #64748B; font-weight: 700; border-bottom-width: 1px; }
 .admin-table td { vertical-align: middle; }
 
 .role-badge { font-size: 0.68rem; font-weight: 700; border-radius: 999px; padding: 0.28rem 0.6rem; display: inline-block; }
-.role-badge.customer { background: #E6F4F1; color: #0F5C54; }
-.role-badge.staff { background: #111827; color: #fff; }
-.role-badge.admin { background: #D9EFEA; color: #0A3F39; }
+.role-badge.customer { background: #EDF7F1; color: #14654F; }
+.role-badge.staff { background: #114E40; color: #fff; }
+.role-badge.admin { background: #D3EADE; color: #0E3D32; }
 
 .admin-user-search { max-width: 320px; }
 .admin-team-form .form-label { font-size: 0.78rem; font-weight: 600; }
@@ -584,3 +606,16 @@ body.auth-body > main.auth-stage {
     flex-shrink: 0;
 }
 .chat-widget-send:disabled { opacity: 0.6; }
+
+/* ===================== Header account controls ===================== */
+.amr-header-account .btn-outline-secondary {
+    --bs-btn-color: #14654F;
+    --bs-btn-bg: #ffffff;
+    --bs-btn-border-color: #CFE3D7;
+    --bs-btn-hover-bg: #EDF7F1;
+    --bs-btn-hover-border-color: #1B7C60;
+    --bs-btn-hover-color: #0E3D32;
+    --bs-btn-active-bg: #DCEFE4;
+    --bs-btn-active-border-color: #1B7C60;
+    --bs-btn-active-color: #0E3D32;
+}
