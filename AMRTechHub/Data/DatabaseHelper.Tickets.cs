@@ -579,16 +579,23 @@ namespace AMRTechHub.Data
                 if (res != null && res != DBNull.Value) code = res.ToString()!;
             }
 
+            string cleanReason = (reason ?? string.Empty).Trim();
+            if (cleanReason.Length > 200) cleanReason = cleanReason[..200];
+            string marker = string.IsNullOrEmpty(cleanReason) ? "[Cancelled]" : $"[Cancel reason: {cleanReason}]";
+
             string query = permanentDelete
                 ? "DELETE FROM RepairTickets WHERE TicketId = @TicketId"
-                : "UPDATE RepairTickets SET Status = 'Cancelled', UpdatedAt = (now() AT TIME ZONE 'Asia/Manila') WHERE TicketId = @TicketId";
+                : @"UPDATE RepairTickets
+                    SET Status = 'Cancelled',
+                        TechnicianNotes = left(COALESCE(TechnicianNotes, '') || @Marker, 500),
+                        UpdatedAt = (now() AT TIME ZONE 'Asia/Manila')
+                    WHERE TicketId = @TicketId";
 
             using NpgsqlCommand cmd = new(query, conn);
             cmd.Parameters.AddWithValue("@TicketId", ticketId);
+            if (!permanentDelete) cmd.Parameters.AddWithValue("@Marker", " " + marker);
             cmd.ExecuteNonQuery();
 
-            string cleanReason = (reason ?? string.Empty).Trim();
-            if (cleanReason.Length > 200) cleanReason = cleanReason[..200];
             string cancelDetail = string.IsNullOrEmpty(cleanReason)
                 ? $"Cancelled repair booking {code}."
                 : $"Cancelled repair booking {code}. Reason: {cleanReason}";
@@ -597,6 +604,15 @@ namespace AMRTechHub.Data
                 permanentDelete ? "Ticket Deleted" : "Ticket Cancelled",
                 "RepairTicket", code,
                 permanentDelete ? $"Permanently deleted repair ticket {code}." : cancelDetail);
+
+            if (!permanentDelete)
+            {
+                string notification = string.IsNullOrEmpty(cleanReason)
+                    ? $"{actorName} ({actorRole}) cancelled booking {code}."
+                    : $"{actorName} ({actorRole}) cancelled booking {code}. Reason: {cleanReason}";
+                NotifyRole(conn, null, "Staff", "Booking cancelled", notification, "Repair Update", $"/Home/StaffInbox?search={code}");
+                NotifyRole(conn, null, "Admin", "Booking cancelled", notification, "Repair Update", $"/Home/AdminConsole");
+            }
         }
     }
 }

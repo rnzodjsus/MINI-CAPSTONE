@@ -101,6 +101,22 @@ namespace AMRTechHub.Models
         public decimal TotalPaid => Math.Min(EstimatedTotal, CashTendered + DigitalPaid);
         public decimal RemainingBalance => Math.Max(0m, EstimatedTotal - CashTendered - DigitalPaid);
         public bool IsWalkIn => string.Equals(IntakeChannel, "Walk-in", StringComparison.OrdinalIgnoreCase);
+        public string? CancellationReason
+        {
+            get
+            {
+                if (string.IsNullOrWhiteSpace(TechnicianNotes)) return null;
+                const string prefix = "[Cancel reason: ";
+                int start = TechnicianNotes.IndexOf(prefix, StringComparison.OrdinalIgnoreCase);
+                if (start >= 0)
+                {
+                    start += prefix.Length;
+                    int end = TechnicianNotes.IndexOf(']', start);
+                    if (end > start) return TechnicianNotes[start..end].Trim();
+                }
+                return TechnicianNotes.Contains("[Cancelled]", StringComparison.OrdinalIgnoreCase) ? "No reason provided" : null;
+            }
+        }
     }
 
     public class OrderReview

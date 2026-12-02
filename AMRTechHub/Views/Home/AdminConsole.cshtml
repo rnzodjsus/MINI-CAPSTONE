@@ -813,6 +813,12 @@
                                     <span class="badge rounded-pill @(t.Status == "Completed" ? "bg-success" : (t.Status == "Cancelled" ? "bg-danger" : "bg-dark"))">
                                         @t.Status
                                     </span>
+                                    @if (t.Status == "Cancelled")
+                                    {
+                                        <div class="text-danger mt-1" style="font-size:0.7rem;">
+                                            Reason: @(string.IsNullOrWhiteSpace(t.CancellationReason) ? "none provided" : t.CancellationReason)
+                                        </div>
+                                    }
                                 </td>
                                 <td>
                                     <span class="badge rounded-pill @(t.PaymentStatus == "Paid" ? "bg-success" : t.PaymentStatus == "Pending Cash Verification" ? "bg-warning text-dark" : t.PaymentStatus == "Paid in Advance" ? "bg-info-subtle text-info-emphasis border border-info-subtle" : "bg-danger-subtle text-danger border border-danger-subtle")">
