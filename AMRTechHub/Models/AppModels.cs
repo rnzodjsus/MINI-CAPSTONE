@@ -229,7 +229,6 @@ namespace AMRTechHub.Models
         public List<RepairTicket> Tickets { get; set; } = new();
         public List<RepairTicket> AllTickets { get; set; } = new();
         public List<RepairServiceItem> Services { get; set; } = new();
-        public List<UserAccount> RegisteredUsers { get; set; } = new();
         public List<DeviceCatalogItem> Devices { get; set; } = new();
         public int TotalTickets { get; set; }
         public int ActiveRepairs { get; set; }

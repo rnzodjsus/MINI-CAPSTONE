@@ -1268,7 +1268,6 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                     PageSize = pageSize,
                     FilteredTotal = paged.Total,
                     Services = _db.GetAllServices(activeOnly: false),
-                    RegisteredUsers = _db.GetAllUsers(),
                     Devices = _db.GetAllDevices(),
                     TotalTickets = allTickets.Count,
                     ActiveRepairs = allTickets.Count(t => t.Status != "Completed" && t.Status != "Cancelled"),
@@ -1294,15 +1293,17 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         [HttpPost]
         public IActionResult DeleteUserAccount(int userId)
         {
-            if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
+            if (HttpContext.Session.GetString("UserRole") != "Admin")
+            {
+                TempData["Error"] = "Registered account management is restricted to administrators.";
                 return RedirectToAction("Login");
+            }
 
             try
             {
                 int currentStaffId = HttpContext.Session.GetInt32("UserId") ?? 0;
                 string staffName = HttpContext.Session.GetString("UserName") ?? "AMR Staff";
-                string actorRole = HttpContext.Session.GetString("UserRole") ?? "Staff";
-                var result = _db.DeleteUserAccount(userId, currentStaffId, staffName, actorRole);
+                var result = _db.DeleteUserAccount(userId, currentStaffId, staffName, "Admin");
                 if (result.Success)
                 {
                     TempData["Success"] = result.Message;
@@ -1311,15 +1312,13 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 {
                     TempData["Error"] = result.Message;
                 }
-                return actorRole == "Admin"
-                    ? RedirectToAction("AdminConsole", new { tab = "users" })
-                    : RedirectToAction("StaffInbox");
+                return RedirectToAction("AdminConsole", new { tab = "users" });
             }
             catch (Exception ex)
             {
                 TempData["Error"] = "Error deleting account: " + ex.Message;
             }
-            return RedirectToAction("StaffInbox");
+            return RedirectToAction("AdminConsole", new { tab = "users" });
         }
 
         [HttpPost]

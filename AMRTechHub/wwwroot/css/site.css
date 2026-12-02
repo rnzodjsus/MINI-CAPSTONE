@@ -656,7 +656,6 @@ a {
     #staffTabs,
     #ticketsPane,
     #catalogPane,
-    #accountsPane,
     #csvPreviewModal,
     .modal,
     .modal-backdrop,
@@ -771,39 +770,6 @@ a {
         padding: 2px 6px !important;
     }
 }
-
-/* ===================== Payment chooser cards ===================== */
-.pay-choice-grid { display: grid; gap: 0.5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (min-width: 992px) { .pay-choice-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.pay-choice {
-    display: flex;
-    align-items: center;
-    height: 100%;
-    min-height: 54px;
-    position: relative;
-    cursor: pointer;
-    border: 1px solid #DCE7E2;
-    border-radius: 14px;
-    background: #fff;
-    padding: 0.7rem 0.8rem;
-    transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
-}
-.pay-choice:hover { border-color: #9FD3C4; background: #F6FBFA; }
-.pay-choice:focus-within { outline: 2px solid rgba(15, 92, 84, 0.35); outline-offset: 2px; }
-.pay-choice input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
-.pay-choice-body { display: flex; align-items: center; gap: 0.5rem; flex: 1; min-width: 0; }
-.pay-choice-icon {
-    width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
-    display: inline-flex; align-items: center; justify-content: center;
-    background: #EAF6F2; color: #0F5C54; font-size: 1rem;
-    transition: background .15s ease, color .15s ease;
-}
-.pay-choice-text { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
-.pay-choice-title { font-weight: 700; font-size: 0.82rem; color: #0F172A; line-height: 1.2; white-space: normal; word-break: normal; overflow-wrap: break-word; }
-.pay-choice.is-selected { border-color: #0F5C54; background: #F4FBF9; box-shadow: 0 0 0 2px rgba(15, 92, 84, 0.14); }
-.pay-choice.is-selected .pay-choice-icon { background: #0F5C54; color: #fff; }
-.pay-choice .pay-choice-check { margin-left: auto; color: #0F5C54; opacity: 0; transition: opacity .15s ease; flex-shrink: 0; }
-.pay-choice.is-selected .pay-choice-check { opacity: 1; }
 
 /* ===================== Debit card preview & authorization overlay ===================== */
 .amr-card-preview {

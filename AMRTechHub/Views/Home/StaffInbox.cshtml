@@ -92,11 +92,6 @@
             <i class="bi bi-tags me-1"></i> Brand-Filtered Services &amp; Models
         </button>
     </li>
-    <li class="nav-item">
-        <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#accountsPane" type="button">
-            <i class="bi bi-people me-1"></i> Registered Accounts (@Model.RegisteredUsers.Count)
-        </button>
-    </li>
 </ul>
 
 <div class="tab-content">
@@ -374,17 +369,6 @@
                 </div>
             </div>
         </div>
-        <div class="card border-0 shadow-sm rounded-4 p-3 p-md-4 bg-white mt-4">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-                <div class="small text-muted">
-                    <i class="bi bi-info-circle me-1" style="color:#0F5C54;"></i>
-                    Every ticket now records where the customer came from so you can compare online bookings against counter traffic.
-                </div>
-                <a asp-action="StaffInbox" asp-route-tab="walkin" class="btn btn-brand btn-sm rounded-pill px-3 fw-semibold">
-                    <i class="bi bi-person-walking me-1"></i> Log a walk-in
-                </a>
-            </div>
-        </div>
     </div>
 
     <div class="tab-pane fade" id="walkInPane">
@@ -422,11 +406,18 @@
                                     <option value="Computer">Desktop Computer</option>
                                 </select>
                             </div>
-                            <div class="col-md-8">
+                            <div class="col-md-8 position-relative">
                                 <label class="form-label fw-semibold small" for="walkInModel">Brand &amp; Model *</label>
-                                <input type="text" name="deviceModel" id="walkInModel" class="form-control"
-                                       list="walkInPhoneModels" placeholder="Start typing or pick from the catalog..."
-                                       oninput="onWalkInModelInput()" onfocus="onWalkInModelInput()" required />
+                                <div class="input-group">
+                                    <span class="input-group-text bg-white text-muted"><i class="bi bi-search"></i></span>
+                                    <input type="text" name="deviceModel" id="walkInModel" class="form-control"
+                                           placeholder="Select available brand &amp; model (e.g., Samsung Galaxy A15 5G)..."
+                                           oninput="onWalkInModelInput()" onfocus="openWalkInModelMenu()" required />
+                                    <button type="button" class="btn btn-outline-secondary" onclick="toggleWalkInModelMenu()" title="Browse available models">
+                                        <i class="bi bi-chevron-down"></i>
+                                    </button>
+                                </div>
+                                <div id="walkInModelMenu" class="amr-autocomplete-menu shadow-sm d-none"></div>
                                 <div id="walkInModelError" class="text-danger fw-semibold small mt-1 d-none">
                                     <i class="bi bi-exclamation-triangle-fill me-1"></i>This brand or model is not in the catalog for the selected device type.
                                 </div>
@@ -448,47 +439,43 @@
 
                             <div class="col-12">
                                 <label class="form-label fw-semibold small d-block">Payment Preference</label>
-                                <div class="pay-choice-grid" id="walkInPaymentChoices">
-                                    <label class="pay-choice">
-                                        <input type="radio" name="paymentPreference" value="Pay after repair" checked onchange="toggleWalkInAdvance()" />
-                                        <span class="pay-choice-body">
-                                            <span class="pay-choice-icon"><i class="bi bi-cash-coin"></i></span>
-                                            <span class="pay-choice-text">
-                                                <span class="pay-choice-title">Pay at pickup</span>
+                                <div class="row g-2" id="walkInPaymentChoices">
+                                    <div class="col-sm-6">
+                                        <label class="p-3 border rounded-3 bg-white h-100 d-flex gap-2 w-100 mb-0">
+                                            <input class="form-check-input mt-1" type="radio" name="paymentPreference" value="Pay after repair" checked onchange="toggleWalkInAdvance()" />
+                                            <span>
+                                                <span class="fw-bold small d-block text-dark"><i class="bi bi-cash-coin me-1" style="color:#0F5C54;"></i>Pay at pickup</span>
+                                                <span class="text-muted" style="font-size:0.72rem;">Settle when the device is ready.</span>
                                             </span>
-                                            <i class="bi bi-check-circle-fill pay-choice-check"></i>
-                                        </span>
-                                    </label>
-                                    <label class="pay-choice">
-                                        <input type="radio" name="paymentPreference" value="Advance – GCash" onchange="toggleWalkInAdvance()" />
-                                        <span class="pay-choice-body">
-                                            <span class="pay-choice-icon"><i class="bi bi-phone"></i></span>
-                                            <span class="pay-choice-text">
-                                                <span class="pay-choice-title">GCash</span>
+                                        </label>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="p-3 border rounded-3 bg-white h-100 d-flex gap-2 w-100 mb-0">
+                                            <input class="form-check-input mt-1" type="radio" name="paymentPreference" value="Advance – GCash" onchange="toggleWalkInAdvance()" />
+                                            <span>
+                                                <span class="fw-bold small d-block text-dark"><i class="bi bi-phone me-1" style="color:#0F5C54;"></i>Pay first · GCash</span>
+                                                <span class="text-muted" style="font-size:0.72rem;">Send an advance from the tracker.</span>
                                             </span>
-                                            <i class="bi bi-check-circle-fill pay-choice-check"></i>
-                                        </span>
-                                    </label>
-                                    <label class="pay-choice">
-                                        <input type="radio" name="paymentPreference" value="Advance – Bank Transfer" onchange="toggleWalkInAdvance()" />
-                                        <span class="pay-choice-body">
-                                            <span class="pay-choice-icon"><i class="bi bi-bank"></i></span>
-                                            <span class="pay-choice-text">
-                                                <span class="pay-choice-title">Bank transfer</span>
+                                        </label>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="p-3 border rounded-3 bg-white h-100 d-flex gap-2 w-100 mb-0">
+                                            <input class="form-check-input mt-1" type="radio" name="paymentPreference" value="Advance – Bank Transfer" onchange="toggleWalkInAdvance()" />
+                                            <span>
+                                                <span class="fw-bold small d-block text-dark"><i class="bi bi-bank me-1" style="color:#0F5C54;"></i>Pay first · Bank</span>
+                                                <span class="text-muted" style="font-size:0.72rem;">BDO / BPI deposit, deducted from the bill.</span>
                                             </span>
-                                            <i class="bi bi-check-circle-fill pay-choice-check"></i>
-                                        </span>
-                                    </label>
-                                    <label class="pay-choice">
-                                        <input type="radio" name="paymentPreference" value="Advance – Cash at counter" onchange="toggleWalkInAdvance()" />
-                                        <span class="pay-choice-body">
-                                            <span class="pay-choice-icon"><i class="bi bi-shop"></i></span>
-                                            <span class="pay-choice-text">
-                                                <span class="pay-choice-title">Cash at counter</span>
+                                        </label>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="p-3 border rounded-3 bg-white h-100 d-flex gap-2 w-100 mb-0">
+                                            <input class="form-check-input mt-1" type="radio" name="paymentPreference" value="Advance – Cash at counter" onchange="toggleWalkInAdvance()" />
+                                            <span>
+                                                <span class="fw-bold small d-block text-dark"><i class="bi bi-shop me-1" style="color:#0F5C54;"></i>Cash at counter</span>
+                                                <span class="text-muted" style="font-size:0.72rem;">Hand the advance to the front desk.</span>
                                             </span>
-                                            <i class="bi bi-check-circle-fill pay-choice-check"></i>
-                                        </span>
-                                    </label>
+                                        </label>
+                                    </div>
                                 </div>
                             </div>
 
@@ -516,9 +503,6 @@
                         </div>
                     </form>
 
-                    <datalist id="walkInPhoneModels"></datalist>
-                    <datalist id="walkInLaptopModels"></datalist>
-                    <datalist id="walkInComputerModels"></datalist>
                     <datalist id="walkInServiceOptions"></datalist>
                 </div>
             </div>
@@ -685,72 +669,6 @@
         </div>
     </div>
 
-    <div class="tab-pane fade" id="accountsPane">
-        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
-            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
-                <div>
-                    <h5 class="fw-bold mb-0">Registered Portal Accounts</h5>
-                    <p class="text-muted small mb-0">Deleting deactivates the account&#39;s sign-in; tickets, payments, chat, and activity stay on record.</p>
-                </div>
-                <div class="d-flex flex-wrap gap-2">
-                    <span class="badge bg-light text-dark border rounded-pill px-3 py-2">@Model.RegisteredUsers.Count Active Accounts</span>
-                </div>
-            </div>
-            <div class="table-responsive">
-                <table class="table table-sm table-hover align-middle small">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Last Name</th>
-                            <th>First Name</th>
-                            <th>Middle Name</th>
-                            <th>Email</th>
-                            <th>Role</th>
-                            <th>Phone (11-Digit)</th>
-                            <th>Last Login</th>
-                            <th class="text-end">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var u in Model.RegisteredUsers)
-                        {
-                            bool isCurrentSelf = u.UserId == Model.CurrentStaffId;
-                            <tr>
-                                <td class="fw-bold">@u.LastName</td>
-                                <td class="fw-semibold">@u.FirstName</td>
-                                <td class="text-muted">@(string.IsNullOrWhiteSpace(u.MiddleName) ? "-" : u.MiddleName)</td>
-                                <td>@u.Email</td>
-                                <td>
-                                    <span class="badge @(u.Role == "Staff" ? "bg-dark" : "bg-success")">@u.Role</span>
-                                    @if (!string.IsNullOrWhiteSpace(u.StaffPosition))
-                                    {
-                                        <div class="text-muted" style="font-size:0.7rem;">@u.StaffPosition</div>
-                                    }
-                                </td>
-                                <td class="font-monospace">@(u.Phone ?? "-")</td>
-                                <td class="text-nowrap">@(u.LastLoginAt?.ToString("MMM dd, yyyy hh:mm tt") ?? "Never")</td>
-                                <td class="text-end">
-                                    @if (isCurrentSelf)
-                                    {
-                                        <span class="badge bg-light text-secondary border">Current Session</span>
-                                    }
-                                    else
-                                    {
-                                        <form asp-action="DeleteUserAccount" method="post" class="d-inline"
-                                              onsubmit="return confirm('Delete @u.Role account for @u.FullName (@u.Email)? They will no longer be able to sign in. Ticket and payment records are kept.');">
-                                            <input type="hidden" name="userId" value="@u.UserId" />
-                                            <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3">
-                                                <i class="bi bi-trash me-1"></i> Delete
-                                            </button>
-                                        </form>
-                                    }
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
 </div>
 @section Scripts {
 <script>
@@ -772,22 +690,60 @@
         });
     }
 
-    function walkInModelListId() {
-        return walkInType.value === 'Laptop' ? 'walkInLaptopModels'
-            : walkInType.value === 'Computer' ? 'walkInComputerModels'
-            : 'walkInPhoneModels';
+    function walkInModelPlaceholder() {
+        return walkInType.value === 'Laptop'
+            ? 'Select available laptop brand & model (e.g., Apple MacBook Air 13" (M2))...'
+            : walkInType.value === 'Computer'
+                ? 'Select available desktop brand & model (e.g., Dell OptiPlex 7020)...'
+                : 'Select available cellphone brand & model (e.g., Samsung Galaxy A15 5G)...';
+    }
+
+    function renderWalkInModelSuggestions(query) {
+        const menu = document.getElementById('walkInModelMenu');
+        const q = query.trim().toLowerCase();
+        const matches = walkInDevices
+            .filter(d => d.type === walkInType.value && (q === '' || d.name.toLowerCase().includes(q) || d.brand.toLowerCase().includes(q)))
+            .slice(0, 15);
+
+        if (matches.length === 0) {
+            menu.innerHTML = '<div class="amr-autocomplete-item text-danger small fw-semibold">'
+                + '<span><i class="bi bi-exclamation-circle-fill me-1"></i> No matching ' + walkInType.value + ' brand/model found in the catalog.</span></div>';
+        } else {
+            menu.innerHTML = matches.map(d =>
+                '<div class="amr-autocomplete-item" onmousedown="chooseWalkInModel(\'' + d.name.replace(/'/g, "\\'") + '\')">'
+                + '<span class="fw-medium text-dark">' + d.name + '</span>'
+                + '<span class="text-muted small">' + d.brand + '</span></div>'
+            ).join('');
+        }
+        menu.classList.remove('d-none');
+    }
+
+    function openWalkInModelMenu() {
+        renderWalkInModelSuggestions(walkInModel.value);
+    }
+
+    function toggleWalkInModelMenu() {
+        const menu = document.getElementById('walkInModelMenu');
+        if (menu.classList.contains('d-none')) {
+            openWalkInModelMenu();
+            walkInModel.focus();
+        } else {
+            menu.classList.add('d-none');
+        }
+    }
+
+    function chooseWalkInModel(modelName) {
+        walkInModel.value = modelName;
+        onWalkInModelInput();
+        document.getElementById('walkInModelMenu').classList.add('d-none');
     }
 
     function handleWalkInTypeChange() {
         walkInModel.value = '';
         walkInModel.classList.remove('is-invalid', 'is-valid');
         walkInModelError.classList.add('d-none');
-        walkInModel.setAttribute('list', walkInModelListId());
-        walkInModel.placeholder = walkInType.value === 'Laptop'
-            ? 'e.g., Apple MacBook Air 13" (M2)'
-            : walkInType.value === 'Computer'
-                ? 'e.g., Dell OptiPlex 7020'
-                : 'e.g., Samsung Galaxy A15 5G';
+        walkInModel.placeholder = walkInModelPlaceholder();
+        document.getElementById('walkInModelMenu').classList.add('d-none');
         walkInService.value = '';
         walkInService.classList.remove('is-invalid', 'is-valid');
         walkInEstimate.classList.add('d-none');
@@ -825,6 +781,7 @@
     function refreshWalkInServiceOptions() {
         const device = findWalkInDevice();
         const list = device ? walkInMatchingServices() : [];
+        document.getElementById('walkInServiceOptions').innerHTML = '';
         fillDatalist('walkInServiceOptions', Array.from(new Set(list.map(s => s.name))));
         walkInService.placeholder = device
             ? 'Pick an available ' + walkInBrandScope().noun + ' repair...'
@@ -837,6 +794,7 @@
         walkInModel.classList.toggle('is-invalid', typed.length > 0 && !device);
         walkInModel.classList.toggle('is-valid', !!device);
         walkInModelError.classList.toggle('d-none', !!device || typed.length === 0);
+        renderWalkInModelSuggestions(walkInModel.value);
         refreshWalkInServiceOptions();
         updateWalkInEstimate();
     }
@@ -891,16 +849,8 @@
         return checked ? checked.value : 'Pay after repair';
     }
 
-    function refreshWalkInPayChoices() {
-        document.querySelectorAll('#walkInPaymentChoices .pay-choice').forEach(function (el) {
-            const input = el.querySelector('input');
-            el.classList.toggle('is-selected', !!input && input.checked);
-        });
-    }
-
     function toggleWalkInAdvance() {
         const box = document.getElementById('walkInAdvanceFields');
-        refreshWalkInPayChoices();
         if (!box) return;
         const prefValue = walkInPaymentValue();
         const digital = prefValue.indexOf('GCash') >= 0 || prefValue.indexOf('Bank') >= 0;
@@ -969,16 +919,18 @@
         return true;
     }
 
-    ['Phone', 'Laptop', 'Computer'].forEach(function (type) {
-        const listId = type === 'Laptop' ? 'walkInLaptopModels' : type === 'Computer' ? 'walkInComputerModels' : 'walkInPhoneModels';
-        fillDatalist(listId, walkInDevices.filter(d => d.type === type).map(d => d.name));
+    document.addEventListener('click', function (e) {
+        if (!e.target.closest('#walkInModel') && !e.target.closest('#walkInModelMenu') && !e.target.closest('[onclick="toggleWalkInModelMenu()"]')) {
+            document.getElementById('walkInModelMenu').classList.add('d-none');
+        }
     });
+
+    walkInModel.placeholder = walkInModelPlaceholder();
     refreshWalkInServiceOptions();
-    refreshWalkInPayChoices();
 
     document.addEventListener('DOMContentLoaded', () => {
         const initialStaffTab = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(ViewData["InitialStaffTab"]?.ToString() ?? "tickets"));
-        const tabTargets = { tickets: '#ticketsPane', intake: '#intakePane', walkin: '#walkInPane', catalog: '#catalogPane', accounts: '#accountsPane' };
+        const tabTargets = { tickets: '#ticketsPane', intake: '#intakePane', walkin: '#walkInPane', catalog: '#catalogPane' };
         const target = tabTargets[initialStaffTab];
         if (target) {
             const tabButton = document.querySelector('[data-bs-target="' + target + '"]');
