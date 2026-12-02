@@ -309,6 +309,8 @@ namespace AMRTechHub.Data
                 throw new InvalidOperationException("Payment is only allowed once the repair is marked Completed.");
             if (ticket.PaymentStatus == "Paid")
                 throw new InvalidOperationException("This ticket is already fully paid.");
+            if (ticket.PaymentStatus == "Paid in Advance")
+                throw new InvalidOperationException("This ticket was already fully paid in advance. Staff will verify the settlement at pickup.");
             if (ticket.RemainingBalance <= 0)
                 throw new InvalidOperationException("This ticket is fully covered and is awaiting staff verification.");
 
@@ -343,11 +345,16 @@ namespace AMRTechHub.Data
                 amountSubmitted = digitalAmount;
                 recordedDigital += digitalAmount;
                 decimal remainingAfter = Math.Max(0m, ticket.EstimatedTotal - recordedCash - recordedDigital);
-                status = remainingAfter > 0 ? "Incomplete Payment" : "Paid";
+                bool repairCompleted = ticket.Status == "Completed";
+                status = remainingAfter > 0
+                    ? "Incomplete Payment"
+                    : (repairCompleted ? "Paid" : "Paid in Advance");
                 reference = $"{method} {paymentReference.Trim()} ₱{digitalAmount:N2}";
                 noteAppend = remainingAfter > 0
                     ? $" [{method} payment ₱{digitalAmount:N2} recorded. Total paid ₱{recordedCash + recordedDigital:N2}; remaining settlement ₱{remainingAfter:N2}.]"
-                    : $" [{method} settlement ₱{digitalAmount:N2} recorded. Full balance paid; cash paid ₱{recordedCash:N2}, digital paid ₱{recordedDigital:N2}.]";
+                    : repairCompleted
+                        ? $" [{method} settlement ₱{digitalAmount:N2} recorded. Full balance paid; cash paid ₱{recordedCash:N2}, digital paid ₱{recordedDigital:N2}.]"
+                        : $" [{method} advance payment ₱{digitalAmount:N2} recorded. Full balance covered in advance while the repair is still in progress; staff verification happens at pickup.]";
             }
 
             string combinedMethods = CombinePaymentMethods(ticket.PaymentMethod, method);
@@ -362,7 +369,8 @@ namespace AMRTechHub.Data
                                PaymentReference = @PaymentReference,
                                CashTendered = @CashTendered,
                                DigitalPaid = @DigitalPaid,
-                               PaidAt = CASE WHEN @PaymentStatus = 'Paid' THEN (now() AT TIME ZONE 'Asia/Manila') ELSE PaidAt END,
+                               PaidAt = CASE WHEN @PaymentStatus = 'Paid' OR @PaymentStatus = 'Paid in Advance'
+                                             THEN (now() AT TIME ZONE 'Asia/Manila') ELSE PaidAt END,
                                TechnicianNotes = left(COALESCE(TechnicianNotes, '') || @NoteAppend, 500),
                                UpdatedAt = (now() AT TIME ZONE 'Asia/Manila')
                            WHERE TicketId = @TicketId AND Status <> 'Cancelled' AND (Status = 'Completed' OR @AllowAdvance = TRUE)";
@@ -387,7 +395,11 @@ namespace AMRTechHub.Data
             if (ticket.UserId.HasValue)
             {
                 InsertNotification(conn, transaction, ticket.UserId.Value,
-                    remaining > 0 ? "Part-payment saved" : (status == "Paid" ? "Payment completed" : "Payment awaiting verification"),
+                    remaining > 0
+                        ? "Part-payment saved"
+                        : status == "Paid" ? "Payment completed"
+                        : status == "Paid in Advance" ? "Paid in advance — awaiting pickup"
+                        : "Payment awaiting verification",
                     $"{ticket.TicketCode}: ₱{amountSubmitted:N2} via {method} saved. Total paid ₱{totalPaid:N2}; remaining ₱{remaining:N2}.",
                     "Payment", $"/Home/LiveTracker?ticketCode={ticket.TicketCode}");
             }
@@ -417,13 +429,15 @@ namespace AMRTechHub.Data
             }
             if (ticket == null || ticket.Status != "Completed")
                 throw new InvalidOperationException("Unable to verify payment. Ensure the ticket exists and is Completed.");
-            if (ticket.PaymentStatus != "Pending Cash Verification" || ticket.RemainingBalance > 0)
+            if (ticket.PaymentStatus != "Pending Cash Verification" && ticket.PaymentStatus != "Paid in Advance")
                 throw new InvalidOperationException("Only a fully covered payment awaiting verification can be confirmed. An incomplete balance cannot be marked Paid.");
+            if (ticket.RemainingBalance > 0)
+                throw new InvalidOperationException("An incomplete balance cannot be marked Paid. Record the remaining amount first.");
 
             using NpgsqlCommand cmd = new(@"UPDATE RepairTickets
-                                         SET PaymentStatus = 'Paid', PaidAt = (now() AT TIME ZONE 'Asia/Manila'), UpdatedAt = (now() AT TIME ZONE 'Asia/Manila'),
+                                         SET PaymentStatus = 'Paid', PaidAt = COALESCE(PaidAt, (now() AT TIME ZONE 'Asia/Manila')), UpdatedAt = (now() AT TIME ZONE 'Asia/Manila'),
                                              TechnicianNotes = left(COALESCE(TechnicianNotes, '') || ' [Staff verified the full settlement.]', 500)
-                                         WHERE TicketId = @TicketId AND PaymentStatus = 'Pending Cash Verification'", conn, transaction);
+                                         WHERE TicketId = @TicketId AND (PaymentStatus = 'Pending Cash Verification' OR PaymentStatus = 'Paid in Advance')", conn, transaction);
             cmd.Parameters.AddWithValue("@TicketId", ticketId);
             if (cmd.ExecuteNonQuery() == 0) throw new InvalidOperationException("Payment verification status changed. Refresh and try again.");
 
@@ -523,7 +537,7 @@ namespace AMRTechHub.Data
                 ? @"UPDATE RepairTickets
                     SET QuoteStatus = 'Approved',
                         EstimatedTotal = EstimatedTotal + QuoteAmount,
-                        PaymentStatus = CASE WHEN PaymentStatus = 'Paid'
+                        PaymentStatus = CASE WHEN PaymentStatus IN ('Paid', 'Paid in Advance')
                                              AND (CashTendered + DigitalPaid) < (EstimatedTotal + QuoteAmount)
                                              THEN 'Incomplete Payment' ELSE PaymentStatus END,
                         TechnicianNotes = left(COALESCE(TechnicianNotes, '') || ' [Customer APPROVED add-on quote.]', 500),

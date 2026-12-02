@@ -15,10 +15,36 @@ namespace AMRTechHub.Data
             return !string.IsNullOrWhiteSpace(name) && Regex.IsMatch(name.Trim(), @"^[\p{L}\s]+$");
         }
 
+        // One shared password policy so every action that sets a password
+        // (signup, forgot-password, admin reset, team provisioning) reports
+        // the same Password Exception instead of silently accepting weak input.
+        public static string? ValidatePasswordStrength(string? password)
+        {
+            if (string.IsNullOrWhiteSpace(password))
+                return "Password Exception: enter a password.";
+            if (password.Any(char.IsWhiteSpace))
+                return "Password Exception: spaces are not allowed in the password.";
+            if (password.Length < 8)
+                return "Password Exception: the password must be at least 8 characters long.";
+            if (password.Length > 72)
+                return "Password Exception: the password must be 72 characters or fewer.";
+            if (!password.Any(char.IsUpper))
+                return "Password Exception: include at least one uppercase letter (A–Z).";
+            if (!password.Any(char.IsLower))
+                return "Password Exception: include at least one lowercase letter (a–z).";
+            if (!password.Any(char.IsDigit))
+                return "Password Exception: include at least one number (0–9).";
+            if (!password.Any(c => !char.IsLetterOrDigit(c)))
+                return "Password Exception: include at least one symbol (e.g., ! @ # $).";
+            return null;
+        }
+
         // ==================== AUTHENTICATION & LOGIN STORAGE ====================
         public (bool Success, string Message) ResetUserPassword(string email, string? role, string newPassword)
         {
             EnsureDatabaseInitialized();
+            string? passwordError = ValidatePasswordStrength(newPassword);
+            if (passwordError != null) return (false, passwordError);
             string? cleanRole = string.IsNullOrWhiteSpace(role) ? null : NormalizeRole(role);
             string hashed = PasswordHashing.Hash(newPassword);
 
@@ -193,6 +219,9 @@ namespace AMRTechHub.Data
             {
                 return (false, "Invalid Phone Number: must be exactly 11 numeric digits only (e.g., 09171234567). Letters, spaces, and symbols are not allowed.", null);
             }
+
+            string? passwordError = ValidatePasswordStrength(password);
+            if (passwordError != null) return (false, passwordError, null);
 
             using NpgsqlConnection conn = new(_connectionString);
             conn.Open();

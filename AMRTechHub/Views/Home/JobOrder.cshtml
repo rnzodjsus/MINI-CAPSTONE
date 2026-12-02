@@ -87,7 +87,7 @@
     <div class="row g-4 mb-4">
         <div class="col-md-6">
             <h6 class="fw-bold text-uppercase small text-muted mb-2">Payment</h6>
-            <div class="small">Status: <strong>@Model.PaymentStatus</strong></div>
+            <div class="small">Status: <strong>@Model.PaymentStatus</strong>@(Model.PaymentStatus == "Paid in Advance" ? " — verify settlement at pickup" : "")</div>
             @if (!string.IsNullOrWhiteSpace(Model.PaymentMethod))
             {
                 <div class="small">Method: @Model.PaymentMethod</div>

@@ -62,8 +62,8 @@ namespace AMRTechHub.Data
         public (bool Success, string Message) AdminResetUserPassword(int targetUserId, string newPassword, int actorUserId, string actorName)
         {
             EnsureDatabaseInitialized();
-            if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 6)
-                return (false, "The new password must be at least 6 characters long.");
+            string? passwordError = ValidatePasswordStrength(newPassword);
+            if (passwordError != null) return (false, passwordError);
 
             using NpgsqlConnection conn = new(_connectionString);
             conn.Open();

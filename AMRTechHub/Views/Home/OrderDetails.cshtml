@@ -51,6 +51,7 @@
     string payBadge = ticket.PaymentStatus switch
     {
         "Paid" => "text-bg-success",
+        "Paid in Advance" => "text-bg-info",
         "Pending Cash Verification" => "text-bg-warning",
         "Incomplete Payment" => "text-bg-danger",
         _ => "text-bg-secondary"

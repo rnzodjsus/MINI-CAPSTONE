@@ -17,7 +17,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
     <div>
         <h2 class="fw-800 mb-1">Staff Repair Workspace</h2>
-        <p class="text-muted small mb-0">Manage repair tickets, log walk-in drop-offs at the counter, update the service catalog, and review registered accounts.</p>
+        <p class="text-muted small mb-0">Manage repair tickets, log walk-in drop-offs at the counter, notify customers when their device is ready, and update the service catalog.</p>
     </div>
     <a class="btn btn-brand rounded-3 fw-bold px-3" asp-action="StaffInbox" asp-route-tab="walkin">
         <i class="bi bi-person-walking me-1"></i> New Walk-In Repair
@@ -145,10 +145,10 @@
                             <span class="badge rounded-pill @(t.IsWalkIn ? "bg-warning-subtle text-warning-emphasis border border-warning-subtle" : "bg-primary-subtle text-primary-emphasis border border-primary-subtle")">
                                 <i class="bi @(t.IsWalkIn ? "bi-person-walking" : "bi-globe2") me-1"></i>@(t.IsWalkIn ? "Walk-in" : "Online booking")
                             </span>
-                            @if (t.Status == "Completed")
+                            @if (t.Status == "Completed" || t.PaymentStatus == "Paid in Advance")
                             {
-                                <span class="badge rounded-pill @(t.PaymentStatus == "Paid" ? "bg-success" : (t.PaymentStatus == "Pending Cash Verification" ? "bg-warning text-dark" : "bg-danger-subtle text-danger border border-danger-subtle"))">
-                                    @(t.PaymentStatus == "Paid" ? $"Paid ({t.PaymentMethod})" : (t.PaymentStatus == "Incomplete Payment" ? "Incomplete Payment" : t.PaymentStatus))
+                                <span class="badge rounded-pill @(t.PaymentStatus == "Paid" ? "bg-success" : t.PaymentStatus == "Pending Cash Verification" ? "bg-warning text-dark" : t.PaymentStatus == "Paid in Advance" ? "bg-info-subtle text-info-emphasis border border-info-subtle" : "bg-danger-subtle text-danger border border-danger-subtle")">
+                                    @(t.PaymentStatus == "Paid" ? $"Paid ({t.PaymentMethod})" : t.PaymentStatus == "Incomplete Payment" ? "Incomplete Payment" : t.PaymentStatus == "Paid in Advance" ? $"Paid in Advance ({t.PaymentMethod})" : t.PaymentStatus)
                                 </span>
                             }
                             <span class="fw-bold text-success ms-auto">₱@t.EstimatedTotal.ToString("N2")</span>
@@ -218,7 +218,7 @@
                                         </span>
                                     </div>
                                 }
-                                else if (t.Status == "Completed" && t.PaymentStatus == "Pending Cash Verification")
+                                else if (t.Status == "Completed" && (t.PaymentStatus == "Pending Cash Verification" || t.PaymentStatus == "Paid in Advance"))
                                 {
                                     <form asp-action="ConfirmCashPayment" method="post" class="d-inline">
                                         <input type="hidden" name="ticketId" value="@t.TicketId" />
@@ -233,11 +233,32 @@
                                         <i class="bi bi-patch-check-fill me-1"></i> Settled via @t.PaymentMethod (@t.PaymentReference)
                                     </span>
                                 }
+                                else if (t.PaymentStatus == "Paid in Advance")
+                                {
+                                    <span class="small text-info fw-semibold">
+                                        <i class="bi bi-wallet2 me-1"></i> Paid in advance — the full settlement is verified once the repair is Completed.
+                                    </span>
+                                }
                                 else if (t.Status == "Completed")
                                 {
                                     <span class="small text-muted">
                                         <i class="bi bi-hourglass-split me-1"></i> Awaiting customer payment in Live Tracker
                                     </span>
+                                }
+                                @if (t.IsWalkIn && (t.Status == "Ready for Pickup" || t.Status == "Completed"))
+                                {
+                                    <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                                        <form asp-action="NotifyWalkInPickup" method="post" class="m-0"
+                                              onsubmit="return confirm('Send a pickup notice to this walk-in customer?');">
+                                            <input type="hidden" name="ticketId" value="@t.TicketId" />
+                                            <button type="submit" class="btn btn-sm fw-semibold rounded-pill px-3 text-white" style="background-color:#0F5C54;">
+                                                <i class="bi bi-bell-fill me-1"></i> Notify Walk-In Customer
+                                            </button>
+                                        </form>
+                                        <a href="tel:@t.CustomerContact" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                                            <i class="bi bi-telephone me-1"></i> Call @t.CustomerContact
+                                        </a>
+                                    </div>
                                 }
                             </div>
                             <div class="d-flex align-items-center gap-3">

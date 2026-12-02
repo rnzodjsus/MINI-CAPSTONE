@@ -166,7 +166,7 @@
                 @if (ticket.Status != "Completed" && ticket.Status != "Cancelled" &&
                      (ticket.PaymentPreference.Contains("GCash") || ticket.PaymentPreference.Contains("Bank")))
                 {
-                    bool advanceSettled = ticket.PaymentStatus == "Paid";
+                    bool advanceSettled = ticket.PaymentStatus == "Paid" || ticket.PaymentStatus == "Paid in Advance";
                     <div class="rounded-4 border p-3 p-md-4 mb-4 @(advanceSettled ? "text-center" : "")" style="background:#F4FBF9;border-color:#BCE3DA!important;">
                         @if (advanceSettled)
                         {
@@ -180,7 +180,7 @@
                                 <div class="fs-5 fw-800 text-dark">₱@ticket.EstimatedTotal.ToString("N2")</div>
                                 <span class="badge bg-success-subtle text-success border border-success-subtle mt-1">₱@ticket.TotalPaid.ToString("N2") advance paid</span>
                             </div>
-                            <div class="small text-success fw-semibold mt-3"><i class="bi bi-check-circle-fill me-1"></i> Advance payment completed.</div>
+                            <div class="small text-success fw-semibold mt-3"><i class="bi bi-check-circle-fill me-1"></i> Advance payment received in full — staff verify the settlement when you pick up the device.</div>
                         }
                         else
                         {
@@ -272,7 +272,7 @@
                                 <div>
                                     <div class="small text-uppercase fw-bold" style="color:#0F5C54;">Order Payment &amp; Settlement</div>
                                     <div class="fw-800 text-dark">
-                                        Status: @(isPaymentIncomplete ? $"Incomplete (Paid ₱{ticket.TotalPaid:N2} / Remaining ₱{remainingBalance:N2})" : ticket.PaymentStatus)
+                                        Status: @(isPaymentIncomplete ? $"Incomplete (Paid ₱{ticket.TotalPaid:N2} / Remaining ₱{remainingBalance:N2})" : ticket.PaymentStatus == "Paid in Advance" ? "Paid in Advance — verify settlement" : ticket.PaymentStatus)
                                     </div>
                                     @if (ticket.TotalPaid > 0)
                                     {
@@ -288,9 +288,20 @@
                                         </div>
                                     }
                                 </div>
-                                <a asp-action="StaffInbox" asp-route-search="@ticket.TicketCode" class="btn btn-sm fw-bold rounded-pill px-4 text-white" style="background-color:#0F5C54;">
-                                    <i class="bi bi-kanban me-1"></i> Manage Order in Staff Workspace
-                                </a>
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    @if (ticket.PaymentStatus == "Pending Cash Verification" || ticket.PaymentStatus == "Paid in Advance")
+                                    {
+                                        <form asp-action="ConfirmCashPayment" method="post" class="d-inline">
+                                            <input type="hidden" name="ticketId" value="@ticket.TicketId" />
+                                            <button type="submit" class="btn btn-sm btn-success fw-bold rounded-pill px-3">
+                                                <i class="bi bi-check2-circle me-1"></i> Verify Settlement
+                                            </button>
+                                        </form>
+                                    }
+                                    <a asp-action="StaffInbox" asp-route-search="@ticket.TicketCode" class="btn btn-sm fw-bold rounded-pill px-4 text-white" style="background-color:#0F5C54;">
+                                        <i class="bi bi-kanban me-1"></i> Manage Order in Staff Workspace
+                                    </a>
+                                </div>
                             </div>
                         </div>
                     }
@@ -303,7 +314,7 @@
                                 <span class="text-uppercase fw-bold small" style="color:#0F5C54;">Repair Finished &bull; Checkout</span>
                                 <h4 class="fw-800 mb-0">Settle Repair Payment</h4>
                             </div>
-                            <span class="badge rounded-pill px-3 py-2 @(ticket.PaymentStatus == "Paid" ? "bg-success" : (ticket.PaymentStatus == "Pending Cash Verification" ? "bg-warning text-dark" : "bg-danger-subtle text-danger border border-danger-subtle"))">
+                            <span class="badge rounded-pill px-3 py-2 @(ticket.PaymentStatus == "Paid" ? "bg-success" : ticket.PaymentStatus == "Pending Cash Verification" ? "bg-warning text-dark" : ticket.PaymentStatus == "Paid in Advance" ? "bg-info-subtle text-info-emphasis border border-info-subtle" : "bg-danger-subtle text-danger border border-danger-subtle")">
                                 @(isPaymentIncomplete ? "Incomplete Payment" : ticket.PaymentStatus)
                             </span>
                         </div>
@@ -624,12 +635,12 @@
                         }
                         else
                         {
-                            <div class="rounded-4 p-4 border @(ticket.PaymentStatus == "Paid" ? "bg-success-subtle border-success-subtle" : "bg-warning-subtle border-warning-subtle")">
+                            <div class="rounded-4 p-4 border @(ticket.PaymentStatus == "Paid" ? "bg-success-subtle border-success-subtle" : ticket.PaymentStatus == "Paid in Advance" ? "bg-info-subtle border-info-subtle" : "bg-warning-subtle border-warning-subtle")">
                                 <div class="d-flex align-items-center gap-3">
-                                    <i class="bi @(ticket.PaymentStatus == "Paid" ? "bi-check-circle-fill text-success" : "bi-clock-history text-warning") fs-2"></i>
+                                    <i class="bi @(ticket.PaymentStatus == "Paid" ? "bi-check-circle-fill text-success" : ticket.PaymentStatus == "Paid in Advance" ? "bi-wallet2 text-info" : "bi-clock-history text-warning") fs-2"></i>
                                     <div>
                                         <h6 class="fw-800 mb-1 text-dark">
-                                            @(ticket.PaymentStatus == "Paid" ? "Payment Completed — Official Receipt Recorded" : "Full Settlement Covered — Awaiting Staff Verification")
+                                            @(ticket.PaymentStatus == "Paid" ? "Payment Completed — Official Receipt Recorded" : ticket.PaymentStatus == "Paid in Advance" ? "Paid in Advance — Awaiting Staff Verification at Pickup" : "Full Settlement Covered — Awaiting Staff Verification")
                                         </h6>
                                         <div class="small text-dark">
                                             Total paid: <strong>₱@ticket.TotalPaid.ToString("N2")</strong> &bull;
@@ -902,20 +913,20 @@
 
             if (!refNo) {
                 refInput.classList.add('is-invalid');
-                alert('Please enter your ' + provider + ' reference number (numbers only).');
+                alert('Reference Exception: enter the ' + provider + ' reference number shown on your receipt.');
                 refInput.focus();
                 return false;
             }
             if (!/^[0-9]+$/.test(refNo)) {
                 refInput.classList.add('is-invalid');
                 if (errBox) errBox.classList.remove('d-none');
-                alert('Invalid Reference No.: Letters and special characters are not allowed. Enter numbers only (0–9).');
+                alert('Reference Exception: the e-wallet reference must contain numbers only (0–9). Letters, spaces, and symbols are not allowed.');
                 refInput.focus();
                 return false;
             }
             if (refNo.length < 6 || refNo.length > 20) {
                 refInput.classList.add('is-invalid');
-                alert('Reference No. must be between 6 and 20 numeric digits.');
+                alert('Reference Exception: the e-wallet reference must be 6–20 digits.');
                 refInput.focus();
                 return false;
             }
@@ -939,7 +950,14 @@
             if (!/^[A-Za-z0-9-]{6,20}$/.test(refNo)) {
                 refInput.classList.add('is-invalid');
                 if (errBox) errBox.classList.remove('d-none');
-                alert('Please enter a valid bank reference number (6–20 letters, digits, or dashes).');
+                alert('Reference Exception: the bank reference must be 6–20 letters, digits, or dashes.');
+                refInput.focus();
+                return false;
+            }
+            if (/^-+$/.test(refNo)) {
+                refInput.classList.add('is-invalid');
+                if (errBox) errBox.classList.remove('d-none');
+                alert('Reference Exception: the bank reference cannot be only dashes.');
                 refInput.focus();
                 return false;
             }

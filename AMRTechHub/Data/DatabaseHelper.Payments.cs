@@ -45,6 +45,30 @@ namespace AMRTechHub.Data
             return result == DBNull.Value ? null : (string)result;
         }
 
+        // A GCash/bank reference may back only one ticket. Stored references look like
+        // "... Ref #123456 ₱..." so the token is bounded by '#' before and a space/peso
+        // after, which ignores prefix matches inside longer numbers.
+        public string? FindTicketWithPaymentReference(string reference, string exceptTicketCode)
+        {
+            string clean = (reference ?? string.Empty).Trim();
+            if (clean.Length == 0) return null;
+
+            using NpgsqlConnection conn = new(_connectionString);
+            conn.Open();
+            const string sql = @"SELECT TicketCode FROM RepairTickets
+                                 WHERE UPPER(TicketCode) <> UPPER(@TicketCode)
+                                   AND PaymentReference IS NOT NULL
+                                   AND (PaymentReference ILIKE '%#' || @Reference || ' %'
+                                        OR PaymentReference ILIKE '%#' || @Reference || '|%'
+                                        OR PaymentReference ILIKE '%#' || @Reference)
+                                 LIMIT 1";
+            using NpgsqlCommand cmd = new(sql, conn);
+            cmd.Parameters.AddWithValue("@TicketCode", exceptTicketCode.Trim());
+            cmd.Parameters.AddWithValue("@Reference", clean);
+            object? result = cmd.ExecuteScalar();
+            return result == null || result == DBNull.Value ? null : (string)result;
+        }
+
         public RepairTicket? GetTicketByPayToken(string token)
         {
             if (string.IsNullOrWhiteSpace(token) || token.Length != 32) return null;

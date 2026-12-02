@@ -271,7 +271,7 @@
                                             <form asp-action="AdminResetPassword" method="post" class="d-flex gap-1 mt-2" style="min-width:240px;">
                                                 <input type="hidden" name="userId" value="@user.UserId" />
                                                 <input type="text" name="newPassword" class="form-control form-control-sm"
-                                                       placeholder="New password (min 6)" minlength="6" required />
+                                                       placeholder="8+ chars: upper, lower, number, symbol" minlength="8" required />
                                                 <button type="submit" class="btn btn-sm btn-brand-outline">Save</button>
                                             </form>
                                         </details>
@@ -339,9 +339,9 @@
                             </div>
                             <div class="col-12">
                                 <label class="form-label" for="teamPassword">Temporary password</label>
-                                <input type="text" name="password" id="teamPassword" class="form-control" minlength="6"
-                                       placeholder="Min. 6 characters" required />
-                                <div class="form-text">Share this with the team member; they can change it after signing in.</div>
+                                <input type="text" name="password" id="teamPassword" class="form-control" minlength="8"
+                                       placeholder="8+ chars: upper, lower, number, symbol" required />
+                                <div class="form-text">Must be 8+ characters with uppercase, lowercase, a number, and a symbol. Share it securely; they can change it after signing in.</div>
                             </div>
                             <div class="col-12 mt-3">
                                 <button type="submit" class="btn w-100 rounded-3 fw-bold text-white" style="background-color:#0F5C54;">
@@ -453,6 +453,7 @@
                     <select id="repPaymentFilter" class="form-select form-select-sm" onchange="applyReportFilters()">
                         <option value="All">All Payment Statuses</option>
                         <option value="Paid">Paid (Confirmed)</option>
+                        <option value="Paid in Advance">Paid in Advance (Unverified)</option>
                         <option value="Pending Cash Verification">Pending Cash Verification</option>
                         <option value="Unpaid">Unpaid / Partial Payment</option>
                     </select>
@@ -556,7 +557,9 @@
                         {
                             string normPay = t.PaymentStatus == "Paid"
                                 ? "Paid"
-                                : (t.PaymentStatus == "Pending Cash Verification" ? "Pending Cash Verification" : "Unpaid");
+                                : t.PaymentStatus == "Paid in Advance"
+                                    ? "Paid in Advance"
+                                    : (t.PaymentStatus == "Pending Cash Verification" ? "Pending Cash Verification" : "Unpaid");
                             decimal amountPaidDisplay = t.PaymentStatus == "Paid" ? t.EstimatedTotal : t.TotalPaid;
 
                             <tr class="rep-ticket-row"
@@ -591,8 +594,8 @@
                                     </span>
                                 </td>
                                 <td>
-                                    <span class="badge rounded-pill @(t.PaymentStatus == "Paid" ? "bg-success" : (t.PaymentStatus == "Pending Cash Verification" ? "bg-warning text-dark" : "bg-danger-subtle text-danger border border-danger-subtle"))">
-                                        @(t.PaymentStatus == "Paid" ? $"Paid ({t.PaymentMethod})" : (t.PaymentStatus == "Incomplete Payment" ? "Incomplete Payment" : t.PaymentStatus))
+                                    <span class="badge rounded-pill @(t.PaymentStatus == "Paid" ? "bg-success" : t.PaymentStatus == "Pending Cash Verification" ? "bg-warning text-dark" : t.PaymentStatus == "Paid in Advance" ? "bg-info-subtle text-info-emphasis border border-info-subtle" : "bg-danger-subtle text-danger border border-danger-subtle")">
+                                        @(t.PaymentStatus == "Paid" ? $"Paid ({t.PaymentMethod})" : t.PaymentStatus == "Incomplete Payment" ? "Incomplete Payment" : t.PaymentStatus == "Paid in Advance" ? $"Paid in Advance ({t.PaymentMethod})" : t.PaymentStatus)
                                     </span>
                                 </td>
                                 <td class="text-end fw-semibold text-success text-nowrap">₱@amountPaidDisplay.ToString("N2")</td>
@@ -827,6 +830,7 @@
             'E-Wallet (Confirmed Paid)': { count: 0, amount: 0 },
             'Debit Card (Confirmed Paid)': { count: 0, amount: 0 },
             'Pending Settlement Verification': { count: 0, amount: 0 },
+            'Paid in Advance (Unverified)': { count: 0, amount: 0 },
             'Unpaid / Partial Payment': { count: 0, amount: 0 }
         };
 
@@ -877,6 +881,9 @@
                     } else if (rPay === 'Pending Cash Verification') {
                         methodMap['Pending Settlement Verification'].count++;
                         methodMap['Pending Settlement Verification'].amount += rPaid;
+                    } else if (rPay === 'Paid in Advance') {
+                        methodMap['Paid in Advance (Unverified)'].count++;
+                        methodMap['Paid in Advance (Unverified)'].amount += rPaid;
                     } else {
                         methodMap['Unpaid / Partial Payment'].count++;
                         methodMap['Unpaid / Partial Payment'].amount += Math.max(0, rTotal - rPaid);

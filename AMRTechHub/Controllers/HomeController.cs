@@ -36,6 +36,41 @@ namespace AMRTechHub.Controllers
             PaymentPreferences.FirstOrDefault(p => string.Equals(p, preference?.Trim(), StringComparison.OrdinalIgnoreCase))
             ?? "Pay after repair";
 
+        // Shared reference-number rules for every action that records a transfer:
+        // GCash is numbers-only (6–20 digits), bank refs allow 6–20 letters/digits/dashes.
+        private static string? ValidatePaymentReference(string paymentMethod, string? reference, out string cleanReference)
+        {
+            cleanReference = (reference ?? string.Empty).Trim();
+            if (paymentMethod == "E-Wallet")
+            {
+                if (cleanReference.Length == 0)
+                    return "Reference Exception: enter the e-wallet reference number.";
+                if (!Regex.IsMatch(cleanReference, @"^[0-9]+$"))
+                    return "Reference Exception: the e-wallet reference must contain numbers only (0–9). Letters, spaces, and symbols are not allowed.";
+                if (cleanReference.Length < 6 || cleanReference.Length > 20)
+                    return "Reference Exception: the e-wallet reference must be 6–20 digits.";
+            }
+            else if (paymentMethod == "Bank Transfer")
+            {
+                if (cleanReference.Length == 0)
+                    return "Reference Exception: enter the bank transfer reference number.";
+                if (!Regex.IsMatch(cleanReference, @"^[A-Za-z0-9-]{6,20}$"))
+                    return "Reference Exception: the bank reference must be 6–20 letters, digits, or dashes.";
+                if (cleanReference.All(c => c == '-'))
+                    return "Reference Exception: the bank reference cannot be only dashes.";
+            }
+            return null;
+        }
+
+        // Checkout posts a display label such as "BDO Transfer Ref #BDO-88213457";
+        // validation and duplicate checks need only the part after the last '#'.
+        private static string ExtractReferenceAfterHash(string? text)
+        {
+            string raw = (text ?? string.Empty).Trim();
+            int hash = raw.LastIndexOf('#');
+            return hash >= 0 ? raw[(hash + 1)..].Trim() : raw;
+        }
+
         private static string PhoneBrandScope(string? brand)
         {
             string b = (brand ?? string.Empty).ToLowerInvariant();
@@ -78,6 +113,45 @@ Follow the repair and view your order details here:
 /Home/OrderDetails?ticketCode={ticket.TicketCode}
 
 We will message you again once your device is ready for pickup.";
+
+        private static string BuildCompletedChatMessage(RepairTicket ticket)
+        {
+            string paymentLine = ticket.PaymentStatus switch
+            {
+                "Paid" => $"Payment: PAID in full (₱{ticket.TotalPaid:N2}). You can claim the device any time during store hours.",
+                "Paid in Advance" => $"Payment: fully paid in advance (₱{ticket.TotalPaid:N2}) — staff will verify the settlement when you claim the device.",
+                "Pending Cash Verification" => $"Payment: full amount received (₱{ticket.TotalPaid:N2}) — staff will verify it at the counter.",
+                "Incomplete Payment" => $"Amount already paid: ₱{ticket.TotalPaid:N2}. Remaining balance: ₱{ticket.RemainingBalance:N2} — you can settle it online in Live Tracker.",
+                _ => $"Amount due at the counter: ₱{ticket.RemainingBalance:N2} — you can also pay online in Live Tracker."
+            };
+            return $@"Great news, {ticket.CustomerName}! Your repair is complete and your {ticket.DeviceModel} is ready for pickup at AMR Tech Hub.
+
+Ticket: {ticket.TicketCode}
+Service: {ticket.ServiceCategory}
+Total repair bill: ₱{ticket.EstimatedTotal:N2}
+{paymentLine}
+
+Please bring your tracking code and a valid ID when claiming the device. View your order details here:
+/Home/OrderDetails?ticketCode={ticket.TicketCode}";
+        }
+
+        private static string BuildPaymentCompletedChatMessage(RepairTicket ticket) =>
+            $@"Payment received for {ticket.TicketCode} — thank you!
+
+Device: {ticket.DeviceModel}
+Total bill: ₱{ticket.EstimatedTotal:N2}
+Total paid: ₱{ticket.TotalPaid:N2}
+Status: {(ticket.PaymentStatus == "Paid in Advance" ? "fully paid in advance — staff will verify the settlement at pickup." : "PAID in full — your official receipt is recorded.")}
+
+View your receipt here:
+/Home/OrderDetails?ticketCode={ticket.TicketCode}";
+
+        private async Task SendAutoChatAsync(int customerUserId, string text, int? senderId = null)
+        {
+            int? chatSender = _db.SendAutomatedChatMessage(customerUserId, text, senderId);
+            if (chatSender.HasValue)
+                await _live.NotifyChatMessageAsync(customerUserId, chatSender.Value);
+        }
 
         private static string BuildReadyForPickupChatMessage(RepairTicket ticket) =>
             $@"Good news, {ticket.CustomerName}! Your {ticket.DeviceModel} is now ready for pickup at AMR Tech Hub.
@@ -197,6 +271,15 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 return RedirectToAction("Login");
             }
 
+            string? passwordError = DatabaseHelper.ValidatePasswordStrength(password);
+            if (passwordError != null)
+            {
+                TempData["Error"] = passwordError;
+                TempData["ShowCreateAccount"] = "true";
+                TempData["RegisteredEmail"] = email?.Trim() ?? string.Empty;
+                return RedirectToAction("Login");
+            }
+
             try
             {
                 var result = _db.RegisterUser(lastName, firstName, middleName, email, cleanPhone, address, staffPosition, password, cleanRole);
@@ -233,9 +316,10 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 return RedirectToAction("Login");
             }
 
-            if (newPassword.Length < 6)
+            string? passwordError = DatabaseHelper.ValidatePasswordStrength(newPassword);
+            if (passwordError != null)
             {
-                TempData["Error"] = "New password must be at least 6 characters long.";
+                TempData["Error"] = passwordError;
                 TempData["ShowForgotPassword"] = "true";
                 TempData["RegisteredEmail"] = email.Trim();
                 return RedirectToAction("Login");
@@ -654,14 +738,17 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                     string digitalMethod = preference.Contains("GCash", StringComparison.OrdinalIgnoreCase)
                         ? "E-Wallet"
                         : preference.Contains("Bank", StringComparison.OrdinalIgnoreCase) ? "Bank Transfer" : string.Empty;
-                    string reference = (advanceReference ?? string.Empty).Trim();
-                    if (digitalMethod.Length == 0)
+                    string reference = string.Empty;
+                    string? referenceError = digitalMethod.Length == 0
+                        ? "select an Advance – GCash or Advance – Bank Transfer option."
+                        : ValidatePaymentReference(digitalMethod, advanceReference, out reference);
+                    if (referenceError != null)
                     {
-                        paymentNote = " Advance payment not recorded: select an Advance – GCash or Advance – Bank Transfer option.";
+                        paymentNote = " Advance payment not recorded: " + referenceError;
                     }
-                    else if (!Regex.IsMatch(reference, digitalMethod == "E-Wallet" ? @"^\d{6,20}$" : @"^[A-Za-z0-9-]{6,20}$"))
+                    else if (_db.FindTicketWithPaymentReference(reference, ticketCode) is string duplicateTicket)
                     {
-                        paymentNote = " Advance payment not recorded: enter a valid 6–20 character reference.";
+                        paymentNote = $" Advance payment not recorded: Reference Exception: this reference number is already recorded on ticket {duplicateTicket}.";
                     }
                     else
                     {
@@ -686,9 +773,9 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
 
                     if (linkedCustomer != null)
                     {
-                        int? chatSender = _db.SendAutomatedChatMessage(linkedCustomer.UserId, BuildBookingChatMessage(created));
-                        if (chatSender.HasValue)
-                            await _live.NotifyChatMessageAsync(linkedCustomer.UserId, chatSender.Value);
+                        await SendAutoChatAsync(linkedCustomer.UserId, BuildBookingChatMessage(created));
+                        if (created.PaymentStatus == "Paid in Advance")
+                            await SendAutoChatAsync(linkedCustomer.UserId, BuildPaymentCompletedChatMessage(created), staffId);
                     }
                 }
 
@@ -1006,6 +1093,11 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                     TempData["Error"] = $"Ticket {ticketCode} is already marked as Paid.";
                     return RedirectToAction("LiveTracker", new { ticketCode });
                 }
+                if (ticket.PaymentStatus == "Paid in Advance")
+                {
+                    TempData["Error"] = $"Ticket {ticketCode} was already fully paid in advance. Staff will verify the settlement at pickup.";
+                    return RedirectToAction("LiveTracker", new { ticketCode });
+                }
                 if (ticket.RemainingBalance <= 0)
                 {
                     TempData["Error"] = "The full balance is already covered and is awaiting staff verification.";
@@ -1034,6 +1126,12 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                     TempData[remaining > 0 ? "Error" : "Success"] = remaining > 0
                         ? $"Incomplete payment saved (₱{totalPaid:N2} paid). Remaining amount to pay is ₱{remaining:N2}."
                         : $"Payment complete! The full ₱{ticket.EstimatedTotal:N2} balance is covered{(change > 0 ? $" (Change: ₱{change:N2})" : string.Empty)}. Awaiting counter verification.";
+                    if (remaining == 0 && ticket.UserId.HasValue)
+                    {
+                        var paidTicket = _db.GetTicketByCode(ticketCode);
+                        if (paidTicket != null && paidTicket.PaymentStatus == "Paid")
+                            await SendAutoChatAsync(ticket.UserId.Value, BuildPaymentCompletedChatMessage(paidTicket));
+                    }
                     return RedirectToAction("LiveTracker", new { ticketCode });
                 }
 
@@ -1044,28 +1142,24 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                     return RedirectToAction("LiveTracker", new { ticketCode });
                 }
 
-                if (paymentMethod == "E-Wallet")
+                if (paymentMethod == "E-Wallet" || paymentMethod == "Bank Transfer")
                 {
-                    string rawDigits = (ewalletRefDigits ?? string.Empty).Trim();
-                    if (string.IsNullOrWhiteSpace(rawDigits) || !Regex.IsMatch(rawDigits, @"^[0-9]+$"))
+                    string rawReference = paymentMethod == "E-Wallet"
+                        ? (ewalletRefDigits ?? string.Empty)
+                        : ExtractReferenceAfterHash(paymentReference);
+                    string? referenceError = ValidatePaymentReference(paymentMethod, rawReference, out string cleanReference);
+                    if (referenceError != null)
                     {
-                        TempData["Error"] = "Invalid E-Wallet Reference No.: letters, spaces, and symbols are not allowed. Please enter numbers only.";
+                        TempData["Error"] = referenceError;
                         return RedirectToAction("LiveTracker", new { ticketCode });
                     }
-                    if (rawDigits.Length < 6 || rawDigits.Length > 20)
+                    string? duplicateTicket = _db.FindTicketWithPaymentReference(cleanReference, ticket.TicketCode);
+                    if (duplicateTicket != null)
                     {
-                        TempData["Error"] = "Invalid E-Wallet Reference No.: must be 6 to 20 numeric digits.";
+                        TempData["Error"] = $"Reference Exception: this reference number is already recorded on ticket {duplicateTicket}. Check the receipt and enter the correct reference.";
                         return RedirectToAction("LiveTracker", new { ticketCode });
                     }
-                }
-                else if (paymentMethod == "Bank Transfer")
-                {
-                    string bankRef = (paymentReference ?? string.Empty).Trim();
-                    if (!Regex.IsMatch(bankRef, @"^[A-Za-z0-9-]{6,20}$"))
-                    {
-                        TempData["Error"] = "Invalid Bank Transfer reference: use 6 to 20 letters, digits, or dashes.";
-                        return RedirectToAction("LiveTracker", new { ticketCode });
-                    }
+                    if (paymentMethod == "E-Wallet") ewalletRefDigits = cleanReference;
                 }
                 else if (paymentMethod != "Debit Card")
                 {
@@ -1120,6 +1214,12 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 TempData[balanceAfter > 0 ? "Error" : "Success"] = balanceAfter > 0
                     ? $"₱{amount:N2} via {paymentMethod} saved. Total paid is ₱{paidAfter:N2}; remaining settlement is ₱{balanceAfter:N2}."
                     : $"Payment of ₱{amount:N2} via {paymentMethod} confirmed for {ticketCode}! Cash paid ₱{ticket.CashTendered:N2}; digital paid ₱{ticket.DigitalPaid + amount:N2}.";
+                if (balanceAfter == 0 && ticket.UserId.HasValue)
+                {
+                    var paidTicket = _db.GetTicketByCode(ticketCode);
+                    if (paidTicket != null && paidTicket.PaymentStatus == "Paid")
+                        await SendAutoChatAsync(ticket.UserId.Value, BuildPaymentCompletedChatMessage(paidTicket));
+                }
             }
             catch (Exception ex)
             {
@@ -1156,7 +1256,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                     TempData["Error"] = "This booking is not available for advance payment.";
                     return RedirectToAction("LiveTracker", new { ticketCode });
                 }
-                if (ticket.PaymentStatus == "Paid" || ticket.RemainingBalance <= 0)
+                if (ticket.PaymentStatus == "Paid" || ticket.PaymentStatus == "Paid in Advance" || ticket.RemainingBalance <= 0)
                 {
                     TempData["Error"] = "This booking is already fully paid.";
                     return RedirectToAction("LiveTracker", new { ticketCode });
@@ -1176,15 +1276,16 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                     return RedirectToAction("LiveTracker", new { ticketCode });
                 }
 
-                string reference = (paymentReference ?? string.Empty).Trim();
-                bool validRef = paymentMethod == "E-Wallet"
-                    ? Regex.IsMatch(reference, @"^\d{6,20}$")
-                    : Regex.IsMatch(reference, @"^[A-Za-z0-9-]{6,20}$");
-                if (!validRef)
+                string? referenceError = ValidatePaymentReference(paymentMethod, paymentReference, out string reference);
+                if (referenceError != null)
                 {
-                    TempData["Error"] = paymentMethod == "E-Wallet"
-                        ? "Invalid GCash reference: enter 6 to 20 numeric digits."
-                        : "Invalid bank reference: use 6 to 20 letters, digits, or dashes.";
+                    TempData["Error"] = referenceError;
+                    return RedirectToAction("LiveTracker", new { ticketCode });
+                }
+                string? duplicateTicket = _db.FindTicketWithPaymentReference(reference, ticket.TicketCode);
+                if (duplicateTicket != null)
+                {
+                    TempData["Error"] = $"Reference Exception: this reference number is already recorded on ticket {duplicateTicket}. Check the receipt and enter the correct reference.";
                     return RedirectToAction("LiveTracker", new { ticketCode });
                 }
                 if (amount <= 0 || amount > ticket.RemainingBalance)
@@ -1200,6 +1301,12 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                     $"₱{amount:N2} via {paymentMethod} was recorded before pickup for {ticket.TicketCode}.");
                 await _live.NotifyStaffAsync($"Advance {paymentMethod} payment ₱{amount:N2} recorded for {ticket.TicketCode}", ticket.TicketCode);
                 TempData["Success"] = $"Advance payment of ₱{amount:N2} via {paymentMethod} recorded for {ticket.TicketCode}. It is deducted from the final bill.";
+                if (ticket.UserId.HasValue)
+                {
+                    var paidTicket = _db.GetTicketByCode(ticket.TicketCode);
+                    if (paidTicket != null && paidTicket.PaymentStatus == "Paid in Advance")
+                        await SendAutoChatAsync(ticket.UserId.Value, BuildPaymentCompletedChatMessage(paidTicket));
+                }
             }
             catch (Exception ex)
             {
@@ -1225,13 +1332,64 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                     _messenger.SendToContact(ticket.CustomerContact, $"Payment verified: {ticket.TicketCode}",
                         $"Staff verified your full ₱{ticket.EstimatedTotal:N2} settlement for {ticket.TicketCode}. Your receipt is now marked Paid.");
                     if (ticket.UserId.HasValue)
+                    {
                         await _live.NotifyUserAsync(ticket.UserId.Value, $"Payment verified for {ticket.TicketCode}");
+                        await SendAutoChatAsync(ticket.UserId.Value, BuildPaymentCompletedChatMessage(ticket));
+                    }
                 }
                 TempData["Success"] = "Full settlement verified and marked as Paid! Cash and digital totals were preserved.";
             }
             catch (Exception ex)
             {
                 TempData["Error"] = "Payment verification failed: " + ex.Message;
+            }
+            return RedirectToAction("StaffInbox");
+        }
+
+        // Walk-in customers often leave the device and go home; staff trigger this when it is done.
+        [HttpPost]
+        public async Task<IActionResult> NotifyWalkInPickup(int ticketId)
+        {
+            if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
+                return RedirectToAction("Login");
+
+            try
+            {
+                var ticket = _db.GetTicketById(ticketId);
+                if (ticket == null)
+                {
+                    TempData["Error"] = "Ticket not found.";
+                    return RedirectToAction("StaffInbox");
+                }
+                if (!ticket.IsWalkIn)
+                {
+                    TempData["Error"] = "This pickup notice is for walk-in customers only. Online bookings receive automatic chat updates.";
+                    return RedirectToAction("StaffInbox");
+                }
+                if (ticket.Status != "Ready for Pickup" && ticket.Status != "Completed")
+                {
+                    TempData["Error"] = $"Ticket {ticket.TicketCode} is '{ticket.Status}'. Mark it Ready for Pickup or Completed before notifying the customer.";
+                    return RedirectToAction("StaffInbox");
+                }
+
+                int? staffId = HttpContext.Session.GetInt32("UserId");
+                string staffName = HttpContext.Session.GetString("UserName") ?? "Staff";
+                _messenger.SendToContact(ticket.CustomerContact, $"Ready for pickup: {ticket.TicketCode}",
+                    $"Your {ticket.DeviceModel} is finished and ready for pickup at AMR Tech Hub. Ticket {ticket.TicketCode}; amount due ₱{ticket.RemainingBalance:N2}.");
+                if (ticket.UserId.HasValue)
+                    await SendAutoChatAsync(ticket.UserId.Value, BuildReadyForPickupChatMessage(ticket), staffId);
+
+                string stampedNote = $"{ticket.TechnicianNotes} [Walk-in pickup notice sent to {ticket.CustomerContact} by {staffName} on {DateTime.Now:MMM dd, yyyy hh:mm tt}.]".Trim();
+                _db.UpdateTicketByStaff(ticketId, ticket.Status, stampedNote, null, 0m, staffId, staffName);
+                await _live.NotifyStaffAsync($"Pickup notice sent for walk-in {ticket.TicketCode}", ticket.TicketCode);
+
+                TempData["Success"] = ticket.UserId.HasValue
+                    ? $"Pickup notice sent to {ticket.CustomerName} in chat and queued to {ticket.CustomerContact}."
+                    : $"Pickup notice queued to {ticket.CustomerContact} via {(ticket.CustomerContact.Contains('@') ? "email" : "SMS")}. The customer has no linked account, so give them a call too.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Pickup notice failed: " + ex.Message;
             }
             return RedirectToAction("StaffInbox");
         }
@@ -1354,12 +1512,13 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                     bool becameReady = string.Equals(status, "Ready for Pickup", StringComparison.OrdinalIgnoreCase)
                         && !string.Equals(priorTicket?.Status, "Ready for Pickup", StringComparison.OrdinalIgnoreCase);
                     if (becameReady && updatedTicket.UserId.HasValue)
-                    {
-                        int? chatSender = _db.SendAutomatedChatMessage(updatedTicket.UserId.Value,
-                            BuildReadyForPickupChatMessage(updatedTicket), staffId);
-                        if (chatSender.HasValue)
-                            await _live.NotifyChatMessageAsync(updatedTicket.UserId.Value, chatSender.Value);
-                    }
+                        await SendAutoChatAsync(updatedTicket.UserId.Value, BuildReadyForPickupChatMessage(updatedTicket), staffId);
+
+                    // Completion notice — sent once, the first time the bench marks the repair Completed.
+                    bool becameCompleted = string.Equals(status, "Completed", StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(priorTicket?.Status, "Completed", StringComparison.OrdinalIgnoreCase);
+                    if (becameCompleted && updatedTicket.UserId.HasValue)
+                        await SendAutoChatAsync(updatedTicket.UserId.Value, BuildCompletedChatMessage(updatedTicket), staffId);
                 }
                 TempData["Success"] = sentQuote
                     ? $"Ticket updated to '{status}' and mid-repair quote request sent to customer!"
@@ -1600,9 +1759,10 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 TempData["Error"] = "Phone number must be exactly 11 numeric digits (e.g., 09171234567).";
                 return RedirectToAction("AdminConsole", new { tab = "team" });
             }
-            if (password.Length < 6)
+            string? passwordError = DatabaseHelper.ValidatePasswordStrength(password);
+            if (passwordError != null)
             {
-                TempData["Error"] = "The password must be at least 6 characters long.";
+                TempData["Error"] = passwordError;
                 return RedirectToAction("AdminConsole", new { tab = "team" });
             }
 
@@ -1676,7 +1836,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 TempData["QrError"] = "This repair booking was cancelled, so it can no longer accept payments.";
                 return RedirectToAction("ScanPay", new { token });
             }
-            if (ticket.PaymentStatus == "Paid" || ticket.RemainingBalance <= 0)
+            if (ticket.PaymentStatus == "Paid" || ticket.PaymentStatus == "Paid in Advance" || ticket.RemainingBalance <= 0)
             {
                 TempData["QrError"] = "This repair order is already fully paid. No further payment is needed.";
                 return RedirectToAction("ScanPay", new { token });
@@ -1710,6 +1870,12 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 await _live.NotifyStaffAsync($"QR e-wallet payment ₱{value:N2} received for {ticket.TicketCode}", ticket.TicketCode);
                 TempData["QrPaidAmount"] = value;
                 TempData["QrPaidRef"] = reference;
+                if (ticket.UserId.HasValue)
+                {
+                    var paidTicket = _db.GetTicketByCode(ticket.TicketCode);
+                    if (paidTicket != null && (paidTicket.PaymentStatus == "Paid" || paidTicket.PaymentStatus == "Paid in Advance"))
+                        await SendAutoChatAsync(ticket.UserId.Value, BuildPaymentCompletedChatMessage(paidTicket));
+                }
             }
             catch (Exception ex)
             {

@@ -140,12 +140,13 @@
                     <label class="auth-label" for="regPassInput">Password</label>
                     <div class="auth-pass">
                         <input type="password" name="password" id="regPassInput" class="auth-input"
-                               placeholder="Create a password (min. 6 characters)" minlength="6"
+                               placeholder="At least 8 characters (A–z, 0–9, symbol)" minlength="8"
                                autocomplete="new-password" required />
                         <button type="button" class="auth-eye" onclick="togglePass('regPassInput')" aria-label="Show password">
                             <i class="bi bi-eye"></i>
                         </button>
                     </div>
+                    <div class="auth-hint">Use 8+ characters with uppercase, lowercase, a number, and a symbol.</div>
                 </div>
 
                 <label class="auth-check">
@@ -187,18 +188,19 @@
                     <label class="auth-label" for="fpNewPassInput">New password</label>
                     <div class="auth-pass">
                         <input type="password" name="newPassword" id="fpNewPassInput" class="auth-input"
-                               placeholder="Min. 6 characters" minlength="6" oninput="checkPasswordMatchLive()" required />
+                               placeholder="At least 8 characters" minlength="8" oninput="checkPasswordMatchLive()" required />
                         <button type="button" class="auth-eye" onclick="togglePass('fpNewPassInput')" aria-label="Show password">
                             <i class="bi bi-eye"></i>
                         </button>
                     </div>
+                    <div class="auth-hint">Use 8+ characters with uppercase, lowercase, a number, and a symbol.</div>
                 </div>
 
                 <div class="auth-field">
                     <label class="auth-label" for="fpConfirmPassInput">Re-type new password</label>
                     <div class="auth-pass">
                         <input type="password" name="confirmPassword" id="fpConfirmPassInput" class="auth-input"
-                               placeholder="Re-type your new password" minlength="6" oninput="checkPasswordMatchLive()" required />
+                               placeholder="Re-type your new password" minlength="8" oninput="checkPasswordMatchLive()" required />
                         <button type="button" class="auth-eye" onclick="togglePass('fpConfirmPassInput')" aria-label="Show password">
                             <i class="bi bi-eye"></i>
                         </button>
@@ -334,6 +336,18 @@
         }
     }
 
+    function passwordPolicyError(password) {
+        if (!password) return 'Password Exception: enter a password.';
+        if (/\s/.test(password)) return 'Password Exception: spaces are not allowed in the password.';
+        if (password.length < 8) return 'Password Exception: the password must be at least 8 characters long.';
+        if (password.length > 72) return 'Password Exception: the password must be 72 characters or fewer.';
+        if (!/[A-Z]/.test(password)) return 'Password Exception: include at least one uppercase letter (A–Z).';
+        if (!/[a-z]/.test(password)) return 'Password Exception: include at least one lowercase letter (a–z).';
+        if (!/[0-9]/.test(password)) return 'Password Exception: include at least one number (0–9).';
+        if (!/[^A-Za-z0-9\s]/.test(password)) return 'Password Exception: include at least one symbol (such as !, #, or $).';
+        return null;
+    }
+
     function validateRegisterForm() {
         const last = document.getElementById('regLastName').value.trim();
         const first = document.getElementById('regFirstName').value.trim();
@@ -354,6 +368,14 @@
             validatePhoneLive(phoneInput);
             alert('Phone Number Exception: enter exactly 11 numeric digits (e.g., 09171234567).');
             phoneInput.focus();
+            return false;
+        }
+
+        const passInput = document.getElementById('regPassInput');
+        const passError = passwordPolicyError(passInput.value);
+        if (passError) {
+            alert(passError);
+            passInput.focus();
             return false;
         }
 
@@ -386,6 +408,12 @@
     function validateResetPasswordForm() {
         const password = document.getElementById('fpNewPassInput').value;
         const confirm = document.getElementById('fpConfirmPassInput').value;
+        const policyError = passwordPolicyError(password);
+        if (policyError) {
+            alert(policyError);
+            document.getElementById('fpNewPassInput').focus();
+            return false;
+        }
         if (password !== confirm) {
             alert('New password and re-typed password must match.');
             document.getElementById('fpConfirmPassInput').focus();
