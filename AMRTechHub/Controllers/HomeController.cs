@@ -1652,7 +1652,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
 
         // ==================== ADMIN CONSOLE ====================
         [HttpGet]
-        public IActionResult AdminConsole(string? tab, string? search)
+        public IActionResult AdminConsole(string? tab, string? search, string? invSearch, string? invCategory, string? invDevice, bool invLowStock = false)
         {
             string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
             if (role != "Admin")
@@ -1665,6 +1665,36 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             {
                 var allTickets = _db.GetTickets();
                 var users = _db.GetAllUsers();
+
+                string inventorySearch = (invSearch ?? string.Empty).Trim();
+                string inventoryCategory = Array.IndexOf(DatabaseHelper.InventoryCategories, invCategory) >= 0 ? invCategory! : "All";
+                string inventoryDevice = Array.IndexOf(new[] { "Phone", "Laptop", "Computer", "Universal" }, invDevice) >= 0 ? invDevice! : "All";
+
+                var allParts = new List<Models.InventoryPart>();
+                var movements = new List<Models.InventoryMovement>();
+                try
+                {
+                    allParts = _db.GetInventoryParts();
+                    movements = _db.GetInventoryMovements(10);
+                }
+                catch
+                {
+                    // Inventory schema may not exist yet on a brand-new database; keep the console usable.
+                }
+
+                var filteredParts = allParts.Where(p =>
+                {
+                    if (inventoryCategory != "All" && p.Category != inventoryCategory) return false;
+                    if (inventoryDevice != "All" && p.DeviceType != inventoryDevice && p.DeviceType != "Universal") return false;
+                    if (invLowStock && !p.IsLowStock && !p.IsOutOfStock) return false;
+                    if (inventorySearch.Length > 0)
+                    {
+                        string haystack = $"{p.PartName} {p.Brand} {p.CompatibleModels} {p.Supplier} {p.StorageLocation} {p.Category}".ToLowerInvariant();
+                        if (!haystack.Contains(inventorySearch.ToLowerInvariant())) return false;
+                    }
+                    return true;
+                }).ToList();
+
                 var vm = new AdminConsoleViewModel
                 {
                     ActiveUsers = users,
@@ -1683,7 +1713,19 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                     ActiveRepairs = allTickets.Count(t => t.Status != "Completed" && t.Status != "Cancelled"),
                     PendingQuotes = allTickets.Count(t => t.QuoteStatus == "Pending"),
                     ProjectedRevenue = allTickets.Where(t => t.Status != "Cancelled" && t.PaymentStatus == "Paid").Sum(t => t.EstimatedTotal),
-                    PendingUnpaidAmount = allTickets.Where(t => t.Status != "Cancelled" && t.PaymentStatus != "Paid").Sum(t => t.RemainingBalance)
+                    PendingUnpaidAmount = allTickets.Where(t => t.Status != "Cancelled" && t.PaymentStatus != "Paid").Sum(t => t.RemainingBalance),
+                    InventoryParts = filteredParts,
+                    InventoryMovements = movements,
+                    InventoryCategories = DatabaseHelper.InventoryCategories.ToList(),
+                    InventorySearch = inventorySearch,
+                    InventoryCategory = inventoryCategory,
+                    InventoryDevice = inventoryDevice,
+                    InventoryLowStockOnly = invLowStock,
+                    InventoryTotalParts = allParts.Count,
+                    InventoryTotalUnits = allParts.Sum(p => p.QuantityInStock),
+                    InventoryLowStockCount = allParts.Count(p => p.IsLowStock),
+                    InventoryOutOfStockCount = allParts.Count(p => p.IsOutOfStock),
+                    InventoryStockValue = allParts.Sum(p => p.StockValue)
                 };
                 return View(vm);
             }
@@ -1692,6 +1734,74 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 TempData["Error"] = "Error loading Admin Console: " + ex.Message;
                 return View(new AdminConsoleViewModel());
             }
+        }
+
+        [HttpPost]
+        public IActionResult AdminSaveInventoryPart(int partId, string? partName, string? category, string? deviceType,
+            string? brand, string? compatibleModels, int reorderLevel, decimal unitCost, int initialQuantity,
+            string? supplier, string? storageLocation, string? notes)
+        {
+            if (HttpContext.Session.GetString("UserRole") != "Admin")
+                return RedirectToAction("Login");
+
+            try
+            {
+                int actorId = HttpContext.Session.GetInt32("UserId") ?? 0;
+                string actorName = HttpContext.Session.GetString("UserName") ?? "Administrator";
+                var result = partId > 0
+                    ? _db.UpdateInventoryPart(partId, partName ?? string.Empty, category ?? "Other", deviceType ?? "Universal",
+                        brand ?? "Universal", compatibleModels, reorderLevel, unitCost, supplier, storageLocation, notes, actorId, actorName)
+                    : _db.AddInventoryPart(partName ?? string.Empty, category ?? "Other", deviceType ?? "Universal",
+                        brand ?? "Universal", compatibleModels, Math.Max(0, initialQuantity), reorderLevel, unitCost,
+                        supplier, storageLocation, notes, actorId, actorName);
+                TempData[result.Success ? "Success" : "Error"] = result.Message;
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Unable to save inventory part: " + ex.Message;
+            }
+            return RedirectToAction("AdminConsole", new { tab = "inventory" });
+        }
+
+        [HttpPost]
+        public IActionResult AdminAdjustInventoryStock(int partId, int direction, int quantity, string? reason, string? notes)
+        {
+            if (HttpContext.Session.GetString("UserRole") != "Admin")
+                return RedirectToAction("Login");
+
+            try
+            {
+                int actorId = HttpContext.Session.GetInt32("UserId") ?? 0;
+                string actorName = HttpContext.Session.GetString("UserName") ?? "Administrator";
+                int delta = (direction < 0 ? -1 : 1) * Math.Clamp(quantity, 1, 100000);
+                var result = _db.AdjustInventoryStock(partId, delta, reason ?? "Correction", notes, actorId, actorName);
+                TempData[result.Success ? "Success" : "Error"] = result.Message;
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Unable to update stock: " + ex.Message;
+            }
+            return RedirectToAction("AdminConsole", new { tab = "inventory" });
+        }
+
+        [HttpPost]
+        public IActionResult AdminDeleteInventoryPart(int partId)
+        {
+            if (HttpContext.Session.GetString("UserRole") != "Admin")
+                return RedirectToAction("Login");
+
+            try
+            {
+                int actorId = HttpContext.Session.GetInt32("UserId") ?? 0;
+                string actorName = HttpContext.Session.GetString("UserName") ?? "Administrator";
+                var result = _db.DeleteInventoryPart(partId, actorId, actorName);
+                TempData[result.Success ? "Success" : "Error"] = result.Message;
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Unable to remove part: " + ex.Message;
+            }
+            return RedirectToAction("AdminConsole", new { tab = "inventory" });
         }
 
         [HttpPost]

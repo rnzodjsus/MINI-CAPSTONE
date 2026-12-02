@@ -620,3 +620,57 @@ body.auth-body > main.auth-stage {
     --bs-btn-active-border-color: #1B7C60;
     --bs-btn-active-color: #0E3D32;
 }
+
+/* ===================== Inventory ===================== */
+.admin-kpi.inv-kpi { padding: 0.7rem 0.85rem; border-radius: 14px; }
+.admin-kpi.inv-kpi .kpi-value { font-size: 1.2rem; }
+.admin-kpi.inv-kpi .kpi-icon { width: 28px; height: 28px; border-radius: 8px; font-size: 0.82rem; }
+
+.inv-card {
+    border: 1px solid #E1ECE5;
+    border-radius: 14px;
+    background: #fff;
+    padding: 0.75rem 0.85rem;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.inv-card:hover { border-color: #C6DFD2; box-shadow: 0 12px 24px -20px rgba(14, 61, 50, 0.45); }
+
+.inv-icon { width: 30px; height: 30px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.9rem; flex: 0 0 auto; }
+.inv-icon.phone { background: #E0F2FE; color: #0369A1; }
+.inv-icon.laptop { background: #E3F3E9; color: #1B7C60; }
+.inv-icon.computer { background: #E0E7FF; color: #4338CA; }
+.inv-icon.universal { background: #F1F5F9; color: #475569; }
+
+.inv-meta { font-size: 0.7rem; color: #64748B; }
+.inv-device { font-size: 0.64rem; font-weight: 700; border-radius: 999px; padding: 0.18rem 0.5rem; white-space: nowrap; }
+.inv-device.phone { background: #E0F2FE; color: #0369A1; }
+.inv-device.laptop { background: #E3F3E9; color: #1B7C60; }
+.inv-device.computer { background: #E0E7FF; color: #4338CA; }
+.inv-device.universal { background: #F1F5F9; color: #475569; }
+
+.inv-qty { font-size: 1.25rem; font-weight: 800; line-height: 1; }
+.inv-qty.state-ok { color: #0F172A; }
+.inv-qty.state-low { color: #B45309; }
+.inv-qty.state-out { color: #B91C1C; }
+
+.inv-state { font-size: 0.62rem; font-weight: 700; border-radius: 999px; padding: 0.2rem 0.5rem; white-space: nowrap; }
+.inv-state.state-ok { background: #ECFDF5; color: #047857; }
+.inv-state.state-low { background: #FFF7ED; color: #B45309; }
+.inv-state.state-out { background: #FEF2F2; color: #B91C1C; }
+
+.inv-btn { padding: 0.18rem 0.45rem; font-size: 0.72rem; line-height: 1.1; border-radius: 8px; }
+.inv-btn-in { border: 1px solid #A7D7C3; color: #14654F; background: #F4FBF7; }
+.inv-btn-in:hover { background: #E3F3E9; color: #0E3D32; }
+.inv-btn-out { border: 1px solid #F3D9B0; color: #B45309; background: #FFFBF3; }
+.inv-btn-out:hover { background: #FFF2DE; color: #92400E; }
+.inv-btn-edit { border: 1px solid #D8E1EA; color: #475569; background: #F8FAFC; }
+.inv-btn-edit:hover { background: #EEF2F6; color: #334155; }
+.inv-btn-del { border: 1px solid #F3C6C6; color: #B91C1C; background: #FFF7F7; }
+.inv-btn-del:hover { background: #FEECEC; color: #991B1B; }
+
+/* ===================== Staff filter board ===================== */
+.filter-board { padding: 0.35rem 0.9rem; }
+.filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.35rem; padding: 0.35rem 0; }
+.filter-row + .filter-row { border-top: 1px dashed #E2E8F0; }
+.filter-label { min-width: 58px; font-size: 0.64rem; letter-spacing: 0.08em; text-transform: uppercase; color: #0F5C54; font-weight: 800; }
+.filter-pill { font-size: 0.72rem; padding: 0.18rem 0.55rem; line-height: 1.25; }

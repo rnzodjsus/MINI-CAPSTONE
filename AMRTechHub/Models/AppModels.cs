@@ -247,6 +247,42 @@ namespace AMRTechHub.Models
         public int TotalPages => Math.Max(1, (int)Math.Ceiling(FilteredTotal / (double)PageSize));
     }
 
+    public class InventoryPart
+    {
+        public int PartId { get; set; }
+        public string PartName { get; set; } = string.Empty;
+        public string Category { get; set; } = "Other";
+        public string DeviceType { get; set; } = "Universal";
+        public string Brand { get; set; } = "Universal";
+        public string? CompatibleModels { get; set; }
+        public int QuantityInStock { get; set; }
+        public int ReorderLevel { get; set; } = 3;
+        public decimal UnitCost { get; set; }
+        public string? Supplier { get; set; }
+        public string? StorageLocation { get; set; }
+        public string? Notes { get; set; }
+        public bool IsActive { get; set; } = true;
+        public DateTime CreatedAt { get; set; }
+        public DateTime UpdatedAt { get; set; }
+        public decimal StockValue => QuantityInStock * UnitCost;
+        public bool IsOutOfStock => QuantityInStock <= 0;
+        public bool IsLowStock => QuantityInStock > 0 && QuantityInStock <= ReorderLevel;
+        public string StockState => IsOutOfStock ? "Out of stock" : IsLowStock ? "Low stock" : "In stock";
+    }
+
+    public class InventoryMovement
+    {
+        public int MovementId { get; set; }
+        public int PartId { get; set; }
+        public string PartName { get; set; } = string.Empty;
+        public int ChangeQty { get; set; }
+        public int BalanceAfter { get; set; }
+        public string Reason { get; set; } = "Adjustment";
+        public string? Notes { get; set; }
+        public string ActorName { get; set; } = string.Empty;
+        public DateTime CreatedAt { get; set; }
+    }
+
     public class AdminConsoleViewModel
     {
         public List<UserAccount> ActiveUsers { get; set; } = new();
@@ -266,5 +302,17 @@ namespace AMRTechHub.Models
         public int PendingQuotes { get; set; }
         public decimal ProjectedRevenue { get; set; }
         public decimal PendingUnpaidAmount { get; set; }
+        public List<InventoryPart> InventoryParts { get; set; } = new();
+        public List<InventoryMovement> InventoryMovements { get; set; } = new();
+        public List<string> InventoryCategories { get; set; } = new();
+        public string InventorySearch { get; set; } = string.Empty;
+        public string InventoryCategory { get; set; } = "All";
+        public string InventoryDevice { get; set; } = "All";
+        public bool InventoryLowStockOnly { get; set; }
+        public int InventoryTotalParts { get; set; }
+        public int InventoryTotalUnits { get; set; }
+        public int InventoryLowStockCount { get; set; }
+        public int InventoryOutOfStockCount { get; set; }
+        public decimal InventoryStockValue { get; set; }
     }
 }

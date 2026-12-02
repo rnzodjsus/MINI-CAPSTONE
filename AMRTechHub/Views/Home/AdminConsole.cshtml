@@ -2,7 +2,7 @@
 @{
     ViewData["Title"] = "Admin Console";
     string tab = Model.InitialTab;
-    if (tab != "users" && tab != "team" && tab != "reports" && tab != "activity") tab = "overview";
+    if (tab != "users" && tab != "team" && tab != "inventory" && tab != "reports" && tab != "activity") tab = "overview";
     int totalUsers = Model.ActiveUsers.Count;
     var teamMembers = Model.ActiveUsers.Where(u => u.Role != "Customer").ToList();
     string[] allStatuses = { "Booked", "Diagnostics", "In Repair", "Ready for Pickup", "Completed", "Cancelled" };
@@ -112,6 +112,12 @@
         <button class="nav-link @(tab == "team" ? "active" : "")" id="tab-team-btn"
                 data-bs-toggle="tab" data-bs-target="#pane-team" type="button" role="tab">
             <i class="bi bi-person-plus me-1"></i> Team Accounts
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link @(tab == "inventory" ? "active" : "")" id="tab-inventory-btn"
+                data-bs-toggle="tab" data-bs-target="#pane-inventory" type="button" role="tab">
+            <i class="bi bi-box-seam me-1"></i> Inventory
         </button>
     </li>
     <li class="nav-item" role="presentation">
@@ -384,6 +390,221 @@
                         }
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== INVENTORY ==================== -->
+    <div class="tab-pane fade @(tab == "inventory" ? "show active" : "")" id="pane-inventory" role="tabpanel">
+        <div class="row g-2 mb-3">
+            <div class="col-6 col-md-4 col-xl">
+                <div class="admin-kpi inv-kpi">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="kpi-value">@Model.InventoryTotalParts</div>
+                            <div class="kpi-label">Parts tracked</div>
+                        </div>
+                        <span class="kpi-icon" style="background:#E6F4F1;color:#0F5C54;"><i class="bi bi-box-seam"></i></span>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-4 col-xl">
+                <div class="admin-kpi inv-kpi">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="kpi-value">@Model.InventoryTotalUnits</div>
+                            <div class="kpi-label">Units on hand</div>
+                        </div>
+                        <span class="kpi-icon" style="background:#E3F3E9;color:#1B7C60;"><i class="bi bi-stack"></i></span>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-4 col-xl">
+                <div class="admin-kpi inv-kpi">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="kpi-value" style="color:#D97706;">@Model.InventoryLowStockCount</div>
+                            <div class="kpi-label">Low stock</div>
+                        </div>
+                        <span class="kpi-icon" style="background:#FFF7ED;color:#C2410C;"><i class="bi bi-exclamation-triangle"></i></span>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-4 col-xl">
+                <div class="admin-kpi inv-kpi">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="kpi-value" style="color:#B91C1C;">@Model.InventoryOutOfStockCount</div>
+                            <div class="kpi-label">Out of stock</div>
+                        </div>
+                        <span class="kpi-icon" style="background:#FEF2F2;color:#B91C1C;"><i class="bi bi-x-octagon"></i></span>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-4 col-xl">
+                <div class="admin-kpi inv-kpi">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="kpi-value text-success text-nowrap">₱@Model.InventoryStockValue.ToString("N0")</div>
+                            <div class="kpi-label">Stock value</div>
+                        </div>
+                        <span class="kpi-icon" style="background:#ECFDF5;color:#047857;"><i class="bi bi-cash-stack"></i></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <form method="get" asp-action="AdminConsole" class="card border-0 shadow-sm rounded-4 p-3 mb-3">
+            <input type="hidden" name="tab" value="inventory" />
+            <div class="row g-2 align-items-center">
+                <div class="col-md-4">
+                    <input type="search" name="invSearch" value="@Model.InventorySearch" class="form-control form-control-sm"
+                           placeholder="Search part, brand, model, or supplier..." aria-label="Search inventory" />
+                </div>
+                <div class="col-6 col-md-2">
+                    <select name="invCategory" class="form-select form-select-sm" aria-label="Category filter">
+                        <option value="All" selected="@(Model.InventoryCategory == "All" ? "selected" : null)">All categories</option>
+                        @foreach (var cat in Model.InventoryCategories)
+                        {
+                            <option value="@cat" selected="@(Model.InventoryCategory == cat ? "selected" : null)">@cat</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <select name="invDevice" class="form-select form-select-sm" aria-label="Device filter">
+                        <option value="All" selected="@(Model.InventoryDevice == "All" ? "selected" : null)">All devices</option>
+                        <option value="Phone" selected="@(Model.InventoryDevice == "Phone" ? "selected" : null)">Mobile</option>
+                        <option value="Laptop" selected="@(Model.InventoryDevice == "Laptop" ? "selected" : null)">Laptop</option>
+                        <option value="Computer" selected="@(Model.InventoryDevice == "Computer" ? "selected" : null)">Computer</option>
+                        <option value="Universal" selected="@(Model.InventoryDevice == "Universal" ? "selected" : null)">Universal</option>
+                    </select>
+                </div>
+                <div class="col-auto">
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" role="switch" name="invLowStock" value="true"
+                               id="invLowOnly" checked="@(Model.InventoryLowStockOnly ? "checked" : null)" />
+                        <label class="form-check-label small fw-semibold" for="invLowOnly">Low stock only</label>
+                    </div>
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-sm btn-dark rounded-pill px-3 fw-semibold">
+                        <i class="bi bi-funnel me-1"></i>Filter
+                    </button>
+                </div>
+                <div class="col-auto ms-auto">
+                    <button type="button" class="btn btn-sm btn-brand rounded-pill px-3 fw-bold" onclick="openPartModal(null)">
+                        <i class="bi bi-plus-lg me-1"></i>Add part
+                    </button>
+                </div>
+            </div>
+        </form>
+
+        @if (Model.InventoryParts.Count == 0)
+        {
+            <div class="card border-0 shadow-sm rounded-4 p-4 text-center text-muted small">
+                No parts match the current filters.
+            </div>
+        }
+        else
+        {
+            <div class="row g-2">
+                @foreach (var part in Model.InventoryParts)
+                {
+                    string deviceClass = part.DeviceType == "Phone" ? "phone" : part.DeviceType == "Laptop" ? "laptop" : part.DeviceType == "Computer" ? "computer" : "universal";
+                    string deviceIcon = part.DeviceType == "Phone" ? "bi-phone" : part.DeviceType == "Laptop" ? "bi-laptop" : part.DeviceType == "Computer" ? "bi-pc-display" : "bi-box-seam";
+                    string deviceLabel = part.DeviceType == "Phone" ? "Mobile" : part.DeviceType;
+                    string stateClass = part.IsOutOfStock ? "state-out" : part.IsLowStock ? "state-low" : "state-ok";
+                    string metaLine = string.Join(" · ", new[] { part.StorageLocation, part.Supplier }.Where(v => !string.IsNullOrWhiteSpace(v)));
+
+                    <div class="col-md-6 col-xl-4">
+                        <div class="inv-card h-100">
+                            <div class="d-flex align-items-start gap-2">
+                                <span class="inv-icon @deviceClass"><i class="bi @deviceIcon"></i></span>
+                                <div class="flex-grow-1 min-w-0">
+                                    <div class="fw-bold small text-truncate" title="@part.PartName">@part.PartName</div>
+                                    <div class="inv-meta text-truncate">@part.Brand &middot; @part.Category</div>
+                                </div>
+                                <span class="inv-device @deviceClass">@deviceLabel</span>
+                            </div>
+                            <div class="d-flex align-items-center justify-content-between mt-2">
+                                <div class="d-flex align-items-baseline gap-1">
+                                    <span class="inv-qty @stateClass">@part.QuantityInStock</span>
+                                    <span class="inv-meta">units</span>
+                                </div>
+                                <span class="inv-state @stateClass">@part.StockState</span>
+                            </div>
+                            <div class="inv-meta mt-1">Reorder at @part.ReorderLevel &middot; ₱@part.UnitCost.ToString("N2") each</div>
+                            @if (!string.IsNullOrWhiteSpace(metaLine))
+                            {
+                                <div class="inv-meta text-truncate">@metaLine</div>
+                            }
+                            <div class="d-flex align-items-center gap-1 mt-2">
+                                <button type="button" class="btn btn-sm inv-btn inv-btn-in" title="Restock"
+                                        data-inv-stock data-id="@part.PartId" data-name="@part.PartName" data-dir="1" onclick="openStockModal(this)">
+                                    <i class="bi bi-plus-lg"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm inv-btn inv-btn-out" title="Remove or use stock"
+                                        data-inv-stock data-id="@part.PartId" data-name="@part.PartName" data-dir="-1" onclick="openStockModal(this)">
+                                    <i class="bi bi-dash-lg"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm inv-btn inv-btn-edit" title="Edit part"
+                                        data-inv-edit data-id="@part.PartId" data-name="@part.PartName" data-category="@part.Category"
+                                        data-device="@part.DeviceType" data-brand="@part.Brand" data-models="@part.CompatibleModels"
+                                        data-reorder="@part.ReorderLevel" data-cost="@part.UnitCost.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                                        data-supplier="@part.Supplier" data-location="@part.StorageLocation" data-notes="@part.Notes"
+                                        onclick="openPartModal(this)">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <form asp-action="AdminDeleteInventoryPart" method="post" class="ms-auto"
+                                      onsubmit="return confirm('Remove @part.PartName from inventory?');">
+                                    <input type="hidden" name="partId" value="@part.PartId" />
+                                    <button type="submit" class="btn btn-sm inv-btn inv-btn-del" title="Remove part">
+                                        <i class="bi bi-trash3"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+
+        <div class="card border-0 shadow-sm rounded-4 mt-3">
+            <div class="card-body py-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="fw-bold mb-0">Recent stock activity</h6>
+                    <span class="text-muted" style="font-size:.72rem;">Latest 10 movements</span>
+                </div>
+                @if (Model.InventoryMovements.Count == 0)
+                {
+                    <p class="text-muted small mb-0">No stock movements recorded yet.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm admin-table align-middle mb-0">
+                            <thead>
+                                <tr><th>When</th><th>Part</th><th>Change</th><th>Reason</th><th>By</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var mv in Model.InventoryMovements)
+                                {
+                                    <tr>
+                                        <td class="small text-muted text-nowrap">@mv.CreatedAt.ToString("MMM dd hh:mm tt")</td>
+                                        <td class="small fw-semibold">@mv.PartName</td>
+                                        <td class="small">
+                                            <span class="badge @(mv.ChangeQty >= 0 ? "bg-success-subtle text-success" : "bg-danger-subtle text-danger")">
+                                                @(mv.ChangeQty > 0 ? "+" : "")@mv.ChangeQty
+                                            </span>
+                                        </td>
+                                        <td class="small text-muted">@mv.Reason@(string.IsNullOrWhiteSpace(mv.Notes) ? "" : " · " + mv.Notes)</td>
+                                        <td class="small text-muted">@mv.ActorName</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
             </div>
         </div>
     </div>
@@ -705,6 +926,123 @@
     </div>
 </div>
 
+<!-- PART ADD / EDIT MODAL -->
+<div class="modal fade" id="partModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <form asp-action="AdminSaveInventoryPart" method="post" id="partForm">
+                <div class="modal-header py-2">
+                    <h6 class="modal-title fw-bold" id="partModalTitle">Add part</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body pt-3">
+                    <input type="hidden" name="partId" id="partId" value="0" />
+                    <div class="row g-2">
+                        <div class="col-md-8">
+                            <label class="form-label small fw-semibold mb-1" for="partName">Part name *</label>
+                            <input type="text" name="partName" id="partName" class="form-control form-control-sm" maxlength="120" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold mb-1" for="partDevice">Device *</label>
+                            <select name="deviceType" id="partDevice" class="form-select form-select-sm">
+                                <option value="Phone">Mobile</option>
+                                <option value="Laptop">Laptop</option>
+                                <option value="Computer">Computer</option>
+                                <option value="Universal" selected>Universal</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold mb-1" for="partCategory">Category</label>
+                            <select name="category" id="partCategory" class="form-select form-select-sm">
+                                @foreach (var cat in Model.InventoryCategories)
+                                {
+                                    <option value="@cat">@cat</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold mb-1" for="partBrand">Brand</label>
+                            <input type="text" name="brand" id="partBrand" class="form-control form-control-sm" maxlength="60" placeholder="Universal" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold mb-1" for="partModels">Compatible models</label>
+                            <input type="text" name="compatibleModels" id="partModels" class="form-control form-control-sm" maxlength="200" />
+                        </div>
+                        <div class="col-6 col-md-3" id="partQtyWrap">
+                            <label class="form-label small fw-semibold mb-1" for="partQty">Starting quantity</label>
+                            <input type="number" name="initialQuantity" id="partQty" class="form-control form-control-sm" min="0" max="100000" value="0" />
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small fw-semibold mb-1" for="partReorder">Reorder level</label>
+                            <input type="number" name="reorderLevel" id="partReorder" class="form-control form-control-sm" min="0" max="100000" value="3" required />
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small fw-semibold mb-1" for="partCost">Unit cost (₱)</label>
+                            <input type="number" name="unitCost" id="partCost" class="form-control form-control-sm" min="0" step="0.01" value="0" required />
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small fw-semibold mb-1" for="partSupplier">Supplier</label>
+                            <input type="text" name="supplier" id="partSupplier" class="form-control form-control-sm" maxlength="100" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1" for="partLocation">Storage location</label>
+                            <input type="text" name="storageLocation" id="partLocation" class="form-control form-control-sm" maxlength="60" placeholder="e.g., Shelf A1" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1" for="partNotes">Notes</label>
+                            <input type="text" name="notes" id="partNotes" class="form-control form-control-sm" maxlength="300" />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer py-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-3 px-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-sm btn-brand rounded-3 fw-bold px-3">Save part</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- STOCK ADJUSTMENT MODAL -->
+<div class="modal fade" id="stockModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <form asp-action="AdminAdjustInventoryStock" method="post" id="stockForm">
+                <div class="modal-header py-2">
+                    <h6 class="modal-title fw-bold" id="stockModalTitle">Restock part</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body pt-3">
+                    <input type="hidden" name="partId" id="stockPartId" value="0" />
+                    <input type="hidden" name="direction" id="stockDirection" value="1" />
+                    <div class="fw-semibold small mb-2 text-truncate" id="stockPartName"></div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1" for="stockQty">Quantity</label>
+                        <input type="number" name="quantity" id="stockQty" class="form-control form-control-sm" min="1" max="100000" value="1" required />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1" for="stockReason">Reason</label>
+                        <select name="reason" id="stockReason" class="form-select form-select-sm">
+                            <option value="Restock">Restock</option>
+                            <option value="Used on repair">Used on repair</option>
+                            <option value="Damaged or lost">Damaged or lost</option>
+                            <option value="Correction">Correction</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label small fw-semibold mb-1" for="stockNotes">Notes</label>
+                        <input type="text" name="notes" id="stockNotes" class="form-control form-control-sm" maxlength="200" />
+                    </div>
+                </div>
+                <div class="modal-footer py-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-3 px-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-sm btn-brand rounded-3 fw-bold px-3">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <!-- CSV PREVIEW & EXPORT MODAL -->
 <div class="modal fade no-print" id="csvPreviewModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
@@ -785,6 +1123,49 @@
             });
         });
     })();
+
+    function openPartModal(btn) {
+        const form = document.getElementById('partForm');
+        form.reset();
+        document.getElementById('partId').value = '0';
+        document.getElementById('partModalTitle').textContent = 'Add part';
+        document.getElementById('partQtyWrap').classList.remove('d-none');
+        document.getElementById('partQty').disabled = false;
+        document.getElementById('partQty').value = '0';
+        document.getElementById('partDevice').value = 'Universal';
+        document.getElementById('partCategory').value = 'Other';
+        document.getElementById('partReorder').value = '3';
+        document.getElementById('partCost').value = '0.00';
+        if (btn) {
+            document.getElementById('partId').value = btn.dataset.id || '0';
+            document.getElementById('partModalTitle').textContent = 'Edit part';
+            document.getElementById('partName').value = btn.dataset.name || '';
+            document.getElementById('partDevice').value = btn.dataset.device || 'Universal';
+            document.getElementById('partCategory').value = btn.dataset.category || 'Other';
+            document.getElementById('partBrand').value = btn.dataset.brand || '';
+            document.getElementById('partModels').value = btn.dataset.models || '';
+            document.getElementById('partReorder').value = btn.dataset.reorder || '3';
+            document.getElementById('partCost').value = btn.dataset.cost || '0.00';
+            document.getElementById('partSupplier').value = btn.dataset.supplier || '';
+            document.getElementById('partLocation').value = btn.dataset.location || '';
+            document.getElementById('partNotes').value = btn.dataset.notes || '';
+            document.getElementById('partQtyWrap').classList.add('d-none');
+            document.getElementById('partQty').disabled = true;
+        }
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('partModal')).show();
+    }
+
+    function openStockModal(btn) {
+        const dir = btn.dataset.dir === '-1' ? -1 : 1;
+        document.getElementById('stockPartId').value = btn.dataset.id || '0';
+        document.getElementById('stockDirection').value = String(dir);
+        document.getElementById('stockPartName').textContent = btn.dataset.name || '';
+        document.getElementById('stockQty').value = '1';
+        document.getElementById('stockNotes').value = '';
+        document.getElementById('stockReason').value = dir === 1 ? 'Restock' : 'Used on repair';
+        document.getElementById('stockModalTitle').textContent = dir === 1 ? 'Restock part' : 'Record stock out';
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('stockModal')).show();
+    }
 
     function formatPhp(num) {
         return "₱" + Number(num || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
