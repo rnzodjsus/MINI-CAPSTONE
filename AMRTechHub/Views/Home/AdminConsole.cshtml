@@ -5,6 +5,18 @@
     if (tab != "users" && tab != "team" && tab != "inventory" && tab != "reports" && tab != "activity") tab = "overview";
     int totalUsers = Model.ActiveUsers.Count;
     var teamMembers = Model.ActiveUsers.Where(u => u.Role != "Customer").ToList();
+    var customerMembers = Model.ActiveUsers.Where(u => u.Role == "Customer").ToList();
+    var accountGroups = new[]
+    {
+        new { Title = "Staff & Admins", Tone = "staff", Blurb = "Team members who can sign in to the staff workspace and work tickets.", Users = teamMembers, Empty = "No staff accounts yet." },
+        new { Title = "Customers", Tone = "customer", Blurb = "Customer accounts created from website bookings or public sign-up.", Users = customerMembers, Empty = "No customer accounts yet." }
+    };
+    string Initials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0) return "?";
+        return string.Concat(parts.Take(2).Select(p => char.ToUpperInvariant(p[0])));
+    }
     string[] allStatuses = { "Booked", "Diagnostics", "In Repair", "Ready for Pickup", "Completed", "Cancelled" };
     string StatusBadgeClass(string status) => status switch
     {
@@ -255,75 +267,111 @@
     <div class="tab-pane fade @(tab == "users" ? "show active" : "")" id="pane-users" role="tabpanel">
         <div class="card border-0 shadow-sm rounded-4 mb-3">
             <div class="card-body">
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                    <h5 class="fw-bold mb-0">Active accounts</h5>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <h5 class="fw-bold mb-0">Users &amp; roles</h5>
+                        <p class="text-muted small mb-0">Staff and customer accounts are grouped below — the search filters both lists.</p>
+                    </div>
                     <input type="search" id="adminUserSearch" class="form-control form-control-sm admin-user-search"
                            placeholder="Search name, email, or role..." aria-label="Search users" />
                 </div>
-                <div class="table-responsive">
-                    <table class="table align-middle admin-table mb-0">
-                        <thead>
-                            <tr>
-                                <th>Account</th>
-                                <th>Role</th>
-                                <th>Position</th>
-                                <th>Last sign-in</th>
-                                <th>Change role</th>
-                                <th class="text-end">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody id="usersTableBody">
-                            @foreach (var user in Model.ActiveUsers)
-                            {
-                                <tr data-search="@($"{user.FullName} {user.Email} {user.Role}".ToLowerInvariant())">
-                                    <td>
-                                        <div class="fw-semibold">@user.FullName</div>
-                                        <div class="text-muted" style="font-size:.75rem;">@user.Email</div>
-                                    </td>
-                                    <td><span class="role-badge @user.Role.ToLowerInvariant()">@user.Role</span></td>
-                                    <td class="small text-muted">@(string.IsNullOrWhiteSpace(user.StaffPosition) ? "—" : user.StaffPosition)</td>
-                                    <td class="small text-muted">@(user.LastLoginAt?.ToString("MMM dd, yyyy hh:mm tt") ?? "Never")</td>
-                                    <td>
-                                        <form asp-action="AdminSetRole" method="post" class="d-flex gap-1">
+            </div>
+        </div>
+
+        @foreach (var group in accountGroups)
+        {
+            <section class="account-group" aria-label="@group.Title">
+                <div class="account-group-head">
+                    <span class="account-group-icon is-@group.Tone">
+                        <i class="bi @(group.Tone == "staff" ? "bi-shield-lock-fill" : "bi-people-fill")"></i>
+                    </span>
+                    <div class="account-group-title">
+                        <h6>@group.Title <span class="account-count">@group.Users.Count</span></h6>
+                        <p>@group.Blurb</p>
+                    </div>
+                </div>
+
+                @if (group.Users.Count == 0)
+                {
+                    <div class="account-empty">@group.Empty</div>
+                }
+                else
+                {
+                    <div class="row g-3" id="@(group.Tone)CardGrid">
+                        @foreach (var user in group.Users)
+                        {
+                            <div class="col-md-6 col-xxl-4" data-filter-item
+                                 data-search="@($"{user.FullName} {user.Email} {user.Role} {user.StaffPosition}".ToLowerInvariant())">
+                                <article class="account-card account-card-@group.Tone h-100">
+                                    <div class="account-card-head">
+                                        <span class="account-avatar">@Initials(user.FullName)</span>
+                                        <div class="account-ident">
+                                            <div class="account-name">
+                                                @user.FullName
+                                                @if (user.UserId == Model.CurrentAdminId)
+                                                {
+                                                    <span class="badge bg-light text-muted border ms-1">You</span>
+                                                }
+                                            </div>
+                                            <div class="account-email">@user.Email</div>
+                                        </div>
+                                        <span class="role-badge @user.Role.ToLowerInvariant()">@user.Role</span>
+                                    </div>
+
+                                    <dl class="account-meta">
+                                        <div>
+                                            <dt>Position</dt>
+                                            <dd>@(string.IsNullOrWhiteSpace(user.StaffPosition) ? "—" : user.StaffPosition)</dd>
+                                        </div>
+                                        <div>
+                                            <dt>Last sign-in</dt>
+                                            <dd>@(user.LastLoginAt?.ToString("MMM dd, yyyy hh:mm tt") ?? "Never")</dd>
+                                        </div>
+                                    </dl>
+
+                                    <div class="account-manage">
+                                        <form asp-action="AdminSetRole" method="post" class="account-role-form">
                                             <input type="hidden" name="userId" value="@user.UserId" />
-                                            <select name="newRole" class="form-select form-select-sm" style="width:auto;" aria-label="New role for @user.FullName">
-                                                <option value="Customer" selected="@(user.Role == "Customer" ? "selected" : null)">Customer</option>
-                                                <option value="Staff" selected="@(user.Role == "Staff" ? "selected" : null)">Staff</option>
-                                                <option value="Admin" selected="@(user.Role == "Admin" ? "selected" : null)">Admin</option>
-                                            </select>
-                                            <button type="submit" class="btn btn-sm btn-brand-outline">Save</button>
+                                            <label class="account-manage-label">Change role</label>
+                                            <div class="d-flex gap-1">
+                                                <select name="newRole" class="form-select form-select-sm" aria-label="New role for @user.FullName">
+                                                    <option value="Customer" selected="@(user.Role == "Customer" ? "selected" : null)">Customer</option>
+                                                    <option value="Staff" selected="@(user.Role == "Staff" ? "selected" : null)">Staff</option>
+                                                    <option value="Admin" selected="@(user.Role == "Admin" ? "selected" : null)">Admin</option>
+                                                </select>
+                                                <button type="submit" class="btn btn-sm btn-brand-outline">Save</button>
+                                            </div>
                                         </form>
-                                    </td>
-                                    <td class="text-end">
-                                        <details class="small d-inline-block text-start">
-                                            <summary class="text-primary" style="cursor:pointer;">Reset password</summary>
-                                            <form asp-action="AdminResetPassword" method="post" class="d-flex gap-1 mt-2" style="min-width:240px;">
+
+                                        <details class="account-reset">
+                                            <summary><i class="bi bi-key"></i> Reset password</summary>
+                                            <form asp-action="AdminResetPassword" method="post" class="account-reset-form">
                                                 <input type="hidden" name="userId" value="@user.UserId" />
                                                 <input type="text" name="newPassword" class="form-control form-control-sm"
                                                        placeholder="8+ chars: upper, lower, number, symbol" minlength="8" required />
                                                 <button type="submit" class="btn btn-sm btn-brand-outline">Save</button>
                                             </form>
                                         </details>
-                                        @if (user.UserId == Model.CurrentAdminId)
-                                        {
-                                            <span class="badge bg-light text-muted border ms-2">You</span>
-                                        }
-                                        else
-                                        {
-                                            <form asp-action="DeleteUserAccount" method="post" class="d-inline-block ms-1"
-                                                  onsubmit="return confirm('Deactivate @user.FullName? They will no longer be able to sign in; tickets and records are kept.');">
-                                                <input type="hidden" name="userId" value="@user.UserId" />
-                                                <button type="submit" class="btn btn-sm btn-outline-danger">Deactivate</button>
-                                            </form>
-                                        }
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
+                                    </div>
+
+                                    @if (user.UserId != Model.CurrentAdminId)
+                                    {
+                                        <form asp-action="DeleteUserAccount" method="post" class="account-deactivate"
+                                              onsubmit="return confirm('Deactivate @user.FullName? They will no longer be able to sign in; tickets and records are kept.');">
+                                            <input type="hidden" name="userId" value="@user.UserId" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger w-100">
+                                                <i class="bi bi-person-x me-1"></i>Deactivate account
+                                            </button>
+                                        </form>
+                                    }
+                                </article>
+                            </div>
+                        }
+                    </div>
+                    <div id="@(group.Tone)CardGridEmpty" class="account-empty d-none">No @group.Title.ToLowerInvariant() match your search.</div>
+                }
+            </section>
+        }
     </div>
 
     <!-- ==================== TEAM ==================== -->
@@ -1197,8 +1245,17 @@
         if (!search) return;
         search.addEventListener('input', function () {
             const query = this.value.trim().toLowerCase();
-            document.querySelectorAll('#usersTableBody tr[data-search]').forEach(function (row) {
-                row.classList.toggle('d-none', query.length > 0 && !row.dataset.search.includes(query));
+            ['staffCardGrid', 'customerCardGrid'].forEach(function (gridId) {
+                const grid = document.getElementById(gridId);
+                if (!grid) return;
+                let visible = 0;
+                grid.querySelectorAll('[data-filter-item]').forEach(function (item) {
+                    const match = query.length === 0 || item.dataset.search.includes(query);
+                    item.classList.toggle('d-none', !match);
+                    if (match) visible++;
+                });
+                const empty = document.getElementById(gridId + 'Empty');
+                if (empty) empty.classList.toggle('d-none', !(query.length > 0 && visible === 0));
             });
         });
     })();

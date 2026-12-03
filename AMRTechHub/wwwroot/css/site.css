@@ -750,7 +750,8 @@ a {
     .archive-card,
     .ticket-mini,
     .catalog-card-inner,
-    .tracker-tile {
+    .tracker-tile,
+    .account-card {
         animation: amrRise 0.45s ease both;
     }
 
