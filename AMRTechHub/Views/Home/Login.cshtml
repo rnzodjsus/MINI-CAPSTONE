@@ -8,13 +8,50 @@
 
 <div class="auth-shell">
     <aside class="auth-art">
+        <div class="auth-art-bg" aria-hidden="true">
+            <span class="auth-orb auth-orb-1"></span>
+            <span class="auth-orb auth-orb-2"></span>
+            <span class="auth-orb auth-orb-3"></span>
+            <span class="auth-circuit"></span>
+        </div>
+
         <div class="auth-art-inner">
             <div class="auth-art-top">
-                <a class="auth-logo" asp-controller="Home" asp-action="Index">
-                    AMR<span class="auth-logo-dot"></span>
+                <a class="auth-brand" asp-controller="Home" asp-action="Index">
+                    <span class="auth-brand-mark"><i class="bi bi-cpu-fill"></i></span>
+                    <span class="auth-brand-text">
+                        <span class="auth-brand-name">AMR <em>TECH HUB</em></span>
+                        <span class="auth-brand-sub">Mobile &amp; Laptop Repair</span>
+                    </span>
                 </a>
             </div>
+
+            <div class="auth-visual" aria-hidden="true">
+                <span class="auth-orbit auth-orbit-a"></span>
+                <span class="auth-orbit auth-orbit-b"></span>
+                <div class="auth-device">
+                    <div class="auth-device-screen">
+                        <div class="auth-device-top">
+                            <span class="auth-device-live"><span class="auth-pulse"></span> Repair in progress</span>
+                            <i class="bi bi-lightning-charge-fill"></i>
+                        </div>
+                        <div class="auth-device-ticket">AMR-4720</div>
+                        <div class="auth-stage-track"><span class="auth-stage-fill"></span></div>
+                        <div class="auth-stage-labels">
+                            <span>Intake</span><span>Diagnostics</span><span>In repair</span><span>Ready</span>
+                        </div>
+                        <div class="auth-device-rows">
+                            <div><i class="bi bi-phone"></i> iPhone 14 Pro &middot; Screen replacement</div>
+                            <div><i class="bi bi-clock-history"></i> Ready today &middot; 3:30 PM</div>
+                        </div>
+                    </div>
+                </div>
+                <span class="auth-float-chip auth-chip-1"><i class="bi bi-shield-check"></i> 90-day warranty</span>
+                <span class="auth-float-chip auth-chip-2"><i class="bi bi-patch-check-fill"></i> Authorized center</span>
+            </div>
+
             <div class="auth-art-caption">
+                <p class="auth-art-kicker">Honor &amp; Xiaomi Authorized Service Center</p>
                 <h2 id="authTagline">Precision Repairs,<br />Restored Performance</h2>
                 <p id="authTaglineSub">Phones, laptops, and computers &mdash; diagnosed and repaired by certified technicians.</p>
                 <div class="auth-dots" role="tablist" aria-label="Highlights">

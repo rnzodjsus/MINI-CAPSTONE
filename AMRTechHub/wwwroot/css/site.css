@@ -25,8 +25,9 @@
 body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     background:
-        radial-gradient(920px 540px at 100% -6%, rgba(35, 146, 112, 0.10), transparent 62%),
-        radial-gradient(780px 500px at -6% 14%, rgba(126, 192, 162, 0.16), transparent 60%),
+        radial-gradient(920px 540px at 100% -6%, rgba(35, 146, 112, 0.12), transparent 62%),
+        radial-gradient(780px 500px at -6% 14%, rgba(126, 192, 162, 0.18), transparent 60%),
+        radial-gradient(700px 480px at 50% 112%, rgba(127, 224, 192, 0.10), transparent 64%),
         var(--amr-canvas);
     background-attachment: fixed;
     color: var(--amr-ink);
@@ -668,6 +669,154 @@ a {
 @keyframes amrRise {
     from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: none; }
+}
+
+/* ===================== Visual uplift: gradients & micro-motion ===================== */
+.text-gradient {
+    background: linear-gradient(118deg, var(--amr-green-800) 0%, var(--amr-green-600) 48%, #17A07D 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+/* Gradient brand wordmark in the header */
+.amr-brand .fw-800 {
+    background: linear-gradient(118deg, #0E3D32 0%, #1B7C60 68%, #239270 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent !important;
+}
+
+/* Aurora glow drifting inside the hero */
+.amr-hero::before {
+    content: '';
+    position: absolute;
+    width: 460px;
+    height: 460px;
+    right: -140px;
+    top: -160px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(127, 224, 192, 0.32), transparent 66%);
+    animation: amrDrift 18s ease-in-out infinite;
+    pointer-events: none;
+}
+
+@keyframes amrDrift {
+    0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+    50% { transform: translate3d(-26px, 30px, 0) scale(1.08); }
+}
+
+/* Pulsing live dot */
+.amr-live-dot { position: relative; }
+.amr-live-dot::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    animation: amrPing 1.9s ease-out infinite;
+}
+
+@keyframes amrPing {
+    0% { box-shadow: 0 0 0 0 rgba(35, 146, 112, 0.55); }
+    70% { box-shadow: 0 0 0 7px rgba(35, 146, 112, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(35, 146, 112, 0); }
+}
+
+/* Shimmer sweep on primary buttons */
+.btn-brand { position: relative; overflow: hidden; background-size: 160% 160%; transition: filter 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease; }
+.btn-brand::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -45%;
+    width: 45%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.38), transparent);
+    transform: skewX(-18deg);
+    transition: left 0.55s ease;
+    pointer-events: none;
+}
+.btn-brand:hover { transform: translateY(-1px); }
+.btn-brand:hover::after { left: 125%; }
+
+/* Soft gradient wash + taller hover on cards */
+.card.shadow-sm {
+    background-image: linear-gradient(180deg, #FFFFFF 0%, #FCFEFD 100%);
+}
+
+/* Gentle entrance for repeated cards and KPI tiles */
+@media (prefers-reduced-motion: no-preference) {
+    .admin-kpi,
+    .archive-card,
+    .ticket-mini,
+    .catalog-card-inner,
+    .tracker-tile {
+        animation: amrRise 0.45s ease both;
+    }
+
+    .admin-kpi:nth-of-type(2),
+    .archive-card:nth-of-type(2),
+    .ticket-mini:nth-of-type(2) { animation-delay: 0.05s; }
+    .admin-kpi:nth-of-type(3),
+    .archive-card:nth-of-type(3),
+    .ticket-mini:nth-of-type(3) { animation-delay: 0.1s; }
+    .admin-kpi:nth-of-type(4),
+    .archive-card:nth-of-type(4),
+    .ticket-mini:nth-of-type(4) { animation-delay: 0.15s; }
+    .archive-card:nth-of-type(5),
+    .ticket-mini:nth-of-type(5) { animation-delay: 0.2s; }
+    .archive-card:nth-of-type(6),
+    .ticket-mini:nth-of-type(6) { animation-delay: 0.25s; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .amr-hero::before, .amr-live-dot::after { animation: none !important; }
+}
+
+/* Gradient accent strip on KPI tiles */
+.admin-kpi { position: relative; overflow: hidden; }
+.admin-kpi::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--amr-green-600), #3FD9AE);
+    opacity: 0.85;
+}
+
+/* Hero headline & bench card gradient accents */
+.amr-hero .display-6 {
+    background: linear-gradient(100deg, #FFFFFF 28%, #A8F0D7 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent !important;
+}
+
+.amr-bench-card {
+    position: relative;
+    overflow: hidden;
+}
+
+.amr-bench-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, var(--amr-green-700), #3FD9AE, #8FEBCB);
+}
+
+/* Softer gradient icon tiles */
+.amr-feature-icon {
+    background: linear-gradient(140deg, #E9F8F0 0%, #CBEBDC 100%);
+    transition: transform 0.2s ease;
+}
+
+.amr-feature:hover .amr-feature-icon {
+    transform: translateY(-1px) scale(1.05);
 }
 
 /* Print-Friendly Summary Report Styling */
