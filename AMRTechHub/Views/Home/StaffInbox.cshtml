@@ -27,6 +27,16 @@
         "Unpaid" => "bg-secondary",
         _ => "bg-light text-dark border"
     };
+    string StatusBadgeClass(string status) => status switch
+    {
+        "Booked" => "bg-primary-subtle text-primary-emphasis border border-primary-subtle",
+        "Diagnostics" => "bg-info-subtle text-info-emphasis border border-info-subtle",
+        "In Repair" => "bg-warning-subtle text-warning-emphasis border border-warning-subtle",
+        "Ready for Pickup" => "bg-success-subtle text-success-emphasis border border-success-subtle",
+        "Completed" => "bg-success text-white",
+        "Cancelled" => "bg-danger-subtle text-danger-emphasis border border-danger-subtle",
+        _ => "bg-light text-dark border"
+    };
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
@@ -457,16 +467,21 @@
                     }
                     else
                     {
-                        <div class="list-group list-group-flush">
+                        <div class="d-grid gap-2">
                             @foreach (var t in recentOnline)
                             {
                                 <a asp-action="OrderDetails" asp-route-ticketCode="@t.TicketCode" target="_blank"
-                                   class="list-group-item list-group-item-action px-0 d-flex justify-content-between align-items-center gap-2">
-                                    <span class="text-truncate">
-                                        <span class="fw-semibold small text-dark d-block">@t.TicketCode &middot; @t.CustomerName</span>
-                                        <span class="text-muted d-block text-micro">@t.DeviceModel &mdash; @t.CreatedAt.ToString("MMM dd, hh:mm tt")</span>
-                                    </span>
-                                    <span class="badge rounded-pill text-bg-light border text-dark">@t.Status</span>
+                                   class="ticket-mini ticket-mini-online text-decoration-none">
+                                    <div class="ticket-mini-top">
+                                        <span class="ticket-mini-code">@t.TicketCode</span>
+                                        <span class="badge rounded-pill @StatusBadgeClass(t.Status)">@t.Status</span>
+                                    </div>
+                                    <div class="ticket-mini-device">@t.DeviceModel</div>
+                                    <div class="ticket-mini-meta">
+                                        <span class="text-truncate"><i class="bi bi-person me-1"></i>@t.CustomerName</span>
+                                        <span class="fw-bold text-dark">₱@t.EstimatedTotal.ToString("N2")</span>
+                                    </div>
+                                    <div class="ticket-mini-date"><i class="bi bi-clock me-1"></i>@t.CreatedAt.ToString("MMM dd, yyyy · hh:mm tt")</div>
                                 </a>
                             }
                         </div>
@@ -502,16 +517,21 @@
                     }
                     else
                     {
-                        <div class="list-group list-group-flush">
+                        <div class="d-grid gap-2">
                             @foreach (var t in recentCounter)
                             {
                                 <a asp-action="OrderDetails" asp-route-ticketCode="@t.TicketCode" target="_blank"
-                                   class="list-group-item list-group-item-action px-0 d-flex justify-content-between align-items-center gap-2">
-                                    <span class="text-truncate">
-                                        <span class="fw-semibold small text-dark d-block">@t.TicketCode &middot; @t.CustomerName</span>
-                                        <span class="text-muted d-block text-micro">@t.DeviceModel &mdash; @t.CreatedAt.ToString("MMM dd, hh:mm tt")</span>
-                                    </span>
-                                    <span class="badge rounded-pill text-bg-light border text-dark">@t.Status</span>
+                                   class="ticket-mini ticket-mini-walkin text-decoration-none">
+                                    <div class="ticket-mini-top">
+                                        <span class="ticket-mini-code">@t.TicketCode</span>
+                                        <span class="badge rounded-pill @StatusBadgeClass(t.Status)">@t.Status</span>
+                                    </div>
+                                    <div class="ticket-mini-device">@t.DeviceModel</div>
+                                    <div class="ticket-mini-meta">
+                                        <span class="text-truncate"><i class="bi bi-person me-1"></i>@t.CustomerName</span>
+                                        <span class="fw-bold text-dark">₱@t.EstimatedTotal.ToString("N2")</span>
+                                    </div>
+                                    <div class="ticket-mini-date"><i class="bi bi-clock me-1"></i>@t.CreatedAt.ToString("MMM dd, yyyy · hh:mm tt")</div>
                                 </a>
                             }
                         </div>

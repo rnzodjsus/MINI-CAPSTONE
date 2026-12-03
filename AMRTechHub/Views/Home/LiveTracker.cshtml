@@ -8,6 +8,16 @@
 @functions {
     static string DeviceLabel(string type) => type == "Phone" ? "Mobile" : type == "Computer" ? "Desktop" : "Laptop";
     static string DeviceIcon(string type) => type == "Phone" ? "bi-phone" : type == "Computer" ? "bi-pc-display" : "bi-laptop";
+    static string StatusBadgeClass(string status) => status switch
+    {
+        "Booked" => "bg-primary-subtle text-primary-emphasis border border-primary-subtle",
+        "Diagnostics" => "bg-info-subtle text-info-emphasis border border-info-subtle",
+        "In Repair" => "bg-warning-subtle text-warning-emphasis border border-warning-subtle",
+        "Ready for Pickup" => "bg-success-subtle text-success-emphasis border border-success-subtle",
+        "Completed" => "bg-success text-white",
+        "Cancelled" => "bg-danger-subtle text-danger-emphasis border border-danger-subtle",
+        _ => "bg-light text-dark border"
+    };
     static string FriendlyDate(string? raw) => DateTime.TryParse(raw, out var d) ? d.ToString("MMM d, yyyy") : (raw ?? string.Empty);
     static string ScheduleText(string? date, string? time)
     {
@@ -58,11 +68,20 @@
                     @foreach (var t in Model.Tickets)
                     {
                         bool isSelected = ticket != null && t.TicketCode == ticket.TicketCode;
+                        string statusTone = t.Status switch
+                        {
+                            "Cancelled" => "is-danger",
+                            "Completed" => "is-success",
+                            "Ready for Pickup" => "is-ready",
+                            "In Repair" => "is-repair",
+                            "Diagnostics" => "is-diag",
+                            _ => "is-booked"
+                        };
                         <a asp-action="LiveTracker" asp-route-ticketCode="@t.TicketCode" data-device="@t.DeviceType"
-                           class="d-block p-3 mb-2 rounded-3 border text-decoration-none @(isSelected ? "border-dark bg-light" : "bg-white")">
+                           class="tracker-tile d-block p-3 mb-2 rounded-3 text-decoration-none @statusTone @(isSelected ? "is-selected" : "bg-white")">
                             <div class="d-flex justify-content-between align-items-center mb-1">
                                 <span class="fw-800 text-dark">@t.TicketCode</span>
-                                <span class="badge rounded-pill @(t.Status == "Cancelled" ? "bg-danger" : (t.Status == "Completed" ? "bg-success" : "bg-dark"))">@t.Status</span>
+                                <span class="badge rounded-pill @StatusBadgeClass(t.Status)">@t.Status</span>
                             </div>
                             <div class="small text-muted">@t.DeviceModel</div>
                             <div class="d-flex flex-wrap gap-1 mt-1">
