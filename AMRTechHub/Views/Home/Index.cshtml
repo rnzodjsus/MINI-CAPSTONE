@@ -16,6 +16,16 @@
         turnaround = s.TurnaroundEstimate,
         warranty = s.WarrantyDays
     }));
+    string StatusBadgeClass(string status) => status switch
+    {
+        "Booked" => "bg-primary-subtle text-primary-emphasis border border-primary-subtle",
+        "Diagnostics" => "bg-info-subtle text-info-emphasis border border-info-subtle",
+        "In Repair" => "bg-warning-subtle text-warning-emphasis border border-warning-subtle",
+        "Ready for Pickup" => "bg-success-subtle text-success-emphasis border border-success-subtle",
+        "Completed" => "bg-success text-white",
+        "Cancelled" => "bg-danger-subtle text-danger-emphasis border border-danger-subtle",
+        _ => "bg-light text-dark border"
+    };
 }
 
 <section class="amr-hero rounded-4 p-4 p-md-5 mb-4">
@@ -182,15 +192,15 @@
                             <div id="suggestedPriceBanner" class="mt-2 p-3 rounded-3 border d-none" style="background-color:#F4FBF9; border-color:#BCE3DA !important;">
                                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                                     <div>
-                                        <span class="text-uppercase fw-bold d-block" style="font-size:0.68rem; color:#0F5C54; letter-spacing:0.04em;">
+                                        <span class="text-uppercase fw-bold d-block" style="font-size:0.72rem; color:#0F5C54; letter-spacing:0.04em;">
                                             <i class="bi bi-tag-fill me-1"></i> Suggested Repair Estimate
                                         </span>
                                         <span id="suggestedServiceLabel" class="fw-semibold small text-dark"></span>
-                                        <div id="suggestedMetaLabel" class="text-muted" style="font-size:0.76rem;"></div>
+                                        <div id="suggestedMetaLabel" class="text-muted" style="font-size:0.8rem;"></div>
                                     </div>
                                     <div class="text-end">
                                         <span id="suggestedPriceValue" class="fs-4 fw-800" style="color:#0F5C54;">₱0.00</span>
-                                        <span id="suggestedPriceTag" class="d-block text-muted" style="font-size:0.7rem;">Parts + Labor Included</span>
+                                        <span id="suggestedPriceTag" class="d-block text-muted" style="font-size:0.75rem;">Parts + Labor Included</span>
                                     </div>
                                 </div>
                             </div>
@@ -227,30 +237,33 @@
                             <label class="form-label fw-semibold small d-block">Payment Option</label>
                             <div class="row g-2">
                                 <div class="col-md-4">
-                                    <label class="p-3 border rounded-3 bg-white h-100 d-flex gap-2 w-100 mb-0">
+                                    <label class="pay-option h-100 d-flex gap-2 w-100 mb-0">
                                         <input class="form-check-input mt-1" type="radio" name="paymentPreference" value="Pay after repair" checked />
                                         <span>
                                             <span class="fw-bold small d-block text-dark"><i class="bi bi-cash-coin me-1" style="color:#0F5C54;"></i>Pay at pickup</span>
-                                            <span class="text-muted" style="font-size:0.72rem;">Settle when the device is ready.</span>
+                                            <span class="text-muted text-micro">Settle when the device is ready.</span>
                                         </span>
+                                        <i class="bi bi-check-circle-fill pay-check ms-auto"></i>
                                     </label>
                                 </div>
                                 <div class="col-md-4">
-                                    <label class="p-3 border rounded-3 bg-white h-100 d-flex gap-2 w-100 mb-0">
+                                    <label class="pay-option h-100 d-flex gap-2 w-100 mb-0">
                                         <input class="form-check-input mt-1" type="radio" name="paymentPreference" value="Advance – GCash" />
                                         <span>
                                             <span class="fw-bold small d-block text-dark"><i class="bi bi-phone me-1" style="color:#0F5C54;"></i>GCash</span>
-                                            <span class="text-muted" style="font-size:0.72rem;">Send an advance from your tracker.</span>
+                                            <span class="text-muted text-micro">Send an advance from your tracker.</span>
                                         </span>
+                                        <i class="bi bi-check-circle-fill pay-check ms-auto"></i>
                                     </label>
                                 </div>
                                 <div class="col-md-4">
-                                    <label class="p-3 border rounded-3 bg-white h-100 d-flex gap-2 w-100 mb-0">
+                                    <label class="pay-option h-100 d-flex gap-2 w-100 mb-0">
                                         <input class="form-check-input mt-1" type="radio" name="paymentPreference" value="Advance – Bank Transfer" />
                                         <span>
                                             <span class="fw-bold small d-block text-dark"><i class="bi bi-bank me-1" style="color:#0F5C54;"></i>Bank transfer</span>
-                                            <span class="text-muted" style="font-size:0.72rem;">BDO / BPI deposit, deducted from the bill.</span>
+                                            <span class="text-muted text-micro">BDO / BPI deposit, deducted from the bill.</span>
                                         </span>
+                                        <i class="bi bi-check-circle-fill pay-check ms-auto"></i>
                                     </label>
                                 </div>
                             </div>
@@ -295,18 +308,27 @@
             @if (Model.RecentTickets.Any())
             {
                 <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
-                    <h6 class="fw-bold mb-3"><i class="bi bi-clock-history me-1 text-primary"></i> Your Recent Tickets</h6>
-                    @foreach (var t in Model.RecentTickets)
-                    {
-                        <a asp-action="LiveTracker" asp-route-ticketCode="@t.TicketCode"
-                           class="d-flex justify-content-between align-items-center p-2 px-3 mb-2 rounded-3 border text-decoration-none text-dark bg-light-hover">
-                            <div>
-                                <span class="fw-bold small text-primary">@t.TicketCode</span>
-                                <div class="small text-muted">@t.DeviceModel</div>
-                            </div>
-                            <span class="badge rounded-pill bg-dark">@t.Status</span>
-                        </a>
-                    }
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h6 class="fw-bold mb-0"><i class="bi bi-clock-history me-1 text-primary"></i> Your Recent Tickets</h6>
+                        <a asp-action="LiveTracker" class="small text-decoration-none fw-semibold">Track all &rarr;</a>
+                    </div>
+                    <div class="d-grid gap-2">
+                        @foreach (var t in Model.RecentTickets)
+                        {
+                            <a asp-action="LiveTracker" asp-route-ticketCode="@t.TicketCode"
+                               class="ticket-mini ticket-mini-online text-decoration-none">
+                                <div class="ticket-mini-top">
+                                    <span class="ticket-mini-code">@t.TicketCode</span>
+                                    <span class="badge rounded-pill @StatusBadgeClass(t.Status)">@t.Status</span>
+                                </div>
+                                <div class="ticket-mini-device">@t.DeviceModel</div>
+                                <div class="ticket-mini-meta">
+                                    <span class="text-truncate"><i class="bi bi-tools me-1"></i>@t.ServiceCategory</span>
+                                    <span class="fw-bold text-dark">₱@t.EstimatedTotal.ToString("N2")</span>
+                                </div>
+                            </a>
+                        }
+                    </div>
                 </div>
             }
         </div>
@@ -403,6 +425,10 @@
                             </div>
                         </div>
                     }
+                </div>
+                <div class="text-center py-4 d-none" id="catalogEmptyFilter">
+                    <i class="bi bi-search fs-4 text-muted"></i>
+                    <p class="text-muted small mb-0 mt-2">No services in this category yet. Try another filter.</p>
                 </div>
             }
         </div>
@@ -781,6 +807,8 @@
         });
         const counter = document.getElementById('catalogResultCount');
         if (counter) counter.textContent = visible + (visible === 1 ? ' service' : ' services');
+        const empty = document.getElementById('catalogEmptyFilter');
+        if (empty) empty.classList.toggle('d-none', visible > 0);
     }
 
     function selectServiceFromCard(category, brandScope, serviceName) {

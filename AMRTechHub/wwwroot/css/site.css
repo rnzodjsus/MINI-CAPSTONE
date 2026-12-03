@@ -561,6 +561,50 @@ a {
     box-shadow: 0 14px 28px -16px rgba(20, 101, 79, 0.28);
 }
 
+.catalog-card-inner:focus-within {
+    border-color: var(--amr-green-600) !important;
+    box-shadow: 0 14px 28px -16px rgba(20, 101, 79, 0.28);
+}
+
+/* Selectable payment option cards (booking form) */
+.pay-option {
+    position: relative;
+    padding: 0.85rem 0.9rem;
+    border: 1px solid var(--amr-line);
+    border-radius: 12px;
+    background: #FFFFFF;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pay-option:hover {
+    border-color: #A8D6C4;
+    background: #FAFDFB;
+}
+
+.pay-option .pay-check {
+    color: var(--amr-green-600);
+    opacity: 0;
+    font-size: 1rem;
+    margin-top: 2px;
+    transition: opacity 0.15s ease;
+}
+
+.pay-option:has(input:checked) {
+    border-color: var(--amr-green-600);
+    background: var(--amr-mint-50);
+    box-shadow: 0 0 0 1px var(--amr-green-600) inset;
+}
+
+.pay-option:has(input:checked) .pay-check {
+    opacity: 1;
+}
+
+.pay-option:focus-within {
+    outline: 2px solid var(--amr-green-600);
+    outline-offset: 2px;
+}
+
 .catalog-filter .btn {
     font-weight: 600;
 }
