@@ -294,17 +294,19 @@ body.auth-body > main.auth-stage {
     font-size: 0.72rem; font-weight: 700; line-height: 1;
 }
 .admin-tabs .nav-link.active .staff-tab-badge { background: rgba(255, 255, 255, 0.22); color: #fff; }
-.staff-tab-archive .nav-link { border: 1px solid transparent; }
-.staff-tab-archive .staff-tab-completed { background: #F3FAF7; border-color: #CDE7DC; color: #14654F; }
-.staff-tab-archive .staff-tab-completed:hover { background: #E5F5ED; border-color: #A8D6C4; color: #0F5C54; }
-.staff-tab-archive .staff-tab-cancelled { background: #FDF5F5; border-color: #F0CFCF; color: #B02A2A; }
-.staff-tab-archive .staff-tab-cancelled:hover { background: #FBEAEA; border-color: #E5ACAC; color: #9A2222; }
-.staff-tabs .nav-link.staff-tab-completed.active {
+.staff-archive-stack { flex-shrink: 0; }
+.staff-archive-tabs { display: flex; flex-direction: column; gap: 0.45rem; }
+.staff-archive-tabs .nav-link { text-align: left; border: 1px solid transparent; }
+.staff-archive-tabs .staff-tab-completed { background: #F3FAF7; border-color: #CDE7DC; color: #14654F; }
+.staff-archive-tabs .staff-tab-completed:hover { background: #E5F5ED; border-color: #A8D6C4; color: #0F5C54; }
+.staff-archive-tabs .staff-tab-cancelled { background: #FDF5F5; border-color: #F0CFCF; color: #B02A2A; }
+.staff-archive-tabs .staff-tab-cancelled:hover { background: #FBEAEA; border-color: #E5ACAC; color: #9A2222; }
+.staff-archive-tabs .nav-link.staff-tab-completed.active {
     background: linear-gradient(135deg, #1B7C60, #114E40);
     border-color: transparent;
     color: #fff;
 }
-.staff-tabs .nav-link.staff-tab-cancelled.active {
+.staff-archive-tabs .nav-link.staff-tab-cancelled.active {
     background: linear-gradient(135deg, #C0392B, #8F1D14);
     border-color: transparent;
     color: #fff;
