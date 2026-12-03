@@ -102,11 +102,13 @@ namespace AMRTechHub.Controllers
                     TempData["Success"] = result.Message;
                     if (before?.CustomerUserId is int customerId)
                     {
-                        await _live.NotifyUserAsync(customerId, "Your Lokomove rider accepted the pickup and is on the way.");
+                        await _live.NotifyUserAsync(customerId, before.IsReturn
+                            ? "Your Lokomove return rider accepted the job and is heading to the shop."
+                            : "Your Lokomove rider accepted the pickup and is on the way.");
                         await _live.NotifyChatMessageAsync(customerId, courierId);
                     }
-                    await _live.NotifyStaffAsync($"Lokomove rider accepted pickup {before?.TicketCode}.");
-                    await _live.NotifyRoleAsync("Admin", $"Lokomove rider accepted pickup {before?.TicketCode}.");
+                    await _live.NotifyStaffAsync($"Lokomove rider accepted {(before?.IsReturn == true ? "return" : "pickup")} {before?.TicketCode}.");
+                    await _live.NotifyRoleAsync("Admin", $"Lokomove rider accepted {(before?.IsReturn == true ? "return" : "pickup")} {before?.TicketCode}.");
                 }
                 else
                 {
@@ -165,10 +167,12 @@ namespace AMRTechHub.Controllers
                 {
                     if (before?.CustomerUserId is int customerId)
                     {
-                        await _live.NotifyUserAsync(customerId, "Your device was picked up and is on the way to AMR Tech Hub.");
+                        await _live.NotifyUserAsync(customerId, before.IsReturn
+                            ? "Your repaired device was collected from the shop and is on the way to you."
+                            : "Your device was picked up and is on the way to AMR Tech Hub.");
                         await _live.NotifyChatMessageAsync(customerId, courierId);
                     }
-                    await _live.NotifyStaffAsync($"Lokomove pickup {before?.TicketCode} is in transit to the shop.");
+                    await _live.NotifyStaffAsync($"Lokomove {(before?.IsReturn == true ? "return" : "pickup")} {before?.TicketCode} is in transit.");
                 }
             }
             catch (Exception ex)
@@ -193,10 +197,14 @@ namespace AMRTechHub.Controllers
                 {
                     if (before?.CustomerUserId is int customerId)
                     {
-                        await _live.NotifyUserAsync(customerId, "Your device was delivered to AMR Tech Hub. Diagnostics will start next.");
+                        await _live.NotifyUserAsync(customerId, before.IsReturn
+                            ? "Your repaired device was delivered to you. Thank you for choosing Lokomove!"
+                            : "Your device was delivered to AMR Tech Hub. Diagnostics will start next.");
                         await _live.NotifyChatMessageAsync(customerId, courierId);
                     }
-                    await _live.NotifyStaffAsync($"Device for {before?.TicketCode} arrived via Lokomove.");
+                    await _live.NotifyStaffAsync(before?.IsReturn == true
+                        ? $"Repaired device {before?.TicketCode} was returned to the customer via Lokomove."
+                        : $"Device for {before?.TicketCode} arrived via Lokomove.");
                     await _live.NotifyRoleAsync("Admin", $"Lokomove delivery {before?.TicketCode} completed.");
                 }
             }

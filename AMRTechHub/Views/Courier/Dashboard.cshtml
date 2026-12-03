@@ -89,7 +89,7 @@
         <div class="loko-kpi loko-rise">
             <div class="loko-kpi-icon"><i class="bi bi-broadcast"></i></div>
             <div class="loko-kpi-value">@Model.Available.Count</div>
-            <div class="loko-kpi-label">Pickups waiting</div>
+            <div class="loko-kpi-label">Jobs waiting</div>
         </div>
     </div>
 </div>
@@ -98,7 +98,7 @@
 {
     <div class="alert alert-warning border-0 rounded-4 d-flex align-items-center gap-2" role="alert">
         <i class="bi bi-moon-stars-fill fs-5"></i>
-        <div><strong>You're offline.</strong> You can still view the board, but new pickup jobs will only appear once you switch to online.</div>
+        <div><strong>You're offline.</strong> You can still view the board, but new pickup and return jobs will only appear once you switch to online.</div>
     </div>
 }
 
@@ -107,7 +107,7 @@
         <div class="loko-card mb-4">
             <div class="loko-card-head">
                 <span class="loko-mark"><i class="bi bi-broadcast"></i></span>
-                <h5 class="loko-section-title flex-grow-1">Available pickups</h5>
+                <h5 class="loko-section-title flex-grow-1">Available jobs</h5>
                 <span class="loko-count-badge">@Model.Available.Count open</span>
             </div>
             <div class="p-3 p-md-4">
@@ -115,8 +115,8 @@
                 {
                     <div class="loko-empty">
                         <div class="loko-empty-icon"><i class="bi bi-scooter"></i></div>
-                        <div class="fw-bold">No open pickups right now</div>
-                        <div class="text-micro mt-1">@(p.IsAvailable ? "You're online — new jobs will appear here automatically." : "Go online to start receiving pickup jobs.")</div>
+                        <div class="fw-bold">No open jobs right now</div>
+                        <div class="text-micro mt-1">@(p.IsAvailable ? "You're online — new pickups and returns will appear here automatically." : "Go online to start receiving jobs.")</div>
                     </div>
                 }
                 else
@@ -134,40 +134,72 @@
                                 </div>
 
                                 <div class="loko-route my-3">
-                                    <div class="loko-route-row">
-                                        <span class="loko-route-dot pickup"><i class="bi bi-house-door-fill"></i></span>
-                                        <div>
-                                            <div class="loko-route-label">Pickup at @job.CustomerName</div>
-                                            <div class="loko-route-text">@(string.IsNullOrWhiteSpace(job.PickupAddress) ? "Address on file" : job.PickupAddress)</div>
-                                            <div class="text-micro text-muted">
-                                                <i class="bi bi-telephone me-1"></i>@(string.IsNullOrWhiteSpace(job.PickupContact) ? job.CustomerContact : job.PickupContact)
-                                                @if (!string.IsNullOrWhiteSpace(job.PickupNotes))
-                                                {
-                                                    <span class="ms-2"><i class="bi bi-chat-left-text me-1"></i>@job.PickupNotes</span>
-                                                }
+                                    @if (job.IsReturn)
+                                    {
+                                        <div class="loko-route-row">
+                                            <span class="loko-route-dot shop"><i class="bi bi-shop"></i></span>
+                                            <div>
+                                                <div class="loko-route-label">Pick up repaired device at AMR Tech Hub</div>
+                                                <div class="loko-route-text">Honor &amp; Xiaomi Authorized Service Center</div>
                                             </div>
                                         </div>
-                                    </div>
-                                    <div class="loko-route-line"></div>
-                                    <div class="loko-route-row">
-                                        <span class="loko-route-dot shop"><i class="bi bi-shop"></i></span>
-                                        <div>
-                                            <div class="loko-route-label">Deliver to the shop</div>
-                                            <div class="loko-route-text">AMR Tech Hub — Honor &amp; Xiaomi Authorized Service Center</div>
+                                        <div class="loko-route-line"></div>
+                                        <div class="loko-route-row">
+                                            <span class="loko-route-dot pickup"><i class="bi bi-house-door-fill"></i></span>
+                                            <div>
+                                                <div class="loko-route-label">Deliver to @job.CustomerName</div>
+                                                <div class="loko-route-text">@(string.IsNullOrWhiteSpace(job.PickupAddress) ? "Address on file" : job.PickupAddress)</div>
+                                                <div class="text-micro text-muted">
+                                                    <i class="bi bi-telephone me-1"></i>@(string.IsNullOrWhiteSpace(job.PickupContact) ? job.CustomerContact : job.PickupContact)
+                                                </div>
+                                            </div>
                                         </div>
-                                    </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="loko-route-row">
+                                            <span class="loko-route-dot pickup"><i class="bi bi-house-door-fill"></i></span>
+                                            <div>
+                                                <div class="loko-route-label">Pickup at @job.CustomerName</div>
+                                                <div class="loko-route-text">@(string.IsNullOrWhiteSpace(job.PickupAddress) ? "Address on file" : job.PickupAddress)</div>
+                                                <div class="text-micro text-muted">
+                                                    <i class="bi bi-telephone me-1"></i>@(string.IsNullOrWhiteSpace(job.PickupContact) ? job.CustomerContact : job.PickupContact)
+                                                    @if (!string.IsNullOrWhiteSpace(job.PickupNotes))
+                                                    {
+                                                        <span class="ms-2"><i class="bi bi-chat-left-text me-1"></i>@job.PickupNotes</span>
+                                                    }
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="loko-route-line"></div>
+                                        <div class="loko-route-row">
+                                            <span class="loko-route-dot shop"><i class="bi bi-shop"></i></span>
+                                            <div>
+                                                <div class="loko-route-label">Deliver to the shop</div>
+                                                <div class="loko-route-text">AMR Tech Hub — Honor &amp; Xiaomi Authorized Service Center</div>
+                                            </div>
+                                        </div>
+                                    }
                                 </div>
 
                                 <div class="d-flex flex-wrap gap-2 text-micro text-muted mb-3">
+                                    <span class="badge rounded-pill @(job.IsReturn ? "bg-warning-subtle text-warning-emphasis border border-warning-subtle" : "bg-primary-subtle text-primary-emphasis border border-primary-subtle")">
+                                        <i class="bi @(job.IsReturn ? "bi-box-arrow-up" : "bi-box-arrow-in-down") me-1"></i>@job.ModeLabel
+                                    </span>
                                     <span class="badge rounded-pill" style="background:#F1F7F4;color:#2F5D50;"><i class="bi bi-phone me-1"></i>@job.DeviceModel</span>
                                     <span class="badge rounded-pill" style="background:#F1F7F4;color:#2F5D50;"><i class="bi bi-tools me-1"></i>@job.ServiceCategory</span>
-                                    <span class="badge rounded-pill" style="background:#F1F7F4;color:#2F5D50;"><i class="bi bi-clock-history me-1"></i>@Window(job.PreferredPickupDate, job.PreferredPickupTime)</span>
+                                    @if (job.IsReturn && job.CollectsPayment)
+                                    {
+                                        <span class="badge rounded-pill bg-success-subtle text-success-emphasis border border-success-subtle">
+                                            <i class="bi bi-wallet2 me-1"></i>Collect ₱@job.CollectionAmount.ToString("0.00") • @job.CollectionMethod
+                                        </span>
+                                    }
                                 </div>
 
                                 <div class="d-flex flex-wrap gap-2">
                                     <form asp-action="Accept" method="post" class="d-inline">
                                         <input type="hidden" name="deliveryId" value="@job.DeliveryId" />
-                                        <button type="submit" class="loko-btn loko-btn-accept"><i class="bi bi-check2-circle"></i> Accept pickup</button>
+                                        <button type="submit" class="loko-btn loko-btn-accept"><i class="bi bi-check2-circle"></i> @(job.IsReturn ? "Accept return" : "Accept pickup")</button>
                                     </form>
                                     <button class="loko-btn loko-btn-ghost" type="button" data-bs-toggle="collapse" data-bs-target="#decline-@job.DeliveryId">
                                         <i class="bi bi-x-circle"></i> Decline
@@ -218,13 +250,24 @@
                                 <div class="loko-route-text"><i class="bi bi-person me-1"></i>@job.CustomerName</div>
                                 <div class="loko-route-text"><i class="bi bi-house-door me-1"></i>@job.PickupAddress</div>
                                 <div class="text-micro text-muted mt-1"><i class="bi bi-telephone me-1"></i>@job.PickupContact • <i class="bi bi-phone me-1"></i>@job.DeviceModel</div>
+                                <div class="d-flex flex-wrap gap-1 mt-2">
+                                    <span class="badge rounded-pill @(job.IsReturn ? "bg-warning-subtle text-warning-emphasis border border-warning-subtle" : "bg-primary-subtle text-primary-emphasis border border-primary-subtle")">
+                                        <i class="bi @(job.IsReturn ? "bi-box-arrow-up" : "bi-box-arrow-in-down") me-1"></i>@job.ModeLabel
+                                    </span>
+                                    @if (job.IsReturn && job.CollectsPayment)
+                                    {
+                                        <span class="badge rounded-pill bg-success-subtle text-success-emphasis border border-success-subtle">
+                                            <i class="bi bi-wallet2 me-1"></i>Collect ₱@job.CollectionAmount.ToString("0.00") • @job.CollectionMethod
+                                        </span>
+                                    }
+                                </div>
 
                                 <div class="d-flex flex-wrap gap-2 mt-3">
                                     @if (job.Status == "Assigned")
                                     {
                                         <form asp-action="Accept" method="post">
                                             <input type="hidden" name="deliveryId" value="@job.DeliveryId" />
-                                            <button type="submit" class="loko-btn loko-btn-accept"><i class="bi bi-check2-circle"></i> Accept pickup</button>
+                                            <button type="submit" class="loko-btn loko-btn-accept"><i class="bi bi-check2-circle"></i> @(job.IsReturn ? "Accept return" : "Accept pickup")</button>
                                         </form>
                                         <button class="loko-btn loko-btn-ghost" type="button" data-bs-toggle="collapse" data-bs-target="#decline-active-@job.DeliveryId">
                                             <i class="bi bi-x-circle"></i> Decline
@@ -234,14 +277,14 @@
                                     {
                                         <form asp-action="PickedUp" method="post">
                                             <input type="hidden" name="deliveryId" value="@job.DeliveryId" />
-                                            <button type="submit" class="loko-btn loko-btn-accent"><i class="bi bi-box-seam"></i> Device picked up</button>
+                                            <button type="submit" class="loko-btn loko-btn-accent"><i class="bi bi-box-seam"></i> @(job.IsReturn ? "Collected from shop" : "Device picked up")</button>
                                         </form>
                                     }
                                     else if (job.Status == "Picked Up")
                                     {
                                         <form asp-action="Delivered" method="post">
                                             <input type="hidden" name="deliveryId" value="@job.DeliveryId" />
-                                            <button type="submit" class="loko-btn loko-btn-accept"><i class="bi bi-check2-circle"></i> Delivered to shop</button>
+                                            <button type="submit" class="loko-btn loko-btn-accept"><i class="bi bi-check2-circle"></i> @(job.IsReturn ? "Delivered to customer" : "Delivered to shop")</button>
                                         </form>
                                     }
                                     @if (job.CustomerUserId.HasValue)

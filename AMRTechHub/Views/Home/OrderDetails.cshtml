@@ -1,3 +1,4 @@
+@using AMRTechHub.Data
 @model AMRTechHub.Models.OrderDetailsViewModel
 @{
     ViewData["Title"] = "Order Details";
@@ -261,6 +262,185 @@
                     </a>
                 </div>
             }
+        </div>
+    </div>
+}
+
+@if (Model.ReturnDelivery != null)
+{
+    var rdv = Model.ReturnDelivery;
+    if (rdv.Status == "Cancelled")
+    {
+        <div class="alert alert-secondary rounded-4 small mb-4">
+            <i class="bi bi-x-circle me-1"></i> The Lokomove return delivery was cancelled. You can still claim the repaired device at AMR Tech Hub.
+        </div>
+    }
+    else
+    {
+        string[] returnSteps = { "Waiting for rider", "Rider assigned", "Heading to shop", "Collected", "Delivered to you" };
+        int returnStep = rdv.ProgressStep;
+        bool methodLocked = rdv.Status is "Picked Up" or "Delivered";
+
+        <div class="loko-card mb-4 overflow-hidden">
+            <div class="loko-card-head" style="background:linear-gradient(135deg,#FFF7ED,#F2FDF8);">
+                <span class="loko-mark"><i class="bi bi-box-arrow-up"></i></span>
+                <div class="flex-grow-1">
+                    <h6 class="loko-section-title"><span class="loko-word">Lokomove</span> return delivery</h6>
+                    <div class="text-micro text-muted">Your repaired device is brought from the shop straight to your address.</div>
+                </div>
+                <span class="loko-fee-tag"><i class="bi bi-cash-coin"></i> ₱@rdv.Fee.ToString("0.00") rider fee</span>
+            </div>
+            <div class="p-3 p-md-4">
+                <div class="loko-track mb-3">
+                    @for (int i = 0; i < returnSteps.Length; i++)
+                    {
+                        string cls = i < returnStep || rdv.Status == "Delivered" ? "done" : (i == returnStep ? "current" : "");
+                        <div class="loko-step @cls">
+                            <div class="loko-step-dot">@(i < returnStep || rdv.Status == "Delivered" ? "✓" : (i + 1).ToString())</div>
+                            <div>@returnSteps[i]</div>
+                        </div>
+                    }
+                </div>
+
+                <div class="row g-3 align-items-center">
+                    <div class="col-md-7">
+                        <div class="loko-route">
+                            <div class="loko-route-row">
+                                <span class="loko-route-dot shop"><i class="bi bi-shop"></i></span>
+                                <div>
+                                    <div class="loko-route-label">Pickup from</div>
+                                    <div class="loko-route-text">AMR Tech Hub — Honor &amp; Xiaomi Authorized Service Center</div>
+                                </div>
+                            </div>
+                            <div class="loko-route-line"></div>
+                            <div class="loko-route-row">
+                                <span class="loko-route-dot pickup"><i class="bi bi-house-door-fill"></i></span>
+                                <div>
+                                    <div class="loko-route-label">Deliver to you</div>
+                                    <div class="loko-route-text">@(string.IsNullOrWhiteSpace(rdv.PickupAddress) ? "Address on file" : rdv.PickupAddress)</div>
+                                    <div class="text-micro text-muted"><i class="bi bi-telephone me-1"></i>@rdv.PickupContact</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-5">
+                        @if (!string.IsNullOrWhiteSpace(rdv.CourierName))
+                        {
+                            <div class="border rounded-4 p-3" style="border-color:#D8EAE3 !important;background:#F8FDFB;">
+                                <div class="text-micro text-muted text-uppercase fw-bold" style="letter-spacing:.4px;">Your return rider</div>
+                                <div class="fw-800 text-dark">@rdv.CourierName</div>
+                                <div class="text-micro text-muted">@rdv.CourierVehicle @(string.IsNullOrWhiteSpace(rdv.CourierPlate) ? "" : "• " + rdv.CourierPlate)</div>
+                                @if (!string.IsNullOrWhiteSpace(rdv.CourierPhone))
+                                {
+                                    <div class="text-micro text-muted"><i class="bi bi-telephone me-1"></i>@rdv.CourierPhone</div>
+                                }
+                                <div class="small fw-semibold mt-2" style="color:#008A59;">@rdv.StatusLabel</div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="border rounded-4 p-3 text-center" style="border-color:#FDE3C9 !important;background:#FFF9F3;">
+                                <i class="bi bi-hourglass-split fs-4" style="color:#EA580C;"></i>
+                                <div class="fw-bold text-dark small mt-1">Matching a rider</div>
+                                <div class="text-micro text-muted">A nearby Lokomove rider will collect your device from the shop shortly.</div>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="mt-3 p-3 rounded-4 border" style="border-color:#E3F0EA !important;background:#F8FDFB;">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div>
+                            <div class="text-micro text-muted text-uppercase fw-bold" style="letter-spacing:.4px;">Payment on handover</div>
+                            @if (rdv.RepairAmountCollected > 0)
+                            {
+                                <div class="small text-dark">Repair balance <strong>₱@rdv.RepairAmountCollected.ToString("N2")</strong> + rider fee ₱@rdv.Fee.ToString("N2") = <strong>₱@rdv.CollectionAmount.ToString("N2")</strong></div>
+                            }
+                            else
+                            {
+                                <div class="small text-dark">Repair already settled — pay only the <strong>₱@rdv.Fee.ToString("N2")</strong> rider fee.</div>
+                            }
+                        </div>
+                        <span class="badge rounded-pill @(string.IsNullOrWhiteSpace(rdv.CollectionMethod) ? "bg-secondary" : "bg-success")">
+                            <i class="bi bi-wallet2 me-1"></i>@(string.IsNullOrWhiteSpace(rdv.CollectionMethod) ? "Choose payment" : rdv.CollectionMethod)
+                        </span>
+                    </div>
+
+                    @if (Model.IsOwner || Model.IsStaffViewer)
+                    {
+                        @if (methodLocked)
+                        {
+                            <div class="text-micro text-muted mt-2"><i class="bi bi-lock me-1"></i>The payment method is locked once the rider has the device.</div>
+                        }
+                        else
+                        {
+                            <form asp-action="SetReturnPayment" method="post" class="d-flex flex-wrap align-items-end gap-2 mt-2">
+                                <input type="hidden" name="deliveryId" value="@rdv.DeliveryId" />
+                                <input type="hidden" name="ticketCode" value="@ticket.TicketCode" />
+                                <div class="btn-group" role="group" aria-label="Return payment method">
+                                    <input type="radio" class="btn-check" name="paymentMethod" id="ret-cod-@rdv.DeliveryId" value="COD" autocomplete="off" checked="@(rdv.CollectionMethod == "COD" || string.IsNullOrWhiteSpace(rdv.CollectionMethod))" />
+                                    <label class="btn btn-sm btn-outline-success rounded-start-pill" for="ret-cod-@rdv.DeliveryId"><i class="bi bi-cash-coin me-1"></i>COD</label>
+                                    <input type="radio" class="btn-check" name="paymentMethod" id="ret-ewallet-@rdv.DeliveryId" value="E-Wallet" autocomplete="off" checked="@(rdv.CollectionMethod == "E-Wallet")" />
+                                    <label class="btn btn-sm btn-outline-success" for="ret-ewallet-@rdv.DeliveryId"><i class="bi bi-phone me-1"></i>E-Wallet</label>
+                                    <input type="radio" class="btn-check" name="paymentMethod" id="ret-debit-@rdv.DeliveryId" value="Debit Card" autocomplete="off" checked="@(rdv.CollectionMethod == "Debit Card")" />
+                                    <label class="btn btn-sm btn-outline-success rounded-end-pill" for="ret-debit-@rdv.DeliveryId"><i class="bi bi-credit-card me-1"></i>Debit card</label>
+                                </div>
+                                <button type="submit" class="btn btn-sm text-white fw-semibold rounded-pill px-3" style="background-color:#0F5C54;">Save</button>
+                            </form>
+                        }
+                    }
+                </div>
+
+                @if (rdv.CourierUserId.HasValue)
+                {
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                        <a asp-controller="Home" asp-action="Chat" asp-route-userId="@rdv.CourierUserId" class="loko-btn loko-btn-accept">
+                            <i class="bi bi-chat-dots"></i> Message return rider
+                        </a>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+}
+else if (Model.Ticket.Status == "Completed" && !Model.Ticket.IsWalkIn && (Model.IsOwner || Model.IsStaffViewer))
+{
+    <div class="loko-card mb-4">
+        <div class="loko-card-head" style="background:linear-gradient(135deg,#FFF7ED,#F2FDF8);">
+            <span class="loko-mark"><i class="bi bi-box-arrow-up"></i></span>
+            <div class="flex-grow-1">
+                <h6 class="loko-section-title">Have the repaired device delivered back</h6>
+                <div class="text-micro text-muted">Book a Lokomove rider to bring it from the shop to your address.</div>
+            </div>
+            <span class="loko-fee-tag">₱@DatabaseHelper.LokomoveReturnFee.ToString("0.00") rider fee</span>
+        </div>
+        <div class="p-3 p-md-4">
+            <form asp-action="BookReturnDelivery" method="post" class="row g-2 align-items-end">
+                <input type="hidden" name="ticketCode" value="@ticket.TicketCode" />
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold mb-1">Return address</label>
+                    <input type="text" name="deliveryAddress" class="form-control form-control-sm" required minlength="8" maxlength="250"
+                           placeholder="House / street / barangay, city" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Contact number</label>
+                    <input type="text" name="deliveryContact" class="form-control form-control-sm" maxlength="150"
+                           value="@ticket.CustomerContact" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Payment on delivery</label>
+                    <select name="paymentMethod" class="form-select form-select-sm">
+                        <option value="COD">COD — cash on delivery</option>
+                        <option value="E-Wallet">E-Wallet — GCash / Maya</option>
+                        <option value="Debit Card">Debit card</option>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <button type="submit" class="btn btn-sm text-white fw-bold rounded-pill px-3" style="background-color:#0F5C54;">
+                        <i class="bi bi-scooter me-1"></i> Send a return rider
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 }

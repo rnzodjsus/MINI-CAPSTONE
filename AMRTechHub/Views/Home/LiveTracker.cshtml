@@ -270,6 +270,64 @@
                     </div>
                 }
 
+                @if (Model.ReturnDelivery != null && Model.ReturnDelivery.Status != "Cancelled")
+                {
+                    var rdv = Model.ReturnDelivery;
+                    string[] rSteps = { "Waiting", "Assigned", "To shop", "Collected", "Delivered" };
+                    int rStep = rdv.ProgressStep;
+
+                    <div class="loko-card mb-4">
+                        <div class="loko-card-head" style="background:linear-gradient(135deg,#FFF7ED,#F2FDF8);">
+                            <span class="loko-mark"><i class="bi bi-box-arrow-up"></i></span>
+                            <div class="flex-grow-1">
+                                <h6 class="loko-section-title"><span class="loko-word">Lokomove</span> return delivery</h6>
+                                <div class="text-micro text-muted">@rdv.StatusLabel</div>
+                            </div>
+                            <span class="loko-fee-tag">₱@rdv.Fee.ToString("0.00")</span>
+                        </div>
+                        <div class="p-3 p-md-4">
+                            <div class="loko-track mb-3">
+                                @for (int i = 0; i < rSteps.Length; i++)
+                                {
+                                    string cls = i < rStep || rdv.Status == "Delivered" ? "done" : (i == rStep ? "current" : "");
+                                    <div class="loko-step @cls">
+                                        <div class="loko-step-dot">@(i < rStep || rdv.Status == "Delivered" ? "✓" : (i + 1).ToString())</div>
+                                        <div>@rSteps[i]</div>
+                                    </div>
+                                }
+                            </div>
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <div class="small text-muted">
+                                    <i class="bi bi-house-door me-1"></i>@(string.IsNullOrWhiteSpace(rdv.PickupAddress) ? "Return address on file" : rdv.PickupAddress)
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(rdv.CourierName))
+                                {
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="badge rounded-pill" style="background:#D1FAE5;color:#065F46;"><i class="bi bi-person-badge me-1"></i>@rdv.CourierName · @rdv.CourierVehicle</span>
+                                        @if (rdv.CourierUserId.HasValue)
+                                        {
+                                            <a asp-controller="Home" asp-action="Chat" asp-route-userId="@rdv.CourierUserId" class="loko-btn loko-btn-accept" style="padding:6px 12px;font-size:0.78rem;">
+                                                <i class="bi bi-chat-dots"></i> Message rider
+                                            </a>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                            <div class="mt-3 p-2 rounded-3 border small" style="border-color:#E3F0EA !important;background:#F8FDFB;">
+                                <i class="bi bi-wallet2 me-1"></i>
+                                @if (string.IsNullOrWhiteSpace(rdv.CollectionMethod))
+                                {
+                                    <span>Choose how to pay on delivery in <a asp-action="OrderDetails" asp-route-ticketCode="@ticket.TicketCode">Order Details</a>.</span>
+                                }
+                                else
+                                {
+                                    <span>Collect <strong>₱@rdv.CollectionAmount.ToString("N2")</strong> on handover via <strong>@rdv.CollectionMethod</strong> (includes ₱@rdv.Fee.ToString("N2") rider fee).</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+
                 @if (ticket.QuoteStatus == "Pending")
                 {
                     bool isStaffViewer = Model.CurrentUserRole == "Staff";

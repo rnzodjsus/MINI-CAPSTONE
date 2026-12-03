@@ -267,17 +267,33 @@
                     <div class="col-lg-7">
                         <form asp-action="UpdateTicket" method="post">
                             <input type="hidden" name="ticketId" value="@t.TicketId" />
-                            <div class="row g-2 mb-2">
-                                <div class="col-md-4">
-                                    <label class="form-label small fw-semibold mb-1">Bench Status</label>
-                                    <select name="status" class="form-select form-select-sm">
-                                        @foreach (var st in allStatuses)
+                            <div class="mb-2">
+                                <label class="form-label small fw-semibold mb-1">Bench Status <span class="text-muted fw-normal">— tap a stage to update</span></label>
+                                <div class="d-flex flex-wrap gap-1" role="group" aria-label="Bench status">
+                                    @foreach (var st in allStatuses.OrderByDescending(s => s == t.Status))
+                                    {
+                                        bool isCurrent = t.Status == st;
+                                        string tone = st switch
                                         {
-                                            <option value="@st" selected="@(t.Status == st)">@st</option>
-                                        }
-                                    </select>
+                                            "Booked" => "primary",
+                                            "Diagnostics" => "info",
+                                            "In Repair" => "warning",
+                                            "Ready for Pickup" => "success",
+                                            "Completed" => "dark",
+                                            "Cancelled" => "danger",
+                                            _ => "secondary"
+                                        };
+                                        string label = st == "Ready for Pickup" ? "Ready" : st;
+                                        <button type="submit" name="status" value="@st"
+                                                class="btn btn-sm rounded-pill fw-semibold @(isCurrent ? $"btn-{tone} {(tone == "warning" ? "text-dark" : "text-white")}" : $"btn-outline-{tone}")"
+                                                aria-pressed="@(isCurrent ? "true" : "false")">
+                                            @label
+                                        </button>
+                                    }
                                 </div>
-                                <div class="col-md-8">
+                            </div>
+                            <div class="row g-2 mb-2">
+                                <div class="col-12">
                                     <label class="form-label small fw-semibold mb-1">Technician Notes</label>
                                     <input type="text" name="technicianNotes" class="form-control form-control-sm"
                                            value="@t.TechnicianNotes" placeholder="Diagnostic update for customer..." />
@@ -298,9 +314,12 @@
                             </div>
 
                             <div class="d-flex justify-content-between align-items-center">
-                                <button type="submit" class="btn btn-sm text-white fw-bold px-3" style="background-color:#0F5C54;">
-                                    <i class="bi bi-save me-1"></i> Save Ticket Update
-                                </button>
+                                <div class="d-flex align-items-center gap-2">
+                                    <button type="submit" name="status" value="@t.Status" class="btn btn-sm text-white fw-bold px-3" style="background-color:#0F5C54;">
+                                        <i class="bi bi-save me-1"></i> Save notes
+                                    </button>
+                                    <span class="text-micro text-muted d-none d-md-inline">Tap a status above to change the bench stage.</span>
+                                </div>
                             </div>
                         </form>
 
@@ -367,13 +386,6 @@
                                    class="btn btn-link btn-sm text-secondary text-decoration-none p-0">
                                     <i class="bi bi-printer me-1"></i> Print Job Order
                                 </a>
-                                <form asp-action="DeleteTicket" method="post" class="m-0"
-                                      onsubmit="return confirm('Permanently delete ticket @t.TicketCode?');">
-                                    <input type="hidden" name="ticketId" value="@t.TicketId" />
-                                    <button type="submit" class="btn btn-link btn-sm text-danger text-decoration-none p-0">
-                                        <i class="bi bi-trash"></i> Delete Ticket
-                                    </button>
-                                </form>
                             </div>
 
                             @{

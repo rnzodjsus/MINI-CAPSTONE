@@ -728,6 +728,9 @@
                                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                                             <div class="d-flex align-items-center gap-2">
                                                 <span class="fw-800 text-dark">@d.TicketCode</span>
+                                                <span class="badge rounded-pill @(d.IsReturn ? "bg-warning-subtle text-warning-emphasis border border-warning-subtle" : "bg-primary-subtle text-primary-emphasis border border-primary-subtle")">
+                                                    <i class="bi @(d.IsReturn ? "bi-box-arrow-up" : "bi-box-arrow-in-down") me-1"></i>@(d.IsReturn ? "Return" : "Pickup")
+                                                </span>
                                                 <span class="badge rounded-pill @DeliveryBadge(d.Status)">@d.StatusLabel</span>
                                             </div>
                                             <span class="loko-fee-tag"><i class="bi bi-cash-coin"></i> ₱@d.Fee.ToString("0.00")</span>
@@ -744,6 +747,10 @@
                                                     @if (!string.IsNullOrWhiteSpace(d.CourierName))
                                                     {
                                                         <span class="badge rounded-pill bg-success-subtle text-success-emphasis"><i class="bi bi-scooter me-1"></i>@d.CourierName</span>
+                                                    }
+                                                    @if (d.IsReturn && d.CollectsPayment)
+                                                    {
+                                                        <span class="badge rounded-pill bg-success-subtle text-success-emphasis"><i class="bi bi-wallet2 me-1"></i>Collect ₱@d.CollectionAmount.ToString("N2") • @d.CollectionMethod</span>
                                                     }
                                                 </div>
                                             </div>

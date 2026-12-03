@@ -12,11 +12,14 @@ namespace AMRTechHub.Data
     public partial class DatabaseHelper
     {
         public const decimal LokomovePickupFee = 99.00m;
+        public const decimal LokomoveReturnFee = 99.00m;
+        public static readonly string[] ReturnPaymentMethods = { "COD", "E-Wallet", "Debit Card" };
 
         private const string DeliverySelect = @"SELECT d.DeliveryId, d.TicketId, d.TicketCode, d.CourierUserId,
                                                         cu.FullName, cu.Phone, cp.VehicleType, cp.PlateNumber,
                                                         d.Mode, d.PickupAddress, d.PickupContact, d.PickupNotes,
                                                         d.PreferredPickupDate, d.PreferredPickupTime, d.Status, d.Fee, d.DeclineReason,
+                                                        d.CollectionMethod, d.CollectionAmount,
                                                         d.AssignedAt, d.AcceptedAt, d.PickedUpAt, d.DeliveredAt, d.CreatedAt, d.UpdatedAt,
                                                         t.CustomerName, t.CustomerContact, t.UserId, t.DeviceModel, t.ServiceCategory
                                                  FROM Deliveries d
@@ -43,17 +46,19 @@ namespace AMRTechHub.Data
             Status = r.GetString(14),
             Fee = r.GetDecimal(15),
             DeclineReason = r.IsDBNull(16) ? null : r.GetString(16),
-            AssignedAt = r.IsDBNull(17) ? null : r.GetDateTime(17),
-            AcceptedAt = r.IsDBNull(18) ? null : r.GetDateTime(18),
-            PickedUpAt = r.IsDBNull(19) ? null : r.GetDateTime(19),
-            DeliveredAt = r.IsDBNull(20) ? null : r.GetDateTime(20),
-            CreatedAt = r.GetDateTime(21),
-            UpdatedAt = r.GetDateTime(22),
-            CustomerName = r.GetString(23),
-            CustomerContact = r.GetString(24),
-            CustomerUserId = r.IsDBNull(25) ? null : r.GetInt32(25),
-            DeviceModel = r.GetString(26),
-            ServiceCategory = r.GetString(27)
+            CollectionMethod = r.IsDBNull(17) ? null : r.GetString(17),
+            CollectionAmount = r.GetDecimal(18),
+            AssignedAt = r.IsDBNull(19) ? null : r.GetDateTime(19),
+            AcceptedAt = r.IsDBNull(20) ? null : r.GetDateTime(20),
+            PickedUpAt = r.IsDBNull(21) ? null : r.GetDateTime(21),
+            DeliveredAt = r.IsDBNull(22) ? null : r.GetDateTime(22),
+            CreatedAt = r.GetDateTime(23),
+            UpdatedAt = r.GetDateTime(24),
+            CustomerName = r.GetString(25),
+            CustomerContact = r.GetString(26),
+            CustomerUserId = r.IsDBNull(27) ? null : r.GetInt32(27),
+            DeviceModel = r.GetString(28),
+            ServiceCategory = r.GetString(29)
         };
 
         private static Delivery? ReadOneDelivery(NpgsqlConnection conn, string filterSql, Action<NpgsqlParameterCollection> bind, NpgsqlTransaction? transaction = null, bool forUpdate = false)
@@ -68,14 +73,15 @@ namespace AMRTechHub.Data
         {
             using NpgsqlConnection conn = new(_connectionString);
             conn.Open();
-            return ReadOneDelivery(conn, " WHERE UPPER(d.TicketCode) = UPPER(@TicketCode)", p => p.AddWithValue("@TicketCode", ticketCode.Trim()));
+            return ReadOneDelivery(conn, " WHERE UPPER(d.TicketCode) = UPPER(@TicketCode) AND d.Mode = 'Pickup'", p => p.AddWithValue("@TicketCode", ticketCode.Trim()));
         }
 
-        public Delivery? GetDeliveryForTicket(int ticketId)
+        public Delivery? GetDeliveryForTicket(int ticketId, string mode = "Pickup")
         {
             using NpgsqlConnection conn = new(_connectionString);
             conn.Open();
-            return ReadOneDelivery(conn, " WHERE d.TicketId = @TicketId", p => p.AddWithValue("@TicketId", ticketId));
+            return ReadOneDelivery(conn, " WHERE d.TicketId = @TicketId AND d.Mode = @Mode",
+                p => { p.AddWithValue("@TicketId", ticketId); p.AddWithValue("@Mode", mode); });
         }
 
         public Delivery? GetDeliveryById(int deliveryId)
@@ -218,7 +224,7 @@ namespace AMRTechHub.Data
             using (NpgsqlCommand cmd = new(@"INSERT INTO Deliveries
                     (TicketId, TicketCode, Mode, PickupAddress, PickupContact, PickupNotes, PreferredPickupDate, PreferredPickupTime, Status, Fee)
                     VALUES (@TicketId, @TicketCode, 'Pickup', @Address, @Contact, @Notes, @Date, @Time, 'Pending Approval', @Fee)
-                    ON CONFLICT (TicketId) DO NOTHING", conn, transaction))
+                    ON CONFLICT (TicketId, Mode) DO NOTHING", conn, transaction))
             {
                 cmd.Parameters.AddWithValue("@TicketId", ticket.TicketId);
                 cmd.Parameters.AddWithValue("@TicketCode", ticket.TicketCode);
@@ -246,6 +252,166 @@ namespace AMRTechHub.Data
             transaction.Commit();
 
             return GetDeliveryByTicketCode(ticket.TicketCode);
+        }
+
+        // ==================== RETURN DELIVERY (REPAIRED DEVICE BACK TO THE OWNER) ====================
+        private static string NormalizeReturnMethod(string? method)
+        {
+            string m = (method ?? string.Empty).Trim().ToLowerInvariant();
+            return m switch
+            {
+                "e-wallet" or "e wallet" or "ewallet" or "gcash" or "maya" => "E-Wallet",
+                "debit" or "debit card" or "card" => "Debit Card",
+                _ => "COD"
+            };
+        }
+
+        // Resolves the address from the original pickup leg or the customer's saved address.
+        public (Delivery? Delivery, string Message) CreateReturnDelivery(RepairTicket ticket)
+        {
+            if (ticket.Status != "Completed" || string.Equals(ticket.IntakeChannel, "Walk-in", StringComparison.OrdinalIgnoreCase))
+                return (null, "Return delivery is only offered for completed online bookings.");
+
+            string? address = null;
+            string? contact = null;
+            using (NpgsqlConnection conn = new(_connectionString))
+            {
+                conn.Open();
+                using (NpgsqlCommand cmd = new(@"SELECT d.PickupAddress, d.PickupContact FROM Deliveries d
+                                                 WHERE d.TicketId = @TicketId AND COALESCE(d.PickupAddress, '') <> ''
+                                                 ORDER BY d.DeliveryId DESC LIMIT 1", conn))
+                {
+                    cmd.Parameters.AddWithValue("@TicketId", ticket.TicketId);
+                    using NpgsqlDataReader r = cmd.ExecuteReader();
+                    if (r.Read())
+                    {
+                        address = r.IsDBNull(0) ? null : r.GetString(0);
+                        contact = r.IsDBNull(1) ? null : r.GetString(1);
+                    }
+                }
+                if (string.IsNullOrWhiteSpace(address) && ticket.UserId.HasValue)
+                {
+                    using NpgsqlCommand cmd = new("SELECT Address FROM Users WHERE UserId = @UserId", conn);
+                    cmd.Parameters.AddWithValue("@UserId", ticket.UserId.Value);
+                    object? value = cmd.ExecuteScalar();
+                    if (value != null && value != DBNull.Value) address = value.ToString();
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(address))
+                return (null, "No delivery address is on file for this booking.");
+
+            return CreateReturnDelivery(ticket, address, string.IsNullOrWhiteSpace(contact) ? ticket.CustomerContact : contact, "COD");
+        }
+
+        public (Delivery? Delivery, string Message) CreateReturnDelivery(RepairTicket ticket, string address, string contact, string? method)
+        {
+            if (ticket.Status != "Completed" || string.Equals(ticket.IntakeChannel, "Walk-in", StringComparison.OrdinalIgnoreCase))
+                return (null, "Return delivery is only offered for completed online bookings.");
+
+            string cleanAddress = (address ?? string.Empty).Trim();
+            if (cleanAddress.Length < 8)
+                return (null, "Return Exception: enter the full delivery address (house/street/barangay, at least 8 characters).");
+            if (cleanAddress.Length > 250) cleanAddress = cleanAddress[..250];
+
+            string cleanContact = (contact ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(cleanContact)) cleanContact = ticket.CustomerContact;
+            if (cleanContact.Length > 150) cleanContact = cleanContact[..150];
+
+            string cleanMethod = NormalizeReturnMethod(method);
+            decimal collection = ticket.RemainingBalance + LokomoveReturnFee;
+
+            using NpgsqlConnection conn = new(_connectionString);
+            conn.Open();
+            using NpgsqlTransaction transaction = conn.BeginTransaction();
+
+            int inserted;
+            using (NpgsqlCommand cmd = new(@"INSERT INTO Deliveries
+                    (TicketId, TicketCode, Mode, PickupAddress, PickupContact, Status, Fee, CollectionMethod, CollectionAmount)
+                    VALUES (@TicketId, @TicketCode, 'Return', @Address, @Contact, 'Awaiting Courier', @Fee, @Method, @Amount)
+                    ON CONFLICT (TicketId, Mode) DO NOTHING", conn, transaction))
+            {
+                cmd.Parameters.AddWithValue("@TicketId", ticket.TicketId);
+                cmd.Parameters.AddWithValue("@TicketCode", ticket.TicketCode);
+                cmd.Parameters.AddWithValue("@Address", cleanAddress);
+                cmd.Parameters.AddWithValue("@Contact", cleanContact);
+                cmd.Parameters.AddWithValue("@Fee", LokomoveReturnFee);
+                cmd.Parameters.AddWithValue("@Method", cleanMethod);
+                cmd.Parameters.AddWithValue("@Amount", collection);
+                inserted = cmd.ExecuteNonQuery();
+            }
+
+            if (inserted == 0)
+            {
+                transaction.Commit();
+                return (GetDeliveryForTicket(ticket.TicketId, "Return"), "A return rider is already booked for this ticket.");
+            }
+
+            if (ticket.UserId.HasValue)
+            {
+                InsertNotification(conn, transaction, ticket.UserId.Value, "Lokomove return rider requested",
+                    $"{ticket.TicketCode}: your repaired {ticket.DeviceModel} will be brought back to {cleanAddress}. Pay ₱{collection:N2} on delivery via {cleanMethod} (includes ₱{LokomoveReturnFee:N2} rider fee).",
+                    "Delivery", $"/Home/OrderDetails?ticketCode={ticket.TicketCode}");
+            }
+            NotifyRole(conn, transaction, "Courier", "New Lokomove return job",
+                $"{ticket.TicketCode} • {ticket.DeviceModel} • pick up at AMR Tech Hub, deliver to {cleanAddress}. Collect ₱{collection:N2} via {cleanMethod}.",
+                "Delivery", "/Courier/Dashboard");
+            NotifyRole(conn, transaction, "Admin", "Return rider requested",
+                $"{ticket.TicketCode} return delivery created for {ticket.CustomerName} ({cleanAddress}).",
+                "Delivery", "/Home/AdminConsole?tab=couriers");
+            InsertAuditLog(conn, ticket.UserId, ticket.CustomerName, ticket.UserId.HasValue ? "Customer" : "Guest",
+                "Return Requested", "RepairTicket", ticket.TicketCode,
+                $"Lokomove return delivery created for {ticket.TicketCode}: shop → {cleanAddress}, collect ₱{collection:N2} via {cleanMethod}.", transaction);
+            transaction.Commit();
+
+            return (GetDeliveryForTicket(ticket.TicketId, "Return"), $"Return rider requested — ₱{collection:N2} to collect via {cleanMethod}.");
+        }
+
+        public (bool Success, string Message) SetReturnCollectionMethod(int deliveryId, string? method, int actorId, string actorName)
+        {
+            string cleanMethod = NormalizeReturnMethod(method);
+
+            using NpgsqlConnection conn = new(_connectionString);
+            conn.Open();
+            using NpgsqlTransaction transaction = conn.BeginTransaction();
+
+            Delivery? delivery = ReadOneDelivery(conn, " WHERE d.DeliveryId = @Id", p => p.AddWithValue("@Id", deliveryId), transaction, forUpdate: true);
+            if (delivery == null || !delivery.IsReturn)
+                return (false, "That return delivery no longer exists.");
+            if (delivery.Status is not ("Awaiting Courier" or "Assigned" or "Accepted"))
+                return (false, "The payment method is locked once the rider has picked the device up.");
+
+            decimal remaining;
+            using (NpgsqlCommand cmd = new(@"SELECT EstimatedTotal, CashTendered, DigitalPaid FROM RepairTickets WHERE TicketId = @TicketId", conn, transaction))
+            {
+                cmd.Parameters.AddWithValue("@TicketId", delivery.TicketId);
+                using NpgsqlDataReader r = cmd.ExecuteReader();
+                if (!r.Read()) return (false, "Repair ticket not found.");
+                remaining = Math.Max(0m, r.GetDecimal(0) - r.GetDecimal(1) - r.GetDecimal(2));
+            }
+            decimal collection = remaining + delivery.Fee;
+
+            using (NpgsqlCommand cmd = new(@"UPDATE Deliveries
+                                             SET CollectionMethod = @Method, CollectionAmount = @Amount,
+                                                 UpdatedAt = (now() AT TIME ZONE 'Asia/Manila')
+                                             WHERE DeliveryId = @Id", conn, transaction))
+            {
+                cmd.Parameters.AddWithValue("@Method", cleanMethod);
+                cmd.Parameters.AddWithValue("@Amount", collection);
+                cmd.Parameters.AddWithValue("@Id", deliveryId);
+                cmd.ExecuteNonQuery();
+            }
+
+            if (delivery.CourierUserId.HasValue)
+            {
+                InsertNotification(conn, transaction, delivery.CourierUserId.Value, "Return payment method updated",
+                    $"{delivery.TicketCode}: collect ₱{collection:N2} via {cleanMethod} on handover.",
+                    "Delivery", "/Courier/Dashboard");
+            }
+            InsertAuditLog(conn, actorId, actorName, "Customer", "Return Payment Method Set", "RepairTicket", delivery.TicketCode,
+                $"Return delivery {delivery.TicketCode} will collect ₱{collection:N2} via {cleanMethod}.", transaction);
+            transaction.Commit();
+            return (true, $"Return delivery will collect ₱{collection:N2} via {cleanMethod}.");
         }
 
         public bool AssignCourier(int deliveryId, int courierUserId, int actorId, string actorName)
@@ -278,17 +444,19 @@ namespace AMRTechHub.Data
                 cmd.ExecuteNonQuery();
             }
 
-            InsertNotification(conn, transaction, courierUserId, "New Lokomove pickup assigned",
+            InsertNotification(conn, transaction, courierUserId, delivery.IsReturn ? "New Lokomove return assigned" : "New Lokomove pickup assigned",
                 $"{delivery.TicketCode} • {delivery.DeviceModel} • {delivery.PickupAddress}. Open Lokomove to accept or decline.",
                 "Delivery", "/Courier/Dashboard");
             if (delivery.CustomerUserId.HasValue)
             {
                 InsertNotification(conn, transaction, delivery.CustomerUserId.Value, "Lokomove rider assigned",
-                    $"{delivery.TicketCode}: {courierName} was assigned to your pickup and will confirm shortly.",
+                    delivery.IsReturn
+                        ? $"{delivery.TicketCode}: {courierName} was assigned to bring your repaired device back and will confirm shortly."
+                        : $"{delivery.TicketCode}: {courierName} was assigned to your pickup and will confirm shortly.",
                     "Delivery", $"/Home/OrderDetails?ticketCode={delivery.TicketCode}");
             }
             InsertAuditLog(conn, actorId, actorName, "Admin", "Courier Assigned", "RepairTicket", delivery.TicketCode,
-                $"Assigned Lokomove rider {courierName} to pickup {delivery.TicketCode}.", transaction);
+                $"Assigned Lokomove rider {courierName} to {(delivery.IsReturn ? "return delivery" : "pickup")} {delivery.TicketCode}.", transaction);
             transaction.Commit();
             return true;
         }
@@ -310,11 +478,11 @@ namespace AMRTechHub.Data
                 cmd.Parameters.AddWithValue("@Id", deliveryId);
                 cmd.ExecuteNonQuery();
             }
-            NotifyRole(conn, transaction, "Courier", "Open Lokomove pickup job",
+            NotifyRole(conn, transaction, "Courier", delivery.IsReturn ? "Open Lokomove return job" : "Open Lokomove pickup job",
                 $"{delivery.TicketCode} • {delivery.DeviceModel} • {delivery.PickupAddress} — first rider to accept gets it.",
                 "Delivery", "/Courier/Dashboard");
             InsertAuditLog(conn, actorId, actorName, "Admin", "Courier Job Broadcast", "RepairTicket", delivery.TicketCode,
-                $"Broadcast pickup {delivery.TicketCode} to all available Lokomove riders.", transaction);
+                $"Broadcast {(delivery.IsReturn ? "return delivery" : "pickup")} {delivery.TicketCode} to all available Lokomove riders.", transaction);
             transaction.Commit();
             return true;
         }
@@ -417,7 +585,16 @@ namespace AMRTechHub.Data
             }
 
             string route = $"{profile.VehicleType}{(string.IsNullOrWhiteSpace(profile.PlateNumber) ? "" : $" • {profile.PlateNumber}")}";
-            string riderMessage = $@"Hi {delivery.CustomerName}! This is {profile.FullName}, your Lokomove rider for {delivery.TicketCode}.
+            string riderMessage = delivery.IsReturn
+                ? $@"Hi {delivery.CustomerName}! This is {profile.FullName}, your Lokomove rider for return {delivery.TicketCode}.
+
+Your repaired {delivery.DeviceModel} is ready at AMR Tech Hub. I accepted the return delivery and I am on my way to:
+{delivery.PickupAddress}
+
+On handover, please prepare ₱{delivery.CollectionAmount:N2} ({delivery.CollectionMethod ?? "COD"}) — this covers the repair balance (if any) plus the ₱{delivery.Fee:N2} rider fee. Vehicle: {route}.
+
+You can reply here anytime. See you soon!"
+                : $@"Hi {delivery.CustomerName}! This is {profile.FullName}, your Lokomove rider for {delivery.TicketCode}.
 
 I accepted your pickup for {delivery.DeviceModel}. I am on my way to:
 {delivery.PickupAddress}
@@ -429,20 +606,25 @@ You can reply here anytime. See you soon!";
             if (delivery.CustomerUserId.HasValue)
             {
                 InsertCourierChat(conn, transaction, courierUserId, delivery.CustomerUserId.Value, riderMessage);
-                InsertNotification(conn, transaction, delivery.CustomerUserId.Value, "Lokomove rider is on the way",
-                    $"{profile.FullName} ({route}) accepted your pickup for {delivery.TicketCode} and is heading to {delivery.PickupAddress}.",
+                InsertNotification(conn, transaction, delivery.CustomerUserId.Value,
+                    delivery.IsReturn ? "Lokomove rider is returning your device" : "Lokomove rider is on the way",
+                    delivery.IsReturn
+                        ? $"{profile.FullName} ({route}) accepted the return of {delivery.TicketCode} and is heading to {delivery.PickupAddress}."
+                        : $"{profile.FullName} ({route}) accepted your pickup for {delivery.TicketCode} and is heading to {delivery.PickupAddress}.",
                     "Delivery", $"/Home/OrderDetails?ticketCode={delivery.TicketCode}");
             }
-            NotifyRole(conn, transaction, "Staff", "Lokomove rider accepted a pickup",
-                $"{profile.FullName} accepted {delivery.TicketCode} and is collecting the device from {delivery.CustomerName}.",
+            NotifyRole(conn, transaction, "Staff", delivery.IsReturn ? "Lokomove rider accepted a return" : "Lokomove rider accepted a pickup",
+                delivery.IsReturn
+                    ? $"{profile.FullName} accepted the return of {delivery.TicketCode} and is heading to {delivery.CustomerName}."
+                    : $"{profile.FullName} accepted {delivery.TicketCode} and is collecting the device from {delivery.CustomerName}.",
                 "Delivery", $"/Home/OrderDetails?ticketCode={delivery.TicketCode}");
-            NotifyRole(conn, transaction, "Admin", "Lokomove rider accepted a pickup",
+            NotifyRole(conn, transaction, "Admin", delivery.IsReturn ? "Lokomove rider accepted a return" : "Lokomove rider accepted a pickup",
                 $"{profile.FullName} accepted {delivery.TicketCode} ({delivery.CustomerName}).",
                 "Delivery", "/Home/AdminConsole?tab=couriers");
-            InsertAuditLog(conn, courierUserId, profile.FullName, "Courier", "Pickup Accepted", "RepairTicket", delivery.TicketCode,
-                $"Lokomove rider {profile.FullName} accepted pickup {delivery.TicketCode} ({delivery.PickupAddress}).", transaction);
+            InsertAuditLog(conn, courierUserId, profile.FullName, "Courier", delivery.IsReturn ? "Return Accepted" : "Pickup Accepted", "RepairTicket", delivery.TicketCode,
+                $"Lokomove rider {profile.FullName} accepted {(delivery.IsReturn ? "return delivery" : "pickup")} {delivery.TicketCode} ({delivery.PickupAddress}).", transaction);
             transaction.Commit();
-            return (true, $"Pickup {delivery.TicketCode} accepted. {delivery.CustomerName} was notified by notification and chat.");
+            return (true, $"{(delivery.IsReturn ? "Return delivery" : "Pickup")} {delivery.TicketCode} accepted. {delivery.CustomerName} was notified by notification and chat.");
         }
 
         public (bool Success, string Message) DeclineDelivery(int deliveryId, int courierUserId, string? reason)
@@ -518,26 +700,38 @@ You can reply here anytime. See you soon!";
                                                   UpdatedAt = (now() AT TIME ZONE 'Asia/Manila')
                                               WHERE TicketId = @TicketId", conn, transaction))
             {
-                note.Parameters.AddWithValue("@Note", $" [Lokomove] Rider {riderName} picked up the device from the customer.");
+                note.Parameters.AddWithValue("@Note", delivery.IsReturn
+                    ? $" [Lokomove] Rider {riderName} picked up the repaired device from AMR Tech Hub."
+                    : $" [Lokomove] Rider {riderName} picked up the device from the customer.");
                 note.Parameters.AddWithValue("@TicketId", delivery.TicketId);
                 note.ExecuteNonQuery();
             }
 
             if (delivery.CustomerUserId.HasValue)
             {
-                InsertCourierChat(conn, transaction, courierUserId, delivery.CustomerUserId.Value,
-                    $"Hi {delivery.CustomerName}, I have your {delivery.DeviceModel} with me now. I am heading straight to AMR Tech Hub. Ticket {delivery.TicketCode}.\n\n— {riderName}, Lokomove");
-                InsertNotification(conn, transaction, delivery.CustomerUserId.Value, "Device picked up by Lokomove",
-                    $"{riderName} picked up your {delivery.DeviceModel} for {delivery.TicketCode} and is on the way to AMR Tech Hub.",
+                InsertCourierChat(conn, transaction, courierUserId, delivery.CustomerUserId.Value, delivery.IsReturn
+                    ? $"Hi {delivery.CustomerName}, I have your repaired {delivery.DeviceModel} with me now and I am heading to your address. Ticket {delivery.TicketCode}. Please prepare ₱{delivery.CollectionAmount:N2} ({delivery.CollectionMethod ?? "COD"}).\n\n— {riderName}, Lokomove"
+                    : $"Hi {delivery.CustomerName}, I have your {delivery.DeviceModel} with me now. I am heading straight to AMR Tech Hub. Ticket {delivery.TicketCode}.\n\n— {riderName}, Lokomove");
+                InsertNotification(conn, transaction, delivery.CustomerUserId.Value,
+                    delivery.IsReturn ? "Your repaired device is on the way" : "Device picked up by Lokomove",
+                    delivery.IsReturn
+                        ? $"{riderName} picked up your repaired {delivery.DeviceModel} for {delivery.TicketCode} and is bringing it to you."
+                        : $"{riderName} picked up your {delivery.DeviceModel} for {delivery.TicketCode} and is on the way to AMR Tech Hub.",
                     "Delivery", $"/Home/OrderDetails?ticketCode={delivery.TicketCode}");
             }
-            NotifyRole(conn, transaction, "Staff", "Lokomove device in transit",
-                $"{riderName} picked up {delivery.TicketCode} and is delivering it to the shop.",
+            NotifyRole(conn, transaction, "Staff", delivery.IsReturn ? "Lokomove return in transit" : "Lokomove device in transit",
+                delivery.IsReturn
+                    ? $"{riderName} picked up repaired {delivery.TicketCode} from the shop and is heading to {delivery.CustomerName}."
+                    : $"{riderName} picked up {delivery.TicketCode} and is delivering it to the shop.",
                 "Delivery", $"/Home/OrderDetails?ticketCode={delivery.TicketCode}");
-            InsertAuditLog(conn, courierUserId, riderName, "Courier", "Device Picked Up", "RepairTicket", delivery.TicketCode,
-                $"Lokomove rider {riderName} picked up {delivery.TicketCode} from {delivery.PickupAddress}.", transaction);
+            InsertAuditLog(conn, courierUserId, riderName, "Courier", delivery.IsReturn ? "Return Picked Up" : "Device Picked Up", "RepairTicket", delivery.TicketCode,
+                delivery.IsReturn
+                    ? $"Lokomove rider {riderName} picked up repaired {delivery.TicketCode} from AMR Tech Hub for return to {delivery.PickupAddress}."
+                    : $"Lokomove rider {riderName} picked up {delivery.TicketCode} from {delivery.PickupAddress}.", transaction);
             transaction.Commit();
-            return (true, $"Marked as picked up. Deliver {delivery.TicketCode} to AMR Tech Hub.");
+            return (true, delivery.IsReturn
+                ? $"Marked as picked up. Deliver {delivery.TicketCode} to {delivery.PickupAddress}."
+                : $"Marked as picked up. Deliver {delivery.TicketCode} to AMR Tech Hub.");
         }
 
         public (bool Success, string Message) MarkDelivered(int deliveryId, int courierUserId)
@@ -568,6 +762,57 @@ You can reply here anytime. See you soon!";
                 rides.ExecuteNonQuery();
             }
 
+            // Return trips can collect the repair balance + rider fee (COD / e-wallet / debit) on handover.
+            if (delivery.IsReturn && !string.IsNullOrWhiteSpace(delivery.CollectionMethod) && delivery.CollectionAmount > delivery.Fee)
+            {
+                decimal estimated = 0m, cashPaid = 0m, digitalPaid = 0m;
+                string payStatus = "Unpaid";
+                using (NpgsqlCommand read = new("SELECT EstimatedTotal, CashTendered, DigitalPaid, PaymentStatus FROM RepairTickets WHERE TicketId = @TicketId FOR UPDATE", conn, transaction))
+                {
+                    read.Parameters.AddWithValue("@TicketId", delivery.TicketId);
+                    using NpgsqlDataReader r = read.ExecuteReader();
+                    if (r.Read())
+                    {
+                        estimated = r.GetDecimal(0);
+                        cashPaid = r.GetDecimal(1);
+                        digitalPaid = r.GetDecimal(2);
+                        payStatus = r.GetString(3);
+                    }
+                }
+
+                decimal remainingBefore = Math.Max(0m, estimated - cashPaid - digitalPaid);
+                decimal applied = Math.Min(delivery.CollectionAmount - delivery.Fee, remainingBefore);
+                if (applied > 0 && payStatus != "Paid" && payStatus != "Paid in Advance")
+                {
+                    bool isCash = string.Equals(delivery.CollectionMethod, "COD", StringComparison.OrdinalIgnoreCase);
+                    decimal remainingAfter = remainingBefore - applied;
+                    string nextStatus = remainingAfter > 0 ? "Incomplete Payment" : "Pending Cash Verification";
+                    string methodLabel = isCash ? "Cash" : delivery.CollectionMethod!;
+
+                    using (NpgsqlCommand pay = new(@"UPDATE RepairTickets
+                            SET CashTendered = CashTendered + @Cash,
+                                DigitalPaid = DigitalPaid + @Digital,
+                                PaymentMethod = @Method,
+                                PaymentStatus = @Status,
+                                PaymentReference = left(COALESCE(PaymentReference, '') || @Ref, 150),
+                                TechnicianNotes = left(COALESCE(TechnicianNotes, '') || @Note, 500),
+                                UpdatedAt = (now() AT TIME ZONE 'Asia/Manila')
+                            WHERE TicketId = @TicketId", conn, transaction))
+                    {
+                        pay.Parameters.AddWithValue("@Cash", isCash ? applied : 0m);
+                        pay.Parameters.AddWithValue("@Digital", isCash ? 0m : applied);
+                        pay.Parameters.AddWithValue("@Method", methodLabel);
+                        pay.Parameters.AddWithValue("@Status", nextStatus);
+                        pay.Parameters.AddWithValue("@Ref", $" | Lokomove rider collected ₱{applied:N2} via {delivery.CollectionMethod}");
+                        pay.Parameters.AddWithValue("@Note", $" [Lokomove rider collected ₱{applied:N2} via {delivery.CollectionMethod} on delivery — awaiting staff reconciliation.]");
+                        pay.Parameters.AddWithValue("@TicketId", delivery.TicketId);
+                        pay.ExecuteNonQuery();
+                    }
+                    InsertAuditLog(conn, courierUserId, "Lokomove rider", "Courier", "Return Payment Collected", "RepairTicket", delivery.TicketCode,
+                        $"Rider collected ₱{applied:N2} via {delivery.CollectionMethod} on return of {delivery.TicketCode} ({nextStatus}).", transaction);
+                }
+            }
+
             var profile = GetCourierProfileForTransaction(conn, transaction, courierUserId);
             string riderName = profile?.FullName ?? "Your Lokomove rider";
             using (NpgsqlCommand note = new(@"UPDATE RepairTickets
@@ -575,55 +820,78 @@ You can reply here anytime. See you soon!";
                                                   UpdatedAt = (now() AT TIME ZONE 'Asia/Manila')
                                               WHERE TicketId = @TicketId", conn, transaction))
             {
-                note.Parameters.AddWithValue("@Note", $" [Lokomove] Device delivered to the shop by {riderName}.");
+                note.Parameters.AddWithValue("@Note", delivery.IsReturn
+                    ? $" [Lokomove] Repaired device returned to the customer by {riderName}."
+                    : $" [Lokomove] Device delivered to the shop by {riderName}.");
                 note.Parameters.AddWithValue("@TicketId", delivery.TicketId);
                 note.ExecuteNonQuery();
             }
 
             if (delivery.CustomerUserId.HasValue)
             {
-                InsertCourierChat(conn, transaction, courierUserId, delivery.CustomerUserId.Value,
-                    $"Delivered! Your {delivery.DeviceModel} is now safe at AMR Tech Hub (ticket {delivery.TicketCode}). The technicians will begin diagnostics. Thank you for choosing Lokomove!\n\n— {riderName}");
-                InsertNotification(conn, transaction, delivery.CustomerUserId.Value, "Device delivered to AMR Tech Hub",
-                    $"{riderName} handed your {delivery.DeviceModel} to the shop for {delivery.TicketCode}. Diagnostics will start next.",
+                InsertCourierChat(conn, transaction, courierUserId, delivery.CustomerUserId.Value, delivery.IsReturn
+                    ? $"Delivered! Your repaired {delivery.DeviceModel} is back with you (ticket {delivery.TicketCode}).{(delivery.CollectsPayment ? $" I collected ₱{delivery.CollectionAmount:N2} via {delivery.CollectionMethod} on handover — staff will reconcile it." : "")} Thank you for choosing Lokomove!\n\n— {riderName}"
+                    : $"Delivered! Your {delivery.DeviceModel} is now safe at AMR Tech Hub (ticket {delivery.TicketCode}). The technicians will begin diagnostics. Thank you for choosing Lokomove!\n\n— {riderName}");
+                InsertNotification(conn, transaction, delivery.CustomerUserId.Value,
+                    delivery.IsReturn ? "Repaired device delivered to you" : "Device delivered to AMR Tech Hub",
+                    delivery.IsReturn
+                        ? $"{riderName} handed your repaired {delivery.DeviceModel} back to you for {delivery.TicketCode}. Enjoy your device!"
+                        : $"{riderName} handed your {delivery.DeviceModel} to the shop for {delivery.TicketCode}. Diagnostics will start next.",
                     "Delivery", $"/Home/OrderDetails?ticketCode={delivery.TicketCode}");
             }
-            NotifyRole(conn, transaction, "Staff", "Device arrived via Lokomove",
-                $"{riderName} delivered {delivery.TicketCode} ({delivery.DeviceModel}) to the shop. Ready for intake.",
+            NotifyRole(conn, transaction, "Staff", delivery.IsReturn ? "Repaired device returned" : "Device arrived via Lokomove",
+                delivery.IsReturn
+                    ? $"{riderName} returned {delivery.TicketCode} ({delivery.DeviceModel}) to {delivery.CustomerName}.{(delivery.CollectsPayment ? $" Collected ₱{delivery.CollectionAmount:N2} via {delivery.CollectionMethod} — verify settlement." : "")}"
+                    : $"{riderName} delivered {delivery.TicketCode} ({delivery.DeviceModel}) to the shop. Ready for intake.",
                 "Delivery", $"/Home/StaffInbox?search={delivery.TicketCode}");
             NotifyRole(conn, transaction, "Admin", "Lokomove delivery completed",
                 $"{riderName} delivered {delivery.TicketCode} for {delivery.CustomerName}. Fee ₱{delivery.Fee:N2}.",
                 "Delivery", "/Home/AdminConsole?tab=couriers");
             InsertAuditLog(conn, courierUserId, riderName, "Courier", "Delivery Completed", "RepairTicket", delivery.TicketCode,
-                $"Lokomove rider {riderName} delivered {delivery.TicketCode} to AMR Tech Hub.", transaction);
+                delivery.IsReturn
+                    ? $"Lokomove rider {riderName} returned {delivery.TicketCode} to {delivery.CustomerName} at {delivery.PickupAddress}."
+                    : $"Lokomove rider {riderName} delivered {delivery.TicketCode} to AMR Tech Hub.", transaction);
             transaction.Commit();
-            return (true, $"Delivery complete. ₱{delivery.Fee:N2} added to your Lokomove earnings.");
+            return (true, delivery.IsReturn
+                ? $"Return complete. ₱{delivery.Fee:N2} added to your Lokomove earnings.{(delivery.CollectsPayment ? $" Collected ₱{delivery.CollectionAmount:N2} via {delivery.CollectionMethod} for the shop." : "")}"
+                : $"Delivery complete. ₱{delivery.Fee:N2} added to your Lokomove earnings.");
         }
 
         public void CancelDeliveryForTicket(int ticketId, int? actorId, string actorName, string actorRole)
         {
             using NpgsqlConnection conn = new(_connectionString);
             conn.Open();
-            Delivery? delivery = ReadOneDelivery(conn, " WHERE d.TicketId = @TicketId", p => p.AddWithValue("@TicketId", ticketId));
-            if (delivery == null || !delivery.IsActive) return;
 
+            List<int> courierIds = new();
+            using (NpgsqlCommand find = new(@"SELECT DISTINCT CourierUserId FROM Deliveries
+                                             WHERE TicketId = @TicketId AND CourierUserId IS NOT NULL
+                                               AND Status IN ('Awaiting Courier', 'Assigned', 'Accepted', 'Picked Up')", conn))
+            {
+                find.Parameters.AddWithValue("@TicketId", ticketId);
+                using NpgsqlDataReader r = find.ExecuteReader();
+                while (r.Read()) courierIds.Add(r.GetInt32(0));
+            }
+
+            int cancelled;
             using (NpgsqlCommand cmd = new(@"UPDATE Deliveries
                                              SET Status = 'Cancelled', UpdatedAt = (now() AT TIME ZONE 'Asia/Manila')
                                              WHERE TicketId = @TicketId AND Status IN ('Awaiting Courier', 'Assigned', 'Accepted', 'Picked Up')", conn))
             {
                 cmd.Parameters.AddWithValue("@TicketId", ticketId);
-                cmd.ExecuteNonQuery();
+                cancelled = cmd.ExecuteNonQuery();
             }
-            if (delivery.CourierUserId.HasValue)
+            if (cancelled == 0) return;
+
+            foreach (int courierId in courierIds)
             {
                 using NpgsqlCommand notify = new("INSERT INTO Notifications (UserId, Title, Message, Category, LinkUrl) VALUES (@UserId, @Title, @Message, 'Delivery', '/Courier/Dashboard')", conn);
-                notify.Parameters.AddWithValue("@UserId", delivery.CourierUserId.Value);
-                notify.Parameters.AddWithValue("@Title", "Pickup cancelled");
-                notify.Parameters.AddWithValue("@Message", $"{delivery.TicketCode} was cancelled. Do not collect the device.");
+                notify.Parameters.AddWithValue("@UserId", courierId);
+                notify.Parameters.AddWithValue("@Title", "Lokomove job cancelled");
+                notify.Parameters.AddWithValue("@Message", "A job for this ticket was cancelled. Do not continue it.");
                 notify.ExecuteNonQuery();
             }
-            InsertAuditLog(conn, actorId, actorName, actorRole, "Pickup Cancelled", "RepairTicket", delivery.TicketCode,
-                $"Lokomove pickup cancelled for {delivery.TicketCode}.");
+            InsertAuditLog(conn, actorId, actorName, actorRole, "Lokomove Job Cancelled", "RepairTicket", $"Ticket #{ticketId}",
+                $"Cancelled the active Lokomove pickup/return deliveries for ticket #{ticketId}.");
         }
 
         public List<Delivery> GetAvailablePickups()

@@ -226,6 +226,7 @@ namespace AMRTechHub.Models
         public List<RepairTicket> Tickets { get; set; } = new();
         public RepairTicket? SelectedTicket { get; set; }
         public Delivery? Delivery { get; set; }
+        public Delivery? ReturnDelivery { get; set; }
         public string CurrentUserName { get; set; } = "Guest";
         public string CurrentUserRole { get; set; } = "Guest";
     }
@@ -238,6 +239,7 @@ namespace AMRTechHub.Models
         public RepairServiceItem? Service { get; set; }
         public OrderReview? Review { get; set; }
         public Delivery? Delivery { get; set; }
+        public Delivery? ReturnDelivery { get; set; }
         public bool IsStaffViewer { get; set; }
         public bool IsOwner { get; set; }
     }
@@ -321,6 +323,8 @@ namespace AMRTechHub.Models
         public string? PreferredPickupTime { get; set; }
         public string Status { get; set; } = "Awaiting Courier";
         public decimal Fee { get; set; }
+        public string? CollectionMethod { get; set; }
+        public decimal CollectionAmount { get; set; }
         public string? DeclineReason { get; set; }
         public DateTime? AssignedAt { get; set; }
         public DateTime? AcceptedAt { get; set; }
@@ -334,10 +338,26 @@ namespace AMRTechHub.Models
         public string DeviceModel { get; set; } = string.Empty;
         public string ServiceCategory { get; set; } = string.Empty;
         public bool IsPickup => string.Equals(Mode, "Pickup", StringComparison.OrdinalIgnoreCase);
+        public bool IsReturn => string.Equals(Mode, "Return", StringComparison.OrdinalIgnoreCase);
         public bool IsActive => Status is "Pending Approval" or "Awaiting Courier" or "Assigned" or "Accepted" or "Picked Up";
         public bool IsUnassigned => Status == "Awaiting Courier";
         public bool IsPendingApproval => Status == "Pending Approval";
-        public string StatusLabel => Status switch
+        public string ModeLabel => IsReturn ? "Return delivery" : "Home pickup";
+        public decimal RepairAmountCollected => Math.Max(0m, CollectionAmount - Fee);
+        public bool CollectsPayment => CollectionAmount > 0;
+        public string CollectionLabel => string.IsNullOrWhiteSpace(CollectionMethod)
+            ? "Payment method not chosen"
+            : $"{CollectionMethod} — collect ₱{CollectionAmount:N2}";
+        public string StatusLabel => IsReturn ? Status switch
+        {
+            "Awaiting Courier" => "Waiting for a return rider",
+            "Assigned" => "Rider assigned — awaiting response",
+            "Accepted" => "Rider heading to the shop",
+            "Picked Up" => "Device with the rider — on the way to you",
+            "Delivered" => "Delivered back to the customer",
+            "Cancelled" => "Return delivery cancelled",
+            _ => Status
+        } : Status switch
         {
             "Pending Approval" => "Waiting for admin approval",
             "Awaiting Courier" => "Waiting for a rider",

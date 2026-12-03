@@ -140,7 +140,7 @@ Follow the repair and view your order details here:
 We will message you again once your device is ready for pickup.";
         }
 
-        private static string BuildCompletedChatMessage(RepairTicket ticket)
+        private static string BuildCompletedChatMessage(RepairTicket ticket, Delivery? returnDelivery = null)
         {
             string paymentLine = ticket.PaymentStatus switch
             {
@@ -150,12 +150,17 @@ We will message you again once your device is ready for pickup.";
                 "Incomplete Payment" => $"Amount already paid: ₱{ticket.TotalPaid:N2}. Remaining balance: ₱{ticket.RemainingBalance:N2} — you can settle it online in Live Tracker.",
                 _ => $"Amount due at the counter: ₱{ticket.RemainingBalance:N2} — you can also pay online in Live Tracker."
             };
+            string returnLine = returnDelivery == null
+                ? string.Empty
+                : $@"
+
+Lokomove return: a rider will collect your repaired device from AMR Tech Hub and bring it to {returnDelivery.PickupAddress}. Please prepare ₱{returnDelivery.CollectionAmount:N2} via {returnDelivery.CollectionMethod} on handover (₱{returnDelivery.Fee:N2} rider fee included). You can change the payment method in your order details.";
             return $@"Great news, {ticket.CustomerName}! Your repair is complete and your {ticket.DeviceModel} is ready for pickup at AMR Tech Hub.
 
 Ticket: {ticket.TicketCode}
 Service: {ticket.ServiceCategory}
 Total repair bill: ₱{ticket.EstimatedTotal:N2}
-{paymentLine}
+{paymentLine}{returnLine}
 
 Please bring your tracking code and a valid ID when claiming the device. View your order details here:
 /Home/OrderDetails?ticketCode={ticket.TicketCode}";
@@ -1001,7 +1006,8 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             {
                 Tickets = tickets,
                 SelectedTicket = selected,
-                Delivery = selected == null ? null : _db.GetDeliveryForTicket(selected.TicketId),
+                Delivery = selected == null ? null : _db.GetDeliveryForTicket(selected.TicketId, "Pickup"),
+                ReturnDelivery = selected == null ? null : _db.GetDeliveryForTicket(selected.TicketId, "Return"),
                 CurrentUserName = HttpContext.Session.GetString("UserName") ?? "Guest Customer",
                 CurrentUserRole = role
             };
@@ -1060,10 +1066,11 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
 
             if (role == "Courier")
             {
-                var assignedDelivery = _db.GetDeliveryForTicket(ticket.TicketId);
-                if (assignedDelivery?.CourierUserId != userId)
+                var pickupLeg = _db.GetDeliveryForTicket(ticket.TicketId, "Pickup");
+                var returnLeg = _db.GetDeliveryForTicket(ticket.TicketId, "Return");
+                if (pickupLeg?.CourierUserId != userId && returnLeg?.CourierUserId != userId)
                 {
-                    TempData["Error"] = "Permission denied: this pickup is not assigned to you.";
+                    TempData["Error"] = "Permission denied: this delivery is not assigned to you.";
                     return RedirectToAction("Dashboard", "Courier");
                 }
             }
@@ -1089,7 +1096,8 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 Service = _db.GetAllServices(activeOnly: false)
                     .FirstOrDefault(s => string.Equals(s.ServiceName, ticket.ServiceCategory, StringComparison.OrdinalIgnoreCase)),
                 Review = _db.GetOrderReview(ticket.TicketCode),
-                Delivery = _db.GetDeliveryForTicket(ticket.TicketId),
+                Delivery = _db.GetDeliveryForTicket(ticket.TicketId, "Pickup"),
+                ReturnDelivery = _db.GetDeliveryForTicket(ticket.TicketId, "Return"),
                 IsStaffViewer = isStaff,
                 IsOwner = isOwner
             };
@@ -1528,12 +1536,32 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                     // Completion notice — sent once, the first time the bench marks the repair Completed.
                     bool becameCompleted = string.Equals(status, "Completed", StringComparison.OrdinalIgnoreCase)
                         && !string.Equals(priorTicket?.Status, "Completed", StringComparison.OrdinalIgnoreCase);
+                    Delivery? returnLeg = null;
+                    bool returnRequested = false;
+                    if (becameCompleted && !updatedTicket.IsWalkIn)
+                    {
+                        var returnResult = _db.CreateReturnDelivery(updatedTicket);
+                        returnLeg = returnResult.Delivery;
+                        returnRequested = returnLeg != null;
+                    }
                     if (becameCompleted && updatedTicket.UserId.HasValue)
-                        await SendAutoChatAsync(updatedTicket.UserId.Value, BuildCompletedChatMessage(updatedTicket), staffId);
+                        await SendAutoChatAsync(updatedTicket.UserId.Value, BuildCompletedChatMessage(updatedTicket, returnLeg), staffId);
+
+                    string returnNote = becameCompleted && !updatedTicket.IsWalkIn
+                        ? (returnRequested
+                            ? $" A Lokomove rider will bring it back to the customer (₱{returnLeg!.CollectionAmount:N2} via {returnLeg.CollectionMethod})."
+                            : " No return address on file — the customer can book a return rider from their order details.")
+                        : string.Empty;
+                    TempData["Success"] = sentQuote
+                        ? $"Ticket updated to '{status}' and mid-repair quote request sent to customer!"
+                        : $"Ticket updated to '{status}'.{returnNote}";
                 }
-                TempData["Success"] = sentQuote
-                    ? $"Ticket updated to '{status}' and mid-repair quote request sent to customer!"
-                    : $"Ticket updated to '{status}'.";
+                else
+                {
+                    TempData["Success"] = sentQuote
+                        ? $"Ticket updated to '{status}' and mid-repair quote request sent to customer!"
+                        : $"Ticket updated to '{status}'.";
+                }
             }
             catch (Exception ex)
             {
@@ -1544,24 +1572,80 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
-        public IActionResult DeleteTicket(int ticketId)
+        public IActionResult BookReturnDelivery(string ticketCode, string deliveryAddress, string? deliveryContact, string? paymentMethod)
         {
-            if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
-                return RedirectToAction("Login");
+            string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
+            var ticket = _db.GetTicketByCode(ticketCode?.Trim() ?? string.Empty);
+            if (ticket == null)
+            {
+                TempData["Error"] = "Repair ticket not found.";
+                return RedirectToAction("LiveTracker");
+            }
+
+            if (!IsStaffOrAdmin(role))
+            {
+                int? userId = HttpContext.Session.GetInt32("UserId");
+                string userEmail = HttpContext.Session.GetString("UserEmail") ?? string.Empty;
+                bool isOwner = role == "Customer" && userId.HasValue &&
+                    (ticket.UserId == userId || (!string.IsNullOrEmpty(userEmail) &&
+                        string.Equals(ticket.CustomerContact, userEmail, StringComparison.OrdinalIgnoreCase)));
+                if (!isOwner)
+                {
+                    TempData["Error"] = "Permission denied: this order belongs to another customer account.";
+                    return RedirectToAction("LiveTracker");
+                }
+            }
 
             try
             {
-                int? staffId = HttpContext.Session.GetInt32("UserId");
-                string staffName = HttpContext.Session.GetString("UserName") ?? "Staff";
-                string actorRole = HttpContext.Session.GetString("UserRole") ?? "Staff";
-                _db.CancelOrDeleteTicket(ticketId, permanentDelete: true, staffId, staffName, actorRole);
-                TempData["Success"] = "Ticket permanently deleted from database.";
+                string contact = string.IsNullOrWhiteSpace(deliveryContact) ? ticket.CustomerContact : deliveryContact.Trim();
+                var result = _db.CreateReturnDelivery(ticket, deliveryAddress ?? string.Empty, contact, paymentMethod);
+                TempData[result.Delivery != null ? "Success" : "Error"] = result.Message;
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Error deleting ticket: " + ex.Message;
+                TempData["Error"] = "Return delivery error: " + ex.Message;
             }
-            return RedirectToAction("StaffInbox");
+            return RedirectToAction("OrderDetails", new { ticketCode = ticket.TicketCode });
+        }
+
+        [HttpPost]
+        public IActionResult SetReturnPayment(int deliveryId, string ticketCode, string paymentMethod)
+        {
+            string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
+            var ticket = _db.GetTicketByCode(ticketCode?.Trim() ?? string.Empty);
+            if (ticket == null)
+            {
+                TempData["Error"] = "Repair ticket not found.";
+                return RedirectToAction("LiveTracker");
+            }
+
+            if (!IsStaffOrAdmin(role))
+            {
+                int? userId = HttpContext.Session.GetInt32("UserId");
+                string userEmail = HttpContext.Session.GetString("UserEmail") ?? string.Empty;
+                bool isOwner = role == "Customer" && userId.HasValue &&
+                    (ticket.UserId == userId || (!string.IsNullOrEmpty(userEmail) &&
+                        string.Equals(ticket.CustomerContact, userEmail, StringComparison.OrdinalIgnoreCase)));
+                if (!isOwner)
+                {
+                    TempData["Error"] = "Permission denied: this order belongs to another customer account.";
+                    return RedirectToAction("LiveTracker");
+                }
+            }
+
+            try
+            {
+                int actorId = HttpContext.Session.GetInt32("UserId") ?? 0;
+                string actorName = HttpContext.Session.GetString("UserName") ?? "Customer";
+                var result = _db.SetReturnCollectionMethod(deliveryId, paymentMethod, actorId, actorName);
+                TempData[result.Success ? "Success" : "Error"] = result.Message;
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Return delivery error: " + ex.Message;
+            }
+            return RedirectToAction("OrderDetails", new { ticketCode = ticket.TicketCode });
         }
 
         [HttpPost]
