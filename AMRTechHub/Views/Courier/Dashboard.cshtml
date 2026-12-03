@@ -220,7 +220,17 @@
                                 <div class="text-micro text-muted mt-1"><i class="bi bi-telephone me-1"></i>@job.PickupContact • <i class="bi bi-phone me-1"></i>@job.DeviceModel</div>
 
                                 <div class="d-flex flex-wrap gap-2 mt-3">
-                                    @if (job.Status == "Accepted" || job.Status == "Assigned")
+                                    @if (job.Status == "Assigned")
+                                    {
+                                        <form asp-action="Accept" method="post">
+                                            <input type="hidden" name="deliveryId" value="@job.DeliveryId" />
+                                            <button type="submit" class="loko-btn loko-btn-accept"><i class="bi bi-check2-circle"></i> Accept pickup</button>
+                                        </form>
+                                        <button class="loko-btn loko-btn-ghost" type="button" data-bs-toggle="collapse" data-bs-target="#decline-active-@job.DeliveryId">
+                                            <i class="bi bi-x-circle"></i> Decline
+                                        </button>
+                                    }
+                                    else if (job.Status == "Accepted")
                                     {
                                         <form asp-action="PickedUp" method="post">
                                             <input type="hidden" name="deliveryId" value="@job.DeliveryId" />
@@ -239,6 +249,18 @@
                                         <a asp-controller="Home" asp-action="Chat" asp-route-userId="@job.CustomerUserId" class="loko-btn loko-btn-ghost"><i class="bi bi-chat-dots"></i> Open chat</a>
                                     }
                                 </div>
+
+                                @if (job.Status == "Assigned")
+                                {
+                                    <div class="collapse mt-2" id="decline-active-@job.DeliveryId">
+                                        <form asp-action="Decline" method="post" class="d-flex flex-column flex-sm-row gap-2">
+                                            <input type="hidden" name="deliveryId" value="@job.DeliveryId" />
+                                            <input type="text" name="reason" class="form-control form-control-sm" maxlength="160"
+                                                   placeholder="Reason (e.g., too far, bike issue) — optional" />
+                                            <button type="submit" class="loko-btn loko-btn-danger text-nowrap"><i class="bi bi-send"></i> Send decline</button>
+                                        </form>
+                                    </div>
+                                }
 
                                 @if (job.CustomerUserId.HasValue)
                                 {
