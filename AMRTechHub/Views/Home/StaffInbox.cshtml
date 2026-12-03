@@ -18,6 +18,15 @@
     int StatusCount(string status) => channelScoped.Count(t =>
         t.Status == status && (Model.DeviceTypeFilter == "All" || t.DeviceType == Model.DeviceTypeFilter));
     int ScopedCount() => channelScoped.Count(t => Model.DeviceTypeFilter == "All" || t.DeviceType == Model.DeviceTypeFilter);
+    string PaymentBadgeClass(string status) => status switch
+    {
+        "Paid" => "bg-success",
+        "Paid in Advance" => "bg-info-subtle text-info-emphasis border border-info-subtle",
+        "Pending Cash Verification" => "bg-warning text-dark",
+        "Incomplete Payment" => "bg-danger-subtle text-danger-emphasis border border-danger-subtle",
+        "Unpaid" => "bg-secondary",
+        _ => "bg-light text-dark border"
+    };
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
@@ -91,6 +100,16 @@
     <li class="nav-item">
         <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#walkInPane" type="button">
             <i class="bi bi-person-walking me-1"></i> Walk-In Intake
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#completedPane" type="button">
+            <i class="bi bi-patch-check me-1"></i> Completed Devices (@Model.CompletedTickets.Count)
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#cancelledPane" type="button">
+            <i class="bi bi-x-octagon me-1"></i> Cancelled Bookings (@Model.CancelledTickets.Count)
         </button>
     </li>
     <li class="nav-item">
@@ -826,9 +845,185 @@
         </div>
     </div>
 
+    <div class="tab-pane fade" id="completedPane">
+        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                <div>
+                    <h5 class="fw-bold mb-1"><i class="bi bi-patch-check-fill me-2 text-success"></i>Completed Devices</h5>
+                    <p class="text-muted small mb-0">Every repair marked Completed, newest first. Verify payment and release the device at the counter.</p>
+                </div>
+                <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle fs-6">@Model.CompletedTickets.Count completed</span>
+            </div>
+            <div class="row g-2 mb-3">
+                <div class="col-md-5">
+                    <input type="text" class="form-control form-control-sm" placeholder="Filter by ticket, device, or customer..."
+                           oninput="filterWorkspaceRows(this, 'completedTableBody')" aria-label="Filter completed devices" />
+                </div>
+            </div>
+            @if (Model.CompletedTickets.Count == 0)
+            {
+                <div class="alert alert-light border rounded-3 small mb-0">
+                    <i class="bi bi-info-circle me-1"></i> No completed devices yet. They appear here as soon as a repair is marked Completed.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table align-middle small mb-0">
+                        <thead class="text-muted">
+                            <tr>
+                                <th>Ticket</th>
+                                <th>Device &amp; service</th>
+                                <th>Customer</th>
+                                <th>Completed</th>
+                                <th>Payment</th>
+                                <th class="text-end">Amount</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="completedTableBody">
+                            @foreach (var t in Model.CompletedTickets)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="fw-bold">@t.TicketCode</div>
+                                        <span class="badge rounded-pill @(t.IsWalkIn ? "bg-warning-subtle text-warning-emphasis border border-warning-subtle" : "bg-primary-subtle text-primary-emphasis border border-primary-subtle")">
+                                            <i class="bi @(t.IsWalkIn ? "bi-person-walking" : "bi-globe2") me-1"></i>@(t.IsWalkIn ? "Walk-in" : "Online")
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="fw-semibold">@t.DeviceModel</div>
+                                        <div class="text-muted">@t.ServiceCategory</div>
+                                    </td>
+                                    <td>
+                                        <div class="fw-semibold">@t.CustomerName</div>
+                                        <div class="text-muted">@t.CustomerContact</div>
+                                    </td>
+                                    <td class="text-nowrap">
+                                        @t.UpdatedAt.ToString("MMM dd, yyyy")
+                                        <div class="text-muted" style="font-size:0.72rem;">@t.UpdatedAt.ToString("hh:mm tt")</div>
+                                    </td>
+                                    <td>
+                                        <span class="badge @PaymentBadgeClass(t.PaymentStatus)">@t.PaymentStatus</span>
+                                    </td>
+                                    <td class="text-end text-nowrap">
+                                        <div class="fw-bold">₱@t.EstimatedTotal.ToString("N2")</div>
+                                        <div class="text-muted" style="font-size:0.72rem;">
+                                            Paid ₱@t.TotalPaid.ToString("N2")
+                                            @if (t.RemainingBalance > 0)
+                                            {
+                                                <span class="text-danger">• Due ₱@t.RemainingBalance.ToString("N2")</span>
+                                            }
+                                        </div>
+                                    </td>
+                                    <td class="text-end text-nowrap">
+                                        <a asp-action="OrderDetails" asp-route-ticketCode="@t.TicketCode" target="_blank"
+                                           class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0">Receipt</a>
+                                        <a asp-action="JobOrder" asp-route-ticketCode="@t.TicketCode" target="_blank"
+                                           class="btn btn-sm btn-outline-dark rounded-pill px-2 py-0">Job order</a>
+                                        @if (t.IsWalkIn)
+                                        {
+                                            <form asp-action="NotifyWalkInPickup" method="post" class="d-inline">
+                                                <input type="hidden" name="ticketId" value="@t.TicketId" />
+                                                <button type="submit" class="btn btn-sm btn-outline-success rounded-pill px-2 py-0"
+                                                        onclick="return confirm('Send pickup notice to @t.CustomerContact?');">Notify</button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="tab-pane fade" id="cancelledPane">
+        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                <div>
+                    <h5 class="fw-bold mb-1"><i class="bi bi-x-octagon-fill me-2 text-danger"></i>Cancelled Bookings</h5>
+                    <p class="text-muted small mb-0">All cancelled bookings with the recorded reason, newest first.</p>
+                </div>
+                <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle fs-6">@Model.CancelledTickets.Count cancelled</span>
+            </div>
+            <div class="row g-2 mb-3">
+                <div class="col-md-5">
+                    <input type="text" class="form-control form-control-sm" placeholder="Filter by ticket, device, customer, or reason..."
+                           oninput="filterWorkspaceRows(this, 'cancelledTableBody')" aria-label="Filter cancelled bookings" />
+                </div>
+            </div>
+            @if (Model.CancelledTickets.Count == 0)
+            {
+                <div class="alert alert-light border rounded-3 small mb-0">
+                    <i class="bi bi-info-circle me-1"></i> No cancelled bookings recorded.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table align-middle small mb-0">
+                        <thead class="text-muted">
+                            <tr>
+                                <th>Ticket</th>
+                                <th>Device &amp; service</th>
+                                <th>Customer</th>
+                                <th>Cancelled</th>
+                                <th>Reason</th>
+                                <th class="text-end">Amount</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cancelledTableBody">
+                            @foreach (var t in Model.CancelledTickets)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="fw-bold">@t.TicketCode</div>
+                                        <span class="badge rounded-pill @(t.IsWalkIn ? "bg-warning-subtle text-warning-emphasis border border-warning-subtle" : "bg-primary-subtle text-primary-emphasis border border-primary-subtle")">
+                                            <i class="bi @(t.IsWalkIn ? "bi-person-walking" : "bi-globe2") me-1"></i>@(t.IsWalkIn ? "Walk-in" : "Online")
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="fw-semibold">@t.DeviceModel</div>
+                                        <div class="text-muted">@t.ServiceCategory</div>
+                                    </td>
+                                    <td>
+                                        <div class="fw-semibold">@t.CustomerName</div>
+                                        <div class="text-muted">@t.CustomerContact</div>
+                                    </td>
+                                    <td class="text-nowrap">
+                                        @t.UpdatedAt.ToString("MMM dd, yyyy")
+                                        <div class="text-muted" style="font-size:0.72rem;">@t.UpdatedAt.ToString("hh:mm tt")</div>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">@(string.IsNullOrWhiteSpace(t.CancellationReason) ? "No reason provided" : t.CancellationReason)</span>
+                                    </td>
+                                    <td class="text-end text-nowrap fw-semibold">₱@t.EstimatedTotal.ToString("N2")</td>
+                                    <td class="text-end text-nowrap">
+                                        <a asp-action="OrderDetails" asp-route-ticketCode="@t.TicketCode" target="_blank"
+                                           class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0">Receipt</a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
 </div>
 @section Scripts {
 <script>
+    function filterWorkspaceRows(input, tbodyId) {
+        const q = input.value.trim().toLowerCase();
+        document.querySelectorAll('#' + tbodyId + ' tr').forEach(function (row) {
+            row.classList.toggle('d-none', q.length > 0 && !row.textContent.toLowerCase().includes(q));
+        });
+    }
+
     const walkInDevices = @Html.Raw(walkInDevicesJson);
     const walkInServices = @Html.Raw(walkInServicesJson);
 
@@ -1087,7 +1282,7 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         const initialStaffTab = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(ViewData["InitialStaffTab"]?.ToString() ?? "tickets"));
-        const tabTargets = { tickets: '#ticketsPane', intake: '#intakePane', walkin: '#walkInPane', catalog: '#catalogPane' };
+        const tabTargets = { tickets: '#ticketsPane', intake: '#intakePane', walkin: '#walkInPane', catalog: '#catalogPane', completed: '#completedPane', cancelled: '#cancelledPane' };
         const target = tabTargets[initialStaffTab];
         if (target) {
             const tabButton = document.querySelector('[data-bs-target="' + target + '"]');

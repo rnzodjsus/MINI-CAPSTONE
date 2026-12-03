@@ -1362,6 +1362,8 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 {
                     Tickets = paged.Items,
                     AllTickets = allTickets,
+                    CompletedTickets = allTickets.Where(t => t.Status == "Completed").OrderByDescending(t => t.UpdatedAt).ToList(),
+                    CancelledTickets = allTickets.Where(t => t.Status == "Cancelled").OrderByDescending(t => t.UpdatedAt).ToList(),
                     Page = currentPage,
                     PageSize = pageSize,
                     FilteredTotal = paged.Total,
