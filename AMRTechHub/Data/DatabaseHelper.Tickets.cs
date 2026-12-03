@@ -285,7 +285,8 @@ namespace AMRTechHub.Data
         }
 
         public void SubmitTicketPayment(string ticketCode, string paymentMethod, string paymentReference, decimal cashAmount = 0m,
-            decimal digitalAmount = 0m, int? actorUserId = null, string actorName = "Customer", bool allowBeforeCompletion = false)
+            decimal digitalAmount = 0m, int? actorUserId = null, string actorName = "Customer", bool allowBeforeCompletion = false,
+            string actorRole = "Customer")
         {
             string method = paymentMethod.Trim();
             if (method != "Cash" && method != "E-Wallet" && method != "Bank Transfer" && method != "Debit Card")
@@ -336,11 +337,16 @@ namespace AMRTechHub.Data
                 decimal change = Math.Max(0m, cashAmount - appliedCash);
                 recordedCash += appliedCash;
                 decimal remainingAfter = Math.Max(0m, ticket.EstimatedTotal - recordedCash - recordedDigital);
-                status = remainingAfter > 0 ? "Incomplete Payment" : "Pending Cash Verification";
+                // Counter cash entered by staff is final; customer-declared cash still needs staff verification.
+                status = remainingAfter > 0
+                    ? "Incomplete Payment"
+                    : (actorRole == "Customer" ? "Pending Cash Verification" : "Paid");
                 reference = $"Cash ₱{appliedCash:N2}";
                 noteAppend = remainingAfter > 0
                     ? $" [Cash payment ₱{appliedCash:N2} recorded. Total paid ₱{recordedCash + recordedDigital:N2}; remaining ₱{remainingAfter:N2}.]"
-                    : $" [Cash settlement ₱{appliedCash:N2} recorded{(change > 0 ? $"; change ₱{change:N2}" : "")}. Full balance covered; awaiting staff verification.]";
+                    : actorRole == "Customer"
+                        ? $" [Cash settlement ₱{appliedCash:N2} recorded{(change > 0 ? $"; change ₱{change:N2}" : "")}. Full balance covered; awaiting staff verification.]"
+                        : $" [Cash settlement ₱{appliedCash:N2} verified by staff at the counter{(change > 0 ? $"; change ₱{change:N2}" : "")}.]";
             }
             else
             {
@@ -396,22 +402,35 @@ namespace AMRTechHub.Data
 
             decimal totalPaid = recordedCash + recordedDigital;
             decimal remaining = Math.Max(0m, ticket.EstimatedTotal - totalPaid);
-            InsertAuditLog(conn, actorUserId, actorName, "Customer", "Payment Submitted", "RepairTicket", ticket.TicketCode,
-                $"Submitted ₱{amountSubmitted:N2} via {method} for {ticket.TicketCode} ({status}). Total paid ₱{totalPaid:N2}; remaining ₱{remaining:N2}.", transaction);
-            if (ticket.UserId.HasValue)
+            InsertAuditLog(conn, actorUserId, actorName, actorRole, "Payment Recorded", "RepairTicket", ticket.TicketCode,
+                $"{(actorRole == "Customer" ? "Submitted" : "Recorded")} ₱{amountSubmitted:N2} via {method} for {ticket.TicketCode} ({status}). Total paid ₱{totalPaid:N2}; remaining ₱{remaining:N2}.", transaction);
+
+            if (actorRole == "Customer")
+            {
+                if (ticket.UserId.HasValue)
+                {
+                    InsertNotification(conn, transaction, ticket.UserId.Value,
+                        remaining > 0
+                            ? "Part-payment saved"
+                            : status == "Paid" ? "Payment completed"
+                            : status == "Paid in Advance" ? "Paid in advance — awaiting pickup"
+                            : "Payment awaiting verification",
+                        $"{ticket.TicketCode}: ₱{amountSubmitted:N2} via {method} saved. Total paid ₱{totalPaid:N2}; remaining ₱{remaining:N2}.",
+                        "Payment", $"/Home/LiveTracker?ticketCode={ticket.TicketCode}");
+                }
+                NotifyRole(conn, transaction, "Staff", remaining > 0 ? "Part-payment recorded" : "Customer payment recorded",
+                    $"{ticket.TicketCode}: {ticket.CustomerName} paid ₱{amountSubmitted:N2} via {method}. Total paid ₱{totalPaid:N2}; remaining ₱{remaining:N2} ({status}).",
+                    "Payment", $"/Home/StaffInbox?search={ticket.TicketCode}");
+            }
+            else if (ticket.UserId.HasValue)
             {
                 InsertNotification(conn, transaction, ticket.UserId.Value,
-                    remaining > 0
-                        ? "Part-payment saved"
-                        : status == "Paid" ? "Payment completed"
-                        : status == "Paid in Advance" ? "Paid in advance — awaiting pickup"
-                        : "Payment awaiting verification",
-                    $"{ticket.TicketCode}: ₱{amountSubmitted:N2} via {method} saved. Total paid ₱{totalPaid:N2}; remaining ₱{remaining:N2}.",
+                    remaining > 0 ? "Part-payment recorded by staff"
+                        : status == "Paid" ? "Payment recorded — settled"
+                        : "Advance payment recorded by staff",
+                    $"{ticket.TicketCode}: {actorName} recorded ₱{amountSubmitted:N2} via {method}. Total paid ₱{totalPaid:N2}; remaining ₱{remaining:N2}.",
                     "Payment", $"/Home/LiveTracker?ticketCode={ticket.TicketCode}");
             }
-            NotifyRole(conn, transaction, "Staff", remaining > 0 ? "Part-payment recorded" : "Customer payment recorded",
-                $"{ticket.TicketCode}: {ticket.CustomerName} paid ₱{amountSubmitted:N2} via {method}. Total paid ₱{totalPaid:N2}; remaining ₱{remaining:N2} ({status}).",
-                "Payment", $"/Home/StaffInbox?search={ticket.TicketCode}");
             transaction.Commit();
         }
 

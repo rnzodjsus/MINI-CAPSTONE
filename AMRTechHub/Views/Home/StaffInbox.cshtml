@@ -308,7 +308,7 @@
                                 else if (t.Status == "Completed")
                                 {
                                     <span class="small text-muted">
-                                        <i class="bi bi-hourglass-split me-1"></i> Awaiting customer payment in Live Tracker
+                                        <i class="bi bi-hourglass-split me-1"></i> Awaiting payment at the counter — use Record payment below once settled
                                     </span>
                                 }
                                 @if (t.IsWalkIn && (t.Status == "Ready for Pickup" || t.Status == "Completed"))
@@ -344,6 +344,52 @@
                                     </button>
                                 </form>
                             </div>
+
+                            @{
+                                bool canRecordPayment = t.Status != "Cancelled"
+                                    && t.PaymentStatus != "Paid"
+                                    && t.PaymentStatus != "Paid in Advance"
+                                    && t.RemainingBalance > 0;
+                            }
+                            @if (canRecordPayment)
+                            {
+                                <details class="mt-2">
+                                    <summary class="btn btn-sm btn-outline-success fw-semibold rounded-pill px-3" style="list-style:none;">
+                                        <i class="bi bi-cash-coin me-1"></i> Record payment
+                                    </summary>
+                                    <form asp-action="RecordPayment" method="post" class="row g-2 align-items-end mt-1 p-3 rounded-4 bg-light border">
+                                        <input type="hidden" name="ticketId" value="@t.TicketId" />
+                                        <input type="hidden" name="returnTo" value="staff" />
+                                        <div class="col-sm-3">
+                                            <label class="form-label small fw-semibold mb-1">Method</label>
+                                            <select name="paymentMethod" class="form-select form-select-sm">
+                                                <option value="Cash">Cash at counter</option>
+                                                <option value="E-Wallet">GCash / Maya</option>
+                                                <option value="Bank Transfer">Bank transfer</option>
+                                                <option value="Debit Card">Debit card</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-sm-3">
+                                            <label class="form-label small fw-semibold mb-1">Amount (₱)</label>
+                                            <input type="number" step="0.01" min="0.01" name="amount" class="form-control form-control-sm fw-bold" required
+                                                   value="@t.RemainingBalance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" />
+                                        </div>
+                                        <div class="col-sm-4">
+                                            <label class="form-label small fw-semibold mb-1">Reference</label>
+                                            <input type="text" name="paymentReference" maxlength="20" class="form-control form-control-sm"
+                                                   placeholder="GCash digits / bank ref / card slip" />
+                                        </div>
+                                        <div class="col-sm-2 d-grid">
+                                            <button type="submit" class="btn btn-sm text-white fw-bold" style="background-color:#0F5C54;">Save</button>
+                                        </div>
+                                        <div class="col-12">
+                                            <div class="text-muted" style="font-size:0.72rem;">
+                                                Amount defaults to the remaining ₱@t.RemainingBalance.ToString("N2"). Cash is settled immediately; e-wallet, bank, and card need a reference.
+                                            </div>
+                                        </div>
+                                    </form>
+                                </details>
+                            }
                         </div>
                     </div>
                 </div>

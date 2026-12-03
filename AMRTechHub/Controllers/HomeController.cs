@@ -69,15 +69,6 @@ namespace AMRTechHub.Controllers
             return null;
         }
 
-        // Checkout posts a display label such as "BDO Transfer Ref #BDO-88213457";
-        // validation and duplicate checks need only the part after the last '#'.
-        private static string ExtractReferenceAfterHash(string? text)
-        {
-            string raw = (text ?? string.Empty).Trim();
-            int hash = raw.LastIndexOf('#');
-            return hash >= 0 ? raw[(hash + 1)..].Trim() : raw;
-        }
-
         private static string PhoneBrandScope(string? brand)
         {
             string b = (brand ?? string.Empty).ToLowerInvariant();
@@ -1184,269 +1175,83 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
-        public async Task<IActionResult> SubmitPayment(string ticketCode, string paymentMethod, string? paymentReference, decimal? cashAmount, decimal? digitalAmount, string? ewalletRefDigits, string? cardholderName, string? cardNumber, string? cardExpiry, string? cardCvv)
+        public async Task<IActionResult> RecordPayment(int ticketId, string paymentMethod, decimal amount, string? paymentReference, string returnTo = "staff")
         {
             string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
-            if (IsStaffOrAdmin(role))
+            if (!IsStaffOrAdmin(role))
             {
-                TempData["Error"] = "Checkout payment submission belongs on the customer side. Manage order settlement in Staff Workspace.";
-                return RedirectToAction("StaffInbox", new { search = ticketCode });
+                TempData["Error"] = "Only staff or an administrator can record payments.";
+                return RedirectToAction("Login");
             }
 
-            if (string.IsNullOrWhiteSpace(ticketCode) || string.IsNullOrWhiteSpace(paymentMethod))
-            {
-                TempData["Error"] = "Please select a valid payment method.";
-                return RedirectToAction("LiveTracker", new { ticketCode });
-            }
+            var ticket = _db.GetTicketById(ticketId);
+            string? redirectCode = ticket?.TicketCode;
 
             try
             {
-                var ticket = _db.GetTicketByCode(ticketCode);
-                if (ticket == null || ticket.Status != "Completed")
-                {
-                    TempData["Error"] = "Payment is only available once the technician marks the repair as Completed.";
-                    return RedirectToAction("LiveTracker", new { ticketCode });
-                }
+                if (ticket == null) throw new InvalidOperationException("Repair ticket not found.");
+                if (ticket.Status == "Cancelled") throw new InvalidOperationException("This booking was cancelled; payment can no longer be recorded.");
+                if (ticket.PaymentStatus == "Paid") throw new InvalidOperationException("This ticket is already fully paid.");
+                if (ticket.PaymentStatus == "Paid in Advance") throw new InvalidOperationException("This ticket is already fully paid in advance.");
+                if (ticket.RemainingBalance <= 0) throw new InvalidOperationException("This ticket has no remaining balance to collect.");
 
-                int? actorId = HttpContext.Session.GetInt32("UserId");
-                string actorEmail = HttpContext.Session.GetString("UserEmail") ?? string.Empty;
-                if (role == "Customer" && ticket.UserId.HasValue && ticket.UserId.Value != (actorId ?? 0))
-                {
-                    TempData["Error"] = "Permission denied: Only the customer who owns this repair ticket can submit payment.";
-                    return RedirectToAction("LiveTracker", new { ticketCode });
-                }
-                if (role == "Customer" && !ticket.UserId.HasValue &&
-                    !string.Equals(ticket.CustomerContact, actorEmail, StringComparison.OrdinalIgnoreCase))
-                {
-                    TempData["Error"] = "Permission denied: This ticket is not linked to your signed-in customer account.";
-                    return RedirectToAction("LiveTracker", new { ticketCode });
-                }
+                string method = (paymentMethod ?? string.Empty).Trim();
+                if (method != "Cash" && method != "E-Wallet" && method != "Bank Transfer" && method != "Debit Card")
+                    throw new InvalidOperationException("Choose Cash, GCash/Maya, Bank transfer, or Debit card.");
+                if (amount <= 0)
+                    throw new InvalidOperationException("Enter the amount received (greater than ₱0.00).");
 
-                if (ticket.PaymentStatus == "Paid")
+                decimal cash = 0m, digital = 0m;
+                string reference = "Counter";
+                if (method == "Cash")
                 {
-                    TempData["Error"] = $"Ticket {ticketCode} is already marked as Paid.";
-                    return RedirectToAction("LiveTracker", new { ticketCode });
+                    cash = amount;
                 }
-                if (ticket.PaymentStatus == "Paid in Advance")
+                else
                 {
-                    TempData["Error"] = $"Ticket {ticketCode} was already fully paid in advance. Staff will verify the settlement at pickup.";
-                    return RedirectToAction("LiveTracker", new { ticketCode });
-                }
-                if (ticket.RemainingBalance <= 0)
-                {
-                    TempData["Error"] = "The full balance is already covered and is awaiting staff verification.";
-                    return RedirectToAction("LiveTracker", new { ticketCode });
-                }
+                    if (amount > ticket.RemainingBalance)
+                        throw new InvalidOperationException($"The amount cannot exceed the remaining balance of ₱{ticket.RemainingBalance:N2}.");
+                    digital = amount;
+                    string rawReference = (paymentReference ?? string.Empty).Trim();
 
-                string actorName = HttpContext.Session.GetString("UserName") ?? ticket.CustomerName;
-                decimal amount;
-                if (paymentMethod == "Cash")
-                {
-                    amount = cashAmount ?? 0m;
-                    if (amount <= 0)
+                    if (method == "E-Wallet" || method == "Bank Transfer")
                     {
-                        TempData["Error"] = "Invalid cash payment: please enter the cash amount you are paying (must be greater than ₱0.00).";
-                        return RedirectToAction("LiveTracker", new { ticketCode });
+                        string? referenceError = ValidatePaymentReference(method, rawReference, out string cleanReference);
+                        if (referenceError != null) throw new InvalidOperationException(referenceError);
+                        string? duplicateTicket = _db.FindTicketWithPaymentReference(cleanReference, ticket.TicketCode);
+                        if (duplicateTicket != null)
+                            throw new InvalidOperationException($"Reference Exception: this reference number is already recorded on ticket {duplicateTicket}.");
+                        reference = cleanReference;
                     }
-
-                    decimal applied = Math.Min(amount, ticket.RemainingBalance);
-                    decimal change = Math.Max(0m, amount - applied);
-                    _db.SubmitTicketPayment(ticketCode, paymentMethod, paymentReference ?? "Pay at Store Counter", amount, 0m, actorId, actorName);
-                    decimal totalPaid = ticket.CashTendered + ticket.DigitalPaid + applied;
-                    decimal remaining = Math.Max(0m, ticket.EstimatedTotal - totalPaid);
-                    _messenger.SendToContact(ticket.CustomerContact, $"Payment recorded for {ticketCode}",
-                        $"We recorded a ₱{applied:N2} cash payment for {ticketCode}. Total paid ₱{totalPaid:N2}; remaining ₱{remaining:N2}.");
-                    await _live.NotifyStaffAsync($"Cash payment ₱{applied:N2} recorded for {ticketCode}", ticketCode);
-                    TempData[remaining > 0 ? "Error" : "Success"] = remaining > 0
-                        ? $"Incomplete payment saved (₱{totalPaid:N2} paid). Remaining amount to pay is ₱{remaining:N2}."
-                        : $"Payment complete! The full ₱{ticket.EstimatedTotal:N2} balance is covered{(change > 0 ? $" (Change: ₱{change:N2})" : string.Empty)}. Awaiting counter verification.";
-                    if (remaining == 0 && ticket.UserId.HasValue)
+                    else
                     {
-                        var paidTicket = _db.GetTicketByCode(ticketCode);
-                        if (paidTicket != null && paidTicket.PaymentStatus == "Paid")
-                            await SendAutoChatAsync(ticket.UserId.Value, BuildPaymentCompletedChatMessage(paidTicket));
+                        if (!Regex.IsMatch(rawReference, @"^[A-Za-z0-9\- ]{4,20}$"))
+                            throw new InvalidOperationException("Debit card reference: enter 4–20 letters, numbers, spaces, or dashes from the terminal slip.");
+                        reference = rawReference;
                     }
-                    return RedirectToAction("LiveTracker", new { ticketCode });
                 }
 
-                amount = digitalAmount ?? 0m;
-                if (amount <= 0 || amount > ticket.RemainingBalance)
-                {
-                    TempData["Error"] = $"Invalid digital payment: enter an amount greater than ₱0.00 and no more than the remaining balance of ₱{ticket.RemainingBalance:N2}.";
-                    return RedirectToAction("LiveTracker", new { ticketCode });
-                }
+                int? staffId = HttpContext.Session.GetInt32("UserId");
+                string staffName = HttpContext.Session.GetString("UserName") ?? "Staff";
 
-                if (paymentMethod == "E-Wallet" || paymentMethod == "Bank Transfer")
-                {
-                    string rawReference = paymentMethod == "E-Wallet"
-                        ? (ewalletRefDigits ?? string.Empty)
-                        : ExtractReferenceAfterHash(paymentReference);
-                    string? referenceError = ValidatePaymentReference(paymentMethod, rawReference, out string cleanReference);
-                    if (referenceError != null)
-                    {
-                        TempData["Error"] = referenceError;
-                        return RedirectToAction("LiveTracker", new { ticketCode });
-                    }
-                    string? duplicateTicket = _db.FindTicketWithPaymentReference(cleanReference, ticket.TicketCode);
-                    if (duplicateTicket != null)
-                    {
-                        TempData["Error"] = $"Reference Exception: this reference number is already recorded on ticket {duplicateTicket}. Check the receipt and enter the correct reference.";
-                        return RedirectToAction("LiveTracker", new { ticketCode });
-                    }
-                    if (paymentMethod == "E-Wallet") ewalletRefDigits = cleanReference;
-                }
-                else if (paymentMethod != "Debit Card")
-                {
-                    TempData["Error"] = "Please select Cash, E-Wallet, Bank Transfer, or Debit Card.";
-                    return RedirectToAction("LiveTracker", new { ticketCode });
-                }
-                if (paymentMethod == "Debit Card")
-                {
-                    if (!DatabaseHelper.IsValidName(cardholderName))
-                    {
-                        TempData["Error"] = "Name Exception: Cardholder Name may contain letters and spaces only. Numbers and symbols are not allowed.";
-                        return RedirectToAction("LiveTracker", new { ticketCode });
-                    }
+                _db.SubmitTicketPayment(ticket.TicketCode, method, reference, cash, digital, staffId, staffName,
+                    allowBeforeCompletion: true, actorRole: role);
 
-                    string cardDigits = Regex.Replace(cardNumber ?? string.Empty, @"\D", "");
-                    if (cardDigits.Length < 13 || cardDigits.Length > 19 || !PassesLuhnCheck(cardDigits))
-                    {
-                        TempData["Error"] = "Invalid Debit Card number: re-check the 13–19 digits printed on the card and try again.";
-                        return RedirectToAction("LiveTracker", new { ticketCode });
-                    }
-
-                    string expiry = (cardExpiry ?? string.Empty).Trim();
-                    if (!Regex.IsMatch(expiry, @"^(0[1-9]|1[0-2])/\d{2}$"))
-                    {
-                        TempData["Error"] = "Invalid card expiry: choose the month and year exactly as printed (MM/YY).";
-                        return RedirectToAction("LiveTracker", new { ticketCode });
-                    }
-                    int expiryMonth = int.Parse(expiry[..2], CultureInfo.InvariantCulture);
-                    int expiryYear = 2000 + int.Parse(expiry[3..], CultureInfo.InvariantCulture);
-                    DateTime today = DateTime.Now;
-                    if (expiryYear < today.Year || (expiryYear == today.Year && expiryMonth < today.Month))
-                    {
-                        TempData["Error"] = "This debit card has expired. Please use a card with a future expiry date.";
-                        return RedirectToAction("LiveTracker", new { ticketCode });
-                    }
-
-                    if (!Regex.IsMatch(cardCvv ?? string.Empty, @"^\d{3,4}$"))
-                    {
-                        TempData["Error"] = "Invalid CVV/PIN: enter the 3–4 digit security code shown on the card (numbers only).";
-                        return RedirectToAction("LiveTracker", new { ticketCode });
-                    }
-
-                    paymentReference = $"Debit Card •••• {cardDigits[^4..]} ({cardholderName!.Trim().ToUpperInvariant()}) • Auth {GenerateNumericCode(6)}";
-                }
-
-                _db.SubmitTicketPayment(ticketCode, paymentMethod, paymentReference ?? "N/A", 0m, amount, actorId, actorName);
-                decimal paidAfter = ticket.CashTendered + ticket.DigitalPaid + amount;
-                decimal balanceAfter = Math.Max(0m, ticket.EstimatedTotal - paidAfter);
-                _messenger.SendToContact(ticket.CustomerContact, $"Payment received for {ticketCode}",
-                    $"₱{amount:N2} via {paymentMethod} received for {ticketCode}. Total paid ₱{paidAfter:N2}; remaining ₱{balanceAfter:N2}.");
-                await _live.NotifyStaffAsync($"{paymentMethod} payment ₱{amount:N2} recorded for {ticketCode}", ticketCode);
-                TempData[balanceAfter > 0 ? "Error" : "Success"] = balanceAfter > 0
-                    ? $"₱{amount:N2} via {paymentMethod} saved. Total paid is ₱{paidAfter:N2}; remaining settlement is ₱{balanceAfter:N2}."
-                    : $"Payment of ₱{amount:N2} via {paymentMethod} confirmed for {ticketCode}! Cash paid ₱{ticket.CashTendered:N2}; digital paid ₱{ticket.DigitalPaid + amount:N2}.";
-                if (balanceAfter == 0 && ticket.UserId.HasValue)
-                {
-                    var paidTicket = _db.GetTicketByCode(ticketCode);
-                    if (paidTicket != null && paidTicket.PaymentStatus == "Paid")
-                        await SendAutoChatAsync(ticket.UserId.Value, BuildPaymentCompletedChatMessage(paidTicket));
-                }
-            }
-            catch (Exception ex)
-            {
-                TempData["Error"] = "Payment processing error: " + ex.Message;
-            }
-
-            return RedirectToAction("LiveTracker", new { ticketCode });
-        }
-
-        // Pay-first settlement via GCash or bank transfer while the repair is still on the bench.
-        [HttpPost]
-        public async Task<IActionResult> SubmitAdvancePayment(string ticketCode, string paymentMethod, string paymentReference, decimal amount)
-        {
-            string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
-            if (IsStaffOrAdmin(role))
-            {
-                TempData["Error"] = "Staff record advance payments inside the walk-in intake or staff workspace.";
-                return RedirectToAction("StaffInbox", new { search = ticketCode });
-            }
-            if (string.IsNullOrWhiteSpace(ticketCode))
-                return RedirectToAction("LiveTracker");
-
-            if (paymentMethod != "E-Wallet" && paymentMethod != "Bank Transfer")
-            {
-                TempData["Error"] = "Choose GCash (E-Wallet) or Bank Transfer for an advance payment.";
-                return RedirectToAction("LiveTracker", new { ticketCode });
-            }
-
-            try
-            {
-                var ticket = _db.GetTicketByCode(ticketCode);
-                if (ticket == null || ticket.Status == "Cancelled")
-                {
-                    TempData["Error"] = "This booking is not available for advance payment.";
-                    return RedirectToAction("LiveTracker", new { ticketCode });
-                }
-                if (ticket.PaymentStatus == "Paid" || ticket.PaymentStatus == "Paid in Advance" || ticket.RemainingBalance <= 0)
-                {
-                    TempData["Error"] = "This booking is already fully paid.";
-                    return RedirectToAction("LiveTracker", new { ticketCode });
-                }
-
-                int? actorId = HttpContext.Session.GetInt32("UserId");
-                string actorEmail = HttpContext.Session.GetString("UserEmail") ?? string.Empty;
-                if (role == "Customer" && ticket.UserId.HasValue && ticket.UserId.Value != (actorId ?? 0))
-                {
-                    TempData["Error"] = "Permission denied: this order belongs to another customer account.";
-                    return RedirectToAction("LiveTracker", new { ticketCode });
-                }
-                if (role == "Customer" && !ticket.UserId.HasValue &&
-                    !string.Equals(ticket.CustomerContact, actorEmail, StringComparison.OrdinalIgnoreCase))
-                {
-                    TempData["Error"] = "Permission denied: this ticket is not linked to your signed-in customer account.";
-                    return RedirectToAction("LiveTracker", new { ticketCode });
-                }
-
-                string? referenceError = ValidatePaymentReference(paymentMethod, paymentReference, out string reference);
-                if (referenceError != null)
-                {
-                    TempData["Error"] = referenceError;
-                    return RedirectToAction("LiveTracker", new { ticketCode });
-                }
-                string? duplicateTicket = _db.FindTicketWithPaymentReference(reference, ticket.TicketCode);
-                if (duplicateTicket != null)
-                {
-                    TempData["Error"] = $"Reference Exception: this reference number is already recorded on ticket {duplicateTicket}. Check the receipt and enter the correct reference.";
-                    return RedirectToAction("LiveTracker", new { ticketCode });
-                }
-                if (amount <= 0 || amount > ticket.RemainingBalance)
-                {
-                    TempData["Error"] = $"Enter an advance amount greater than ₱0.00 and no more than ₱{ticket.RemainingBalance:N2}.";
-                    return RedirectToAction("LiveTracker", new { ticketCode });
-                }
-
-                string actorName = HttpContext.Session.GetString("UserName") ?? ticket.CustomerName;
-                string label = paymentMethod == "E-Wallet" ? $"GCash Ref #{reference}" : $"Bank Transfer Ref #{reference}";
-                _db.SubmitTicketPayment(ticket.TicketCode, paymentMethod, label, 0m, amount, actorId, actorName, allowBeforeCompletion: true);
-                _messenger.SendToContact(ticket.CustomerContact, $"Advance payment received for {ticket.TicketCode}",
-                    $"₱{amount:N2} via {paymentMethod} was recorded before pickup for {ticket.TicketCode}.");
-                await _live.NotifyStaffAsync($"Advance {paymentMethod} payment ₱{amount:N2} recorded for {ticket.TicketCode}", ticket.TicketCode);
-                TempData["Success"] = $"Advance payment of ₱{amount:N2} via {paymentMethod} recorded for {ticket.TicketCode}. It is deducted from the final bill.";
+                _messenger.SendToContact(ticket.CustomerContact, $"Payment recorded for {ticket.TicketCode}",
+                    $"{staffName} recorded ₱{amount:N2} via {method} for {ticket.TicketCode}.");
                 if (ticket.UserId.HasValue)
-                {
-                    var paidTicket = _db.GetTicketByCode(ticket.TicketCode);
-                    if (paidTicket != null && paidTicket.PaymentStatus == "Paid in Advance")
-                        await SendAutoChatAsync(ticket.UserId.Value, BuildPaymentCompletedChatMessage(paidTicket));
-                }
+                    await _live.NotifyUserAsync(ticket.UserId.Value, $"Payment recorded for {ticket.TicketCode}");
+
+                TempData["Success"] = $"Recorded ₱{amount:N2} via {method} for {ticket.TicketCode}.";
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Advance payment error: " + ex.Message;
+                TempData["Error"] = "Payment recording error: " + ex.Message;
             }
-            return RedirectToAction("LiveTracker", new { ticketCode });
+
+            return returnTo == "admin"
+                ? RedirectToAction("AdminConsole", new { tab = "reports" })
+                : RedirectToAction("StaffInbox", new { search = redirectCode });
         }
 
         [HttpPost]
@@ -2130,24 +1935,6 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             return RedirectToAction("ScanPay", new { token });
         }
 
-        private static bool PassesLuhnCheck(string digits)
-        {
-            int sum = 0;
-            bool doubleDigit = false;
-            for (int i = digits.Length - 1; i >= 0; i--)
-            {
-                int digit = digits[i] - '0';
-                if (digit < 0 || digit > 9) return false;
-                if (doubleDigit)
-                {
-                    digit *= 2;
-                    if (digit > 9) digit -= 9;
-                }
-                sum += digit;
-                doubleDigit = !doubleDigit;
-            }
-            return digits.Length > 0 && sum % 10 == 0;
-        }
 
         private static string GenerateNumericCode(int length)
         {
