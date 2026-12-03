@@ -146,6 +146,103 @@
     </div>
 }
 
+@if (Model.Delivery != null && Model.Delivery.IsPickup)
+{
+    var dlv = Model.Delivery;
+    string[] lokoSteps = { "Waiting for rider", "Rider assigned", "On the way", "Picked up", "Delivered" };
+    int lokoStep = dlv.ProgressStep;
+    bool lokoCancelled = dlv.Status == "Cancelled";
+
+    <div class="loko-card mb-4 overflow-hidden">
+        <div class="loko-card-head" style="background:linear-gradient(135deg,#F2FDF8,#FFF9F3);">
+            <span class="loko-mark"><i class="bi bi-scooter"></i></span>
+            <div class="flex-grow-1">
+                <h6 class="loko-section-title"><span class="loko-word">Lokomove</span> home pickup</h6>
+                <div class="text-micro text-muted">Your device is collected at home and delivered to the shop.</div>
+            </div>
+            <span class="loko-fee-tag"><i class="bi bi-cash-coin"></i> ₱@dlv.Fee.ToString("0.00")</span>
+        </div>
+        <div class="p-3 p-md-4">
+            @if (lokoCancelled)
+            {
+                <div class="alert alert-secondary rounded-4 small mb-3">
+                    <i class="bi bi-x-circle me-1"></i> This pickup was cancelled. You can still bring the device to the shop directly.
+                </div>
+            }
+            else
+            {
+                <div class="loko-track mb-3">
+                    @for (int i = 0; i < lokoSteps.Length; i++)
+                    {
+                        string cls = i < lokoStep || dlv.Status == "Delivered" ? "done" : (i == lokoStep ? "current" : "");
+                        <div class="loko-step @cls">
+                            <div class="loko-step-dot">@(i < lokoStep || dlv.Status == "Delivered" ? "✓" : (i + 1).ToString())</div>
+                            <div>@lokoSteps[i]</div>
+                        </div>
+                    }
+                </div>
+            }
+
+            <div class="row g-3 align-items-center">
+                <div class="col-md-7">
+                    <div class="loko-route">
+                        <div class="loko-route-row">
+                            <span class="loko-route-dot pickup"><i class="bi bi-house-door-fill"></i></span>
+                            <div>
+                                <div class="loko-route-label">Pickup address</div>
+                                <div class="loko-route-text">@(string.IsNullOrWhiteSpace(dlv.PickupAddress) ? "Address on file" : dlv.PickupAddress)</div>
+                            </div>
+                        </div>
+                        <div class="loko-route-line"></div>
+                        <div class="loko-route-row">
+                            <span class="loko-route-dot shop"><i class="bi bi-shop"></i></span>
+                            <div>
+                                <div class="loko-route-label">Deliver to</div>
+                                <div class="loko-route-text">AMR Tech Hub — Honor &amp; Xiaomi Authorized Service Center</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-5">
+                    @if (!string.IsNullOrWhiteSpace(dlv.CourierName))
+                    {
+                        <div class="border rounded-4 p-3" style="border-color:#D8EAE3 !important;background:#F8FDFB;">
+                            <div class="text-micro text-muted text-uppercase fw-bold" style="letter-spacing:.4px;">Your rider</div>
+                            <div class="fw-800 text-dark">@dlv.CourierName</div>
+                            <div class="text-micro text-muted">@dlv.CourierVehicle @(string.IsNullOrWhiteSpace(dlv.CourierPlate) ? "" : "• " + dlv.CourierPlate)</div>
+                            @if (!string.IsNullOrWhiteSpace(dlv.CourierPhone))
+                            {
+                                <div class="text-micro text-muted"><i class="bi bi-telephone me-1"></i>@dlv.CourierPhone</div>
+                            }
+                            <div class="small fw-semibold mt-2" style="color:#008A59;">@dlv.StatusLabel</div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="border rounded-4 p-3 text-center" style="border-color:#FDE3C9 !important;background:#FFF9F3;">
+                            <i class="bi bi-hourglass-split fs-4" style="color:#EA580C;"></i>
+                            <div class="fw-bold text-dark small mt-1">Matching a rider</div>
+                            <div class="text-micro text-muted">A nearby Lokomove rider will accept your pickup shortly. You'll be notified.</div>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            @if (!lokoCancelled && dlv.CourierUserId.HasValue)
+            {
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                    <a asp-controller="Home" asp-action="Chat" asp-route-userId="@dlv.CourierUserId" class="loko-btn loko-btn-accept">
+                        <i class="bi bi-chat-dots"></i> Message your rider
+                    </a>
+                    <a asp-action="LiveTracker" asp-route-ticketCode="@ticket.TicketCode" class="loko-btn loko-btn-ghost">
+                        <i class="bi bi-radar"></i> Open live tracker
+                    </a>
+                </div>
+            }
+        </div>
+    </div>
+}
+
 @if (addOnPending)
 {
     <div class="alert alert-warning rounded-4 border-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">

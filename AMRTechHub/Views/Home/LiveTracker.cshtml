@@ -201,6 +201,61 @@
                     </div>
                 }
 
+                @if (Model.Delivery != null && Model.Delivery.IsPickup)
+                {
+                    var dlv = Model.Delivery;
+                    string[] lokoSteps = { "Waiting", "Assigned", "On the way", "Picked up", "Delivered" };
+                    int lokoStep = dlv.ProgressStep;
+                    bool lokoCancelled = dlv.Status == "Cancelled";
+
+                    <div class="loko-card mb-4">
+                        <div class="loko-card-head" style="background:linear-gradient(135deg,#F2FDF8,#FFF9F3);">
+                            <span class="loko-mark"><i class="bi bi-scooter"></i></span>
+                            <div class="flex-grow-1">
+                                <h6 class="loko-section-title"><span class="loko-word">Lokomove</span> pickup progress</h6>
+                                <div class="text-micro text-muted">@dlv.StatusLabel</div>
+                            </div>
+                            <span class="loko-fee-tag">₱@dlv.Fee.ToString("0.00")</span>
+                        </div>
+                        <div class="p-3 p-md-4">
+                            @if (lokoCancelled)
+                            {
+                                <div class="alert alert-secondary rounded-4 small mb-0"><i class="bi bi-x-circle me-1"></i> Lokomove pickup cancelled — the device can still be dropped off at the shop.</div>
+                            }
+                            else
+                            {
+                                <div class="loko-track mb-3">
+                                    @for (int i = 0; i < lokoSteps.Length; i++)
+                                    {
+                                        string cls = i < lokoStep || dlv.Status == "Delivered" ? "done" : (i == lokoStep ? "current" : "");
+                                        <div class="loko-step @cls">
+                                            <div class="loko-step-dot">@(i < lokoStep || dlv.Status == "Delivered" ? "✓" : (i + 1).ToString())</div>
+                                            <div>@lokoSteps[i]</div>
+                                        </div>
+                                    }
+                                </div>
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                    <div class="small text-muted">
+                                        <i class="bi bi-geo-alt me-1"></i>@(string.IsNullOrWhiteSpace(dlv.PickupAddress) ? "Pickup address on file" : dlv.PickupAddress)
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(dlv.CourierName))
+                                    {
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="badge rounded-pill" style="background:#D1FAE5;color:#065F46;"><i class="bi bi-person-badge me-1"></i>@dlv.CourierName · @dlv.CourierVehicle</span>
+                                            @if (dlv.CourierUserId.HasValue)
+                                            {
+                                                <a asp-controller="Home" asp-action="Chat" asp-route-userId="@dlv.CourierUserId" class="loko-btn loko-btn-accept" style="padding:6px 12px;font-size:0.78rem;">
+                                                    <i class="bi bi-chat-dots"></i> Message rider
+                                                </a>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+
                 @if (ticket.QuoteStatus == "Pending")
                 {
                     bool isStaffViewer = Model.CurrentUserRole == "Staff";

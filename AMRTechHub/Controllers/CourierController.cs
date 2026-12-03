@@ -1,0 +1,193 @@
+using System;
+using Microsoft.AspNetCore.Mvc;
+using AMRTechHub.Data;
+using AMRTechHub.Models;
+using AMRTechHub.Services;
+
+namespace AMRTechHub.Controllers
+{
+    // Lokomove rider workspace: riders accept or decline pickup jobs, collect the device
+    // from the customer, and deliver it to the AMR Tech Hub counter.
+    public class CourierController : Controller
+    {
+        private readonly DatabaseHelper _db;
+        private readonly LiveUpdatesService _live;
+
+        public CourierController(DatabaseHelper db, LiveUpdatesService live)
+        {
+            _db = db;
+            _live = live;
+        }
+
+        private bool TryGetCourier(out int courierId)
+        {
+            courierId = HttpContext.Session.GetInt32("UserId") ?? 0;
+            return HttpContext.Session.GetString("UserRole") == "Courier" && courierId > 0;
+        }
+
+        [HttpGet]
+        public IActionResult Dashboard()
+        {
+            if (!TryGetCourier(out int courierId))
+            {
+                TempData["Error"] = "Sign in with a Lokomove rider account to open the courier workspace.";
+                return RedirectToAction("Login", "Home");
+            }
+
+            try
+            {
+                var profile = _db.GetCourierProfile(courierId);
+                if (profile == null)
+                {
+                    TempData["Error"] = "Courier profile not found. Ask an administrator to check your Lokomove account.";
+                    return RedirectToAction("Login", "Home");
+                }
+
+                var earnings = _db.GetCourierEarnings(courierId);
+                var vm = new CourierDashboardViewModel
+                {
+                    Profile = profile,
+                    Available = _db.GetAvailablePickups(),
+                    ActiveJobs = _db.GetCourierJobs(courierId),
+                    History = _db.GetCourierHistory(courierId),
+                    TodayEarnings = earnings.TodayEarnings,
+                    DeliveredToday = earnings.DeliveredToday,
+                    DeliveredTotal = earnings.DeliveredTotal
+                };
+                return View(vm);
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Unable to load the Lokomove workspace: " + ex.Message;
+                return View(new CourierDashboardViewModel { Profile = new CourierProfile { UserId = courierId, FullName = HttpContext.Session.GetString("UserName") ?? "Rider" } });
+            }
+        }
+
+        [HttpPost]
+        public IActionResult ToggleAvailability()
+        {
+            if (!TryGetCourier(out int courierId))
+                return RedirectToAction("Login", "Home");
+
+            var profile = _db.GetCourierProfile(courierId);
+            if (profile == null) return RedirectToAction("Dashboard");
+
+            bool next = !profile.IsAvailable;
+            _db.SetCourierAvailability(courierId, next);
+            TempData["Success"] = next
+                ? "You are online. New Lokomove pickup jobs will appear here."
+                : "You are offline. You will not receive new pickup jobs until you go online again.";
+            return RedirectToAction("Dashboard");
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> Accept(int deliveryId)
+        {
+            if (!TryGetCourier(out int courierId))
+                return RedirectToAction("Login", "Home");
+
+            var before = _db.GetDeliveryById(deliveryId);
+            var result = _db.AcceptDelivery(deliveryId, courierId);
+            if (result.Success)
+            {
+                TempData["Success"] = result.Message;
+                if (before?.CustomerUserId is int customerId)
+                {
+                    await _live.NotifyUserAsync(customerId, "Your Lokomove rider accepted the pickup and is on the way.");
+                    await _live.NotifyChatMessageAsync(customerId, courierId);
+                }
+                await _live.NotifyStaffAsync($"Lokomove rider accepted pickup {before?.TicketCode}.");
+                await _live.NotifyRoleAsync("Admin", $"Lokomove rider accepted pickup {before?.TicketCode}.");
+            }
+            else
+            {
+                TempData["Error"] = result.Message;
+            }
+            return RedirectToAction("Dashboard");
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> Decline(int deliveryId, string? reason)
+        {
+            if (!TryGetCourier(out int courierId))
+                return RedirectToAction("Login", "Home");
+
+            var before = _db.GetDeliveryById(deliveryId);
+            var result = _db.DeclineDelivery(deliveryId, courierId, reason);
+            TempData[result.Success ? "Success" : "Error"] = result.Message;
+            if (result.Success)
+            {
+                await _live.NotifyRoleAsync("Admin", $"A Lokomove rider declined pickup {before?.TicketCode}. Assign another rider.");
+                await _live.NotifyStaffAsync($"A Lokomove rider declined pickup {before?.TicketCode}; matching another rider.");
+            }
+            return RedirectToAction("Dashboard");
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> PickedUp(int deliveryId)
+        {
+            if (!TryGetCourier(out int courierId))
+                return RedirectToAction("Login", "Home");
+
+            var before = _db.GetDeliveryById(deliveryId);
+            var result = _db.MarkPickedUp(deliveryId, courierId);
+            TempData[result.Success ? "Success" : "Error"] = result.Message;
+            if (result.Success)
+            {
+                if (before?.CustomerUserId is int customerId)
+                {
+                    await _live.NotifyUserAsync(customerId, "Your device was picked up and is on the way to AMR Tech Hub.");
+                    await _live.NotifyChatMessageAsync(customerId, courierId);
+                }
+                await _live.NotifyStaffAsync($"Lokomove pickup {before?.TicketCode} is in transit to the shop.");
+            }
+            return RedirectToAction("Dashboard");
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> Delivered(int deliveryId)
+        {
+            if (!TryGetCourier(out int courierId))
+                return RedirectToAction("Login", "Home");
+
+            var before = _db.GetDeliveryById(deliveryId);
+            var result = _db.MarkDelivered(deliveryId, courierId);
+            TempData[result.Success ? "Success" : "Error"] = result.Message;
+            if (result.Success)
+            {
+                if (before?.CustomerUserId is int customerId)
+                {
+                    await _live.NotifyUserAsync(customerId, "Your device was delivered to AMR Tech Hub. Diagnostics will start next.");
+                    await _live.NotifyChatMessageAsync(customerId, courierId);
+                }
+                await _live.NotifyStaffAsync($"Device for {before?.TicketCode} arrived via Lokomove.");
+                await _live.NotifyRoleAsync("Admin", $"Lokomove delivery {before?.TicketCode} completed.");
+            }
+            return RedirectToAction("Dashboard");
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> MessageCustomer(int deliveryId, string? message)
+        {
+            if (!TryGetCourier(out int courierId))
+                return RedirectToAction("Login", "Home");
+
+            var delivery = _db.GetDeliveryById(deliveryId);
+            if (delivery?.CustomerUserId == null)
+            {
+                TempData["Error"] = "This customer has no portal account to message.";
+                return RedirectToAction("Dashboard");
+            }
+            if (string.IsNullOrWhiteSpace(message))
+            {
+                TempData["Error"] = "Type a message before sending.";
+                return RedirectToAction("Dashboard");
+            }
+
+            _db.SendCourierChatMessage(courierId, delivery.CustomerUserId.Value, message);
+            await _live.NotifyChatMessageAsync(delivery.CustomerUserId.Value, courierId);
+            TempData["Success"] = $"Message sent to {delivery.CustomerName}.";
+            return RedirectToAction("Dashboard");
+        }
+    }
+}

@@ -47,7 +47,7 @@ namespace AMRTechHub.Data
                                  FROM Users u
                                  WHERE u.IsActive = TRUE
                                    AND u.UserId <> @CurrentUserId
-                                   AND ((@IsCustomer = TRUE AND u.Role IN ('Staff', 'Admin'))
+                                   AND ((@IsCustomer = TRUE AND u.Role IN ('Staff', 'Admin', 'Courier'))
                                      OR (@IsCustomer = FALSE AND u.Role = 'Customer'))
                                  ORDER BY 6 DESC, 5 DESC, 2";
             using NpgsqlCommand cmd = new(sql, conn);

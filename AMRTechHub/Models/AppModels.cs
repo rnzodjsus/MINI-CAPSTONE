@@ -225,6 +225,7 @@ namespace AMRTechHub.Models
     {
         public List<RepairTicket> Tickets { get; set; } = new();
         public RepairTicket? SelectedTicket { get; set; }
+        public Delivery? Delivery { get; set; }
         public string CurrentUserName { get; set; } = "Guest";
         public string CurrentUserRole { get; set; } = "Guest";
     }
@@ -236,6 +237,7 @@ namespace AMRTechHub.Models
         public Dictionary<string, DateTime?> StageTimes { get; set; } = new();
         public RepairServiceItem? Service { get; set; }
         public OrderReview? Review { get; set; }
+        public Delivery? Delivery { get; set; }
         public bool IsStaffViewer { get; set; }
         public bool IsOwner { get; set; }
     }
@@ -301,6 +303,87 @@ namespace AMRTechHub.Models
         public DateTime CreatedAt { get; set; }
     }
 
+    public class Delivery
+    {
+        public int DeliveryId { get; set; }
+        public int TicketId { get; set; }
+        public string TicketCode { get; set; } = string.Empty;
+        public int? CourierUserId { get; set; }
+        public string? CourierName { get; set; }
+        public string? CourierPhone { get; set; }
+        public string? CourierVehicle { get; set; }
+        public string? CourierPlate { get; set; }
+        public string Mode { get; set; } = "Pickup";
+        public string? PickupAddress { get; set; }
+        public string? PickupContact { get; set; }
+        public string? PickupNotes { get; set; }
+        public string? PreferredPickupDate { get; set; }
+        public string? PreferredPickupTime { get; set; }
+        public string Status { get; set; } = "Awaiting Courier";
+        public decimal Fee { get; set; }
+        public string? DeclineReason { get; set; }
+        public DateTime? AssignedAt { get; set; }
+        public DateTime? AcceptedAt { get; set; }
+        public DateTime? PickedUpAt { get; set; }
+        public DateTime? DeliveredAt { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public DateTime UpdatedAt { get; set; }
+        public string CustomerName { get; set; } = string.Empty;
+        public string CustomerContact { get; set; } = string.Empty;
+        public int? CustomerUserId { get; set; }
+        public string DeviceModel { get; set; } = string.Empty;
+        public string ServiceCategory { get; set; } = string.Empty;
+        public bool IsPickup => string.Equals(Mode, "Pickup", StringComparison.OrdinalIgnoreCase);
+        public bool IsActive => Status is "Awaiting Courier" or "Assigned" or "Accepted" or "Picked Up";
+        public bool IsUnassigned => Status == "Awaiting Courier";
+        public string StatusLabel => Status switch
+        {
+            "Awaiting Courier" => "Waiting for a rider",
+            "Assigned" => "Rider assigned — awaiting response",
+            "Accepted" => "Rider on the way to you",
+            "Picked Up" => "Device picked up — on the way to the shop",
+            "Delivered" => "Delivered to AMR Tech Hub",
+            "Cancelled" => "Pickup cancelled",
+            _ => Status
+        };
+        public int ProgressStep => Status switch
+        {
+            "Awaiting Courier" => 0,
+            "Assigned" => 1,
+            "Accepted" => 2,
+            "Picked Up" => 3,
+            "Delivered" => 4,
+            _ => 0
+        };
+    }
+
+    public class CourierProfile
+    {
+        public int UserId { get; set; }
+        public string FullName { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string? Phone { get; set; }
+        public string VehicleType { get; set; } = "Motorcycle";
+        public string? PlateNumber { get; set; }
+        public string ServiceArea { get; set; } = "Pandi, Bulacan";
+        public bool IsAvailable { get; set; } = true;
+        public int CompletedRides { get; set; }
+        public decimal Rating { get; set; } = 5.0m;
+        public bool IsActive { get; set; } = true;
+        public int ActiveJobs { get; set; }
+    }
+
+    public class CourierDashboardViewModel
+    {
+        public CourierProfile Profile { get; set; } = new();
+        public List<Delivery> Available { get; set; } = new();
+        public List<Delivery> ActiveJobs { get; set; } = new();
+        public List<Delivery> History { get; set; } = new();
+        public decimal TodayEarnings { get; set; }
+        public int DeliveredToday { get; set; }
+        public int DeliveredTotal { get; set; }
+    }
+
     public class AdminConsoleViewModel
     {
         public List<UserAccount> ActiveUsers { get; set; } = new();
@@ -332,5 +415,13 @@ namespace AMRTechHub.Models
         public int InventoryLowStockCount { get; set; }
         public int InventoryOutOfStockCount { get; set; }
         public decimal InventoryStockValue { get; set; }
+        public int CourierCount { get; set; }
+        public int CouriersAvailable { get; set; }
+        public int PickupsAwaiting { get; set; }
+        public int ActiveDeliveries { get; set; }
+        public int DeliveredToday { get; set; }
+        public decimal DeliveryFees { get; set; }
+        public List<CourierProfile> Couriers { get; set; } = new();
+        public List<Delivery> Deliveries { get; set; } = new();
     }
 }

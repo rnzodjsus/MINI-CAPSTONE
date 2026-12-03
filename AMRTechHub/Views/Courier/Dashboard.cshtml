@@ -1,0 +1,295 @@
+@model AMRTechHub.Models.CourierDashboardViewModel
+@{
+    ViewData["Title"] = "Lokomove Rider";
+    var p = Model.Profile;
+    string initials = string.IsNullOrWhiteSpace(p.FullName) ? "LM" :
+        string.Concat(p.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpper(w[0])));
+}
+@functions {
+    static string JobClass(string status) => status switch
+    {
+        "Awaiting Courier" => "status-awaiting",
+        "Assigned" => "status-assigned",
+        "Accepted" => "status-accepted",
+        "Picked Up" => "status-pickedup",
+        "Delivered" => "status-delivered",
+        _ => "status-cancelled"
+    };
+    static string StatusClass(string status) => status switch
+    {
+        "Awaiting Courier" => "awaiting",
+        "Assigned" => "assigned",
+        "Accepted" => "accepted",
+        "Picked Up" => "pickedup",
+        "Delivered" => "delivered",
+        _ => "cancelled"
+    };
+    static string Window(string? date, string? time)
+    {
+        var d = DateTime.TryParse(date, out var parsed) ? parsed.ToString("MMM d") : date;
+        if (string.IsNullOrWhiteSpace(d)) return time ?? "Anytime";
+        return string.IsNullOrWhiteSpace(time) ? d : $"{d} • {time}";
+    }
+}
+
+<div class="loko-hero mb-4">
+    <div class="d-flex flex-wrap gap-3 align-items-center position-relative" style="z-index:1;">
+        <span class="loko-avatar">@initials</span>
+        <div class="flex-grow-1">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <h3 class="fw-800 mb-0">@p.FullName</h3>
+                <span class="loko-pill"><i class="bi bi-star-fill"></i> @p.Rating.ToString("0.0")</span>
+            </div>
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                <span class="loko-pill"><i class="bi bi-scooter"></i> @p.VehicleType @(string.IsNullOrWhiteSpace(p.PlateNumber) ? "" : $"• {p.PlateNumber}")</span>
+                <span class="loko-pill"><i class="bi bi-geo-alt"></i> @p.ServiceArea</span>
+                <span class="loko-pill"><i class="bi bi-trophy"></i> @p.CompletedRides completed</span>
+            </div>
+        </div>
+        <div class="d-flex flex-column align-items-end gap-2">
+            <form asp-action="ToggleAvailability" method="post">
+                <div class="loko-switch">
+                    <div class="form-check form-switch m-0">
+                        <input class="form-check-input" type="checkbox" role="switch" id="availabilitySwitch"
+                               checked="@p.IsAvailable" onchange="this.form.submit()" />
+                    </div>
+                    <label class="loko-switch-label" for="availabilitySwitch">
+                        @(p.IsAvailable ? "Online — receiving jobs" : "Offline")
+                    </label>
+                </div>
+            </form>
+            <a asp-action="Dashboard" class="loko-pill text-decoration-none"><i class="bi bi-arrow-clockwise"></i> Refresh board</a>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="loko-kpi loko-rise">
+            <div class="loko-kpi-icon"><i class="bi bi-cash-stack"></i></div>
+            <div class="loko-kpi-value">₱@Model.TodayEarnings.ToString("0.00")</div>
+            <div class="loko-kpi-label">Today's earnings</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="loko-kpi loko-rise">
+            <div class="loko-kpi-icon teal"><i class="bi bi-box-seam"></i></div>
+            <div class="loko-kpi-value">@Model.DeliveredToday</div>
+            <div class="loko-kpi-label">Delivered today</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="loko-kpi loko-rise">
+            <div class="loko-kpi-icon accent"><i class="bi bi-signpost-split"></i></div>
+            <div class="loko-kpi-value">@Model.ActiveJobs.Count</div>
+            <div class="loko-kpi-label">My active rides</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="loko-kpi loko-rise">
+            <div class="loko-kpi-icon"><i class="bi bi-broadcast"></i></div>
+            <div class="loko-kpi-value">@Model.Available.Count</div>
+            <div class="loko-kpi-label">Pickups waiting</div>
+        </div>
+    </div>
+</div>
+
+@if (!p.IsAvailable)
+{
+    <div class="alert alert-warning border-0 rounded-4 d-flex align-items-center gap-2" role="alert">
+        <i class="bi bi-moon-stars-fill fs-5"></i>
+        <div><strong>You're offline.</strong> You can still view the board, but new pickup jobs will only appear once you switch to online.</div>
+    </div>
+}
+
+<div class="row g-4">
+    <div class="col-xl-7">
+        <div class="loko-card mb-4">
+            <div class="loko-card-head">
+                <span class="loko-mark"><i class="bi bi-broadcast"></i></span>
+                <h5 class="loko-section-title flex-grow-1">Available pickups</h5>
+                <span class="loko-count-badge">@Model.Available.Count open</span>
+            </div>
+            <div class="p-3 p-md-4">
+                @if (Model.Available.Count == 0)
+                {
+                    <div class="loko-empty">
+                        <div class="loko-empty-icon"><i class="bi bi-scooter"></i></div>
+                        <div class="fw-bold">No open pickups right now</div>
+                        <div class="text-micro mt-1">@(p.IsAvailable ? "You're online — new jobs will appear here automatically." : "Go online to start receiving pickup jobs.")</div>
+                    </div>
+                }
+                else
+                {
+                    <div class="d-flex flex-column gap-3">
+                        @foreach (var job in Model.Available)
+                        {
+                            <div class="loko-job @JobClass(job.Status) loko-rise">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="loko-status @StatusClass(job.Status)"><i class="bi bi-hourglass-split"></i> @job.StatusLabel</span>
+                                        <span class="fw-800 text-dark">@job.TicketCode</span>
+                                    </div>
+                                    <span class="loko-fee-tag"><i class="bi bi-cash-coin"></i> ₱@job.Fee.ToString("0.00")</span>
+                                </div>
+
+                                <div class="loko-route my-3">
+                                    <div class="loko-route-row">
+                                        <span class="loko-route-dot pickup"><i class="bi bi-house-door-fill"></i></span>
+                                        <div>
+                                            <div class="loko-route-label">Pickup at @job.CustomerName</div>
+                                            <div class="loko-route-text">@(string.IsNullOrWhiteSpace(job.PickupAddress) ? "Address on file" : job.PickupAddress)</div>
+                                            <div class="text-micro text-muted">
+                                                <i class="bi bi-telephone me-1"></i>@(string.IsNullOrWhiteSpace(job.PickupContact) ? job.CustomerContact : job.PickupContact)
+                                                @if (!string.IsNullOrWhiteSpace(job.PickupNotes))
+                                                {
+                                                    <span class="ms-2"><i class="bi bi-chat-left-text me-1"></i>@job.PickupNotes</span>
+                                                }
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="loko-route-line"></div>
+                                    <div class="loko-route-row">
+                                        <span class="loko-route-dot shop"><i class="bi bi-shop"></i></span>
+                                        <div>
+                                            <div class="loko-route-label">Deliver to the shop</div>
+                                            <div class="loko-route-text">AMR Tech Hub — Honor &amp; Xiaomi Authorized Service Center</div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex flex-wrap gap-2 text-micro text-muted mb-3">
+                                    <span class="badge rounded-pill" style="background:#F1F7F4;color:#2F5D50;"><i class="bi bi-phone me-1"></i>@job.DeviceModel</span>
+                                    <span class="badge rounded-pill" style="background:#F1F7F4;color:#2F5D50;"><i class="bi bi-tools me-1"></i>@job.ServiceCategory</span>
+                                    <span class="badge rounded-pill" style="background:#F1F7F4;color:#2F5D50;"><i class="bi bi-clock-history me-1"></i>@Window(job.PreferredPickupDate, job.PreferredPickupTime)</span>
+                                </div>
+
+                                <div class="d-flex flex-wrap gap-2">
+                                    <form asp-action="Accept" method="post" class="d-inline">
+                                        <input type="hidden" name="deliveryId" value="@job.DeliveryId" />
+                                        <button type="submit" class="loko-btn loko-btn-accept"><i class="bi bi-check2-circle"></i> Accept pickup</button>
+                                    </form>
+                                    <button class="loko-btn loko-btn-ghost" type="button" data-bs-toggle="collapse" data-bs-target="#decline-@job.DeliveryId">
+                                        <i class="bi bi-x-circle"></i> Decline
+                                    </button>
+                                </div>
+                                <div class="collapse mt-2" id="decline-@job.DeliveryId">
+                                    <form asp-action="Decline" method="post" class="d-flex flex-column flex-sm-row gap-2">
+                                        <input type="hidden" name="deliveryId" value="@job.DeliveryId" />
+                                        <input type="text" name="reason" class="form-control form-control-sm" maxlength="160"
+                                               placeholder="Reason (e.g., too far, bike issue) — optional" />
+                                        <button type="submit" class="loko-btn loko-btn-danger text-nowrap"><i class="bi bi-send"></i> Send decline</button>
+                                    </form>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-5">
+        <div class="loko-card mb-4">
+            <div class="loko-card-head">
+                <span class="loko-mark"><i class="bi bi-signpost-split"></i></span>
+                <h5 class="loko-section-title flex-grow-1">My active rides</h5>
+                <span class="loko-count-badge">@Model.ActiveJobs.Count</span>
+            </div>
+            <div class="p-3 p-md-4">
+                @if (Model.ActiveJobs.Count == 0)
+                {
+                    <div class="loko-empty">
+                        <div class="loko-empty-icon"><i class="bi bi-geo-alt"></i></div>
+                        <div class="fw-bold">No active rides</div>
+                        <div class="text-micro mt-1">Accept a pickup and it will show up here with step-by-step actions.</div>
+                    </div>
+                }
+                else
+                {
+                    <div class="d-flex flex-column gap-3">
+                        @foreach (var job in Model.ActiveJobs)
+                        {
+                            <div class="loko-job @JobClass(job.Status) loko-rise">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                    <span class="loko-status @StatusClass(job.Status)"><i class="bi bi-record-circle"></i> @job.StatusLabel</span>
+                                    <span class="fw-800 text-dark">@job.TicketCode</span>
+                                </div>
+                                <div class="loko-route-text"><i class="bi bi-person me-1"></i>@job.CustomerName</div>
+                                <div class="loko-route-text"><i class="bi bi-house-door me-1"></i>@job.PickupAddress</div>
+                                <div class="text-micro text-muted mt-1"><i class="bi bi-telephone me-1"></i>@job.PickupContact • <i class="bi bi-phone me-1"></i>@job.DeviceModel</div>
+
+                                <div class="d-flex flex-wrap gap-2 mt-3">
+                                    @if (job.Status == "Accepted" || job.Status == "Assigned")
+                                    {
+                                        <form asp-action="PickedUp" method="post">
+                                            <input type="hidden" name="deliveryId" value="@job.DeliveryId" />
+                                            <button type="submit" class="loko-btn loko-btn-accent"><i class="bi bi-box-seam"></i> Device picked up</button>
+                                        </form>
+                                    }
+                                    else if (job.Status == "Picked Up")
+                                    {
+                                        <form asp-action="Delivered" method="post">
+                                            <input type="hidden" name="deliveryId" value="@job.DeliveryId" />
+                                            <button type="submit" class="loko-btn loko-btn-accept"><i class="bi bi-check2-circle"></i> Delivered to shop</button>
+                                        </form>
+                                    }
+                                    @if (job.CustomerUserId.HasValue)
+                                    {
+                                        <a asp-controller="Home" asp-action="Chat" asp-route-userId="@job.CustomerUserId" class="loko-btn loko-btn-ghost"><i class="bi bi-chat-dots"></i> Open chat</a>
+                                    }
+                                </div>
+
+                                @if (job.CustomerUserId.HasValue)
+                                {
+                                    <form asp-action="MessageCustomer" method="post" class="d-flex gap-2 mt-2">
+                                        <input type="hidden" name="deliveryId" value="@job.DeliveryId" />
+                                        <input type="text" name="message" class="form-control form-control-sm" maxlength="240"
+                                               placeholder="Message @job.CustomerName (e.g., I'm near your gate)" required />
+                                        <button type="submit" class="loko-btn loko-btn-ghost text-nowrap"><i class="bi bi-send"></i> Send</button>
+                                    </form>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="loko-card">
+            <div class="loko-card-head">
+                <span class="loko-mark"><i class="bi bi-clock-history"></i></span>
+                <h5 class="loko-section-title flex-grow-1">Recent history</h5>
+                <span class="loko-count-badge">@Model.DeliveredTotal all-time</span>
+            </div>
+            <div class="p-3 p-md-4">
+                @if (Model.History.Count == 0)
+                {
+                    <div class="loko-empty py-4">
+                        <div class="loko-empty-icon"><i class="bi bi-trophy"></i></div>
+                        <div class="fw-bold text-dark">No completed rides yet</div>
+                        <div class="text-micro mt-1">Your delivered devices will be listed here.</div>
+                    </div>
+                }
+                else
+                {
+                    <div class="d-flex flex-column gap-2">
+                        @foreach (var job in Model.History)
+                        {
+                            <div class="d-flex justify-content-between align-items-center border rounded-3 px-3 py-2" style="border-color:#E3F0EA !important;">
+                                <div>
+                                    <div class="fw-bold small text-dark">@job.TicketCode</div>
+                                    <div class="text-micro text-muted">@job.CustomerName • @job.DeviceModel</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-800 small" style="color:#008A59;">₱@job.Fee.ToString("0.00")</div>
+                                    <div class="text-micro text-muted">@(job.DeliveredAt?.ToString("MMM d, h:mm tt") ?? job.UpdatedAt.ToString("MMM d"))</div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

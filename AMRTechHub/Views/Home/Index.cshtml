@@ -207,16 +207,77 @@
                         </div>
 
                         <div class="col-12">
+                            <label class="form-label fw-semibold small d-block">How will we get your device? *</label>
+                            <div class="row g-2">
+                                <div class="col-md-6">
+                                    <label class="fulfill-option h-100 d-flex gap-2 w-100 mb-0">
+                                        <input class="form-check-input mt-1" type="radio" name="fulfillment" value="Dropoff"
+                                               checked onchange="toggleFulfillment()" />
+                                        <span class="flex-grow-1">
+                                            <span class="fw-bold small d-block text-dark"><i class="bi bi-shop me-1" style="color:#0F5C54;"></i>I'll walk in to the shop</span>
+                                            <span class="text-muted text-micro">Bring the device to AMR Tech Hub on your chosen date.</span>
+                                        </span>
+                                        <span class="fulfill-free">Free</span>
+                                    </label>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="fulfill-option fulfill-option-loko h-100 d-flex gap-2 w-100 mb-0">
+                                        <input class="form-check-input mt-1" type="radio" name="fulfillment" value="LokomovePickup"
+                                               onchange="toggleFulfillment()" />
+                                        <span class="flex-grow-1">
+                                            <span class="fw-bold small d-block text-dark"><i class="bi bi-scooter me-1" style="color:#EA580C;"></i>Let <span class="loko-word">Lokomove</span> pick it up</span>
+                                            <span class="text-muted text-micro">A rider collects it from your home and brings it to the shop.</span>
+                                        </span>
+                                        <span class="loko-fee">₱99.00</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12 d-none" id="pickupFields">
+                            <div class="pickup-panel">
+                                <div class="d-flex align-items-center gap-2 mb-3">
+                                    <span class="loko-mark"><i class="bi bi-scooter"></i></span>
+                                    <div>
+                                        <div class="fw-800"><span class="loko-word">Lokomove</span> pickup details</div>
+                                        <div class="text-muted" style="font-size:0.78rem;">A rider will collect the device and deliver it to the shop. The ₱99 pickup fee is paid directly to the rider.</div>
+                                    </div>
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-12">
+                                        <label class="form-label fw-semibold small" for="pickupAddressInput">Pickup address *</label>
+                                        <textarea name="pickupAddress" id="pickupAddressInput" rows="2" class="form-control"
+                                                  placeholder="House / unit, street, barangay, city (e.g., 12 Mabini St., Brgy. Poblacion, Pandi, Bulacan)"></textarea>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold small" for="pickupContactInput">Pickup contact number *</label>
+                                        <input type="text" name="pickupContact" id="pickupContactInput" class="form-control"
+                                               inputmode="numeric" maxlength="11" placeholder="09171234567"
+                                               value="@Model.CurrentUserPhone" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold small" for="pickupNotesInput">Landmark / notes <span class="text-muted fw-normal">(optional)</span></label>
+                                        <input type="text" name="pickupNotes" id="pickupNotesInput" class="form-control"
+                                               placeholder="Gate color, landmark, preferred meeting spot" />
+                                    </div>
+                                </div>
+                                <div id="pickupError" class="text-danger fw-semibold small mt-2 d-none">
+                                    <i class="bi bi-exclamation-circle-fill me-1"></i><span id="pickupErrorText"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12">
                             <div class="p-3 rounded-3" style="background:#F4FBF9;border:1px solid #BCE3DA;">
                                 <div class="row g-2">
                                     <div class="col-md-6">
-                                        <label class="form-label fw-semibold small"><i class="bi bi-calendar-event me-1" style="color:#0F5C54;"></i>Drop-Off Date *</label>
+                                        <label class="form-label fw-semibold small" id="dropOffDateLabel"><i class="bi bi-calendar-event me-1" style="color:#0F5C54;"></i>Drop-Off Date *</label>
                                         <input type="date" name="preferredDate" class="form-control bg-white"
                                                value="@DateTime.Now.AddDays(1).ToString("yyyy-MM-dd")"
                                                min="@DateTime.Now.ToString("yyyy-MM-dd")" max="@DateTime.Now.AddDays(30).ToString("yyyy-MM-dd")" required />
                                     </div>
                                     <div class="col-md-6">
-                                        <label class="form-label fw-semibold small"><i class="bi bi-clock me-1" style="color:#0F5C54;"></i>Drop-Off Time *</label>
+                                        <label class="form-label fw-semibold small" id="dropOffTimeLabel"><i class="bi bi-clock me-1" style="color:#0F5C54;"></i>Drop-Off Time *</label>
                                         <select name="preferredTime" class="form-select bg-white" required>
                                             <option value="09:00 AM - 11:00 AM">09:00 AM - 11:00 AM</option>
                                             <option value="11:00 AM - 02:00 PM" selected>11:00 AM - 02:00 PM</option>
@@ -753,6 +814,62 @@
         return valid;
     }
 
+    function toggleFulfillment() {
+        const chosen = document.querySelector('input[name="fulfillment"]:checked');
+        const pickup = chosen && chosen.value === 'LokomovePickup';
+        const panel = document.getElementById('pickupFields');
+        const address = document.getElementById('pickupAddressInput');
+        const contact = document.getElementById('pickupContactInput');
+        if (panel) panel.classList.toggle('d-none', !pickup);
+        if (address) address.required = !!pickup;
+        if (contact) contact.required = !!pickup;
+        const dateLabel = document.getElementById('dropOffDateLabel');
+        const timeLabel = document.getElementById('dropOffTimeLabel');
+        if (dateLabel) dateLabel.innerHTML = pickup
+            ? '<i class="bi bi-calendar-event me-1" style="color:#EA580C;"></i>Preferred pickup date *'
+            : '<i class="bi bi-calendar-event me-1" style="color:#0F5C54;"></i>Drop-Off Date *';
+        if (timeLabel) timeLabel.innerHTML = pickup
+            ? '<i class="bi bi-clock me-1" style="color:#EA580C;"></i>Preferred pickup time *'
+            : '<i class="bi bi-clock me-1" style="color:#0F5C54;"></i>Drop-Off Time *';
+        if (!pickup) hidePickupError();
+    }
+
+    function showPickupError(message) {
+        const box = document.getElementById('pickupError');
+        const text = document.getElementById('pickupErrorText');
+        if (!box || !text) return;
+        text.textContent = message;
+        box.classList.remove('d-none');
+    }
+
+    function hidePickupError() {
+        const box = document.getElementById('pickupError');
+        if (box) box.classList.add('d-none');
+    }
+
+    function validatePickupFields() {
+        const chosen = document.querySelector('input[name="fulfillment"]:checked');
+        if (!chosen || chosen.value !== 'LokomovePickup') return true;
+        const address = document.getElementById('pickupAddressInput');
+        const contact = document.getElementById('pickupContactInput');
+        const addrValue = address ? address.value.trim() : '';
+        if (addrValue.length < 8) {
+            showPickupError('Enter the complete house address so your rider can find you (example: 12 Mabini St., Brgy. Poblacion, Pandi, Bulacan).');
+            address.focus();
+            return false;
+        }
+        const contactValue = contact ? contact.value.trim() : '';
+        if (!/^\d{11}$/.test(contactValue)) {
+            showPickupError('Pickup contact number must be exactly 11 numeric digits (example: 09171234567).');
+            contact.focus();
+            return false;
+        }
+        hidePickupError();
+        return true;
+    }
+
+    document.addEventListener('DOMContentLoaded', toggleFulfillment);
+
     function validateBookingForm() {
         const nameInput = document.getElementById('customerNameInput');
         if (!validateBookingNameInput(nameInput)) {
@@ -778,6 +895,10 @@
                 serviceInput.focus();
                 return false;
             }
+        }
+        if (!validatePickupFields()) {
+            document.getElementById('pickupFields').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return false;
         }
         return true;
     }

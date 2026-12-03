@@ -20,6 +20,7 @@ namespace AMRTechHub.Data
         {
             "Admin" => "Admin",
             "Staff" => "Staff",
+            "Courier" => "Courier",
             _ => "Customer"
         };
 
@@ -27,6 +28,7 @@ namespace AMRTechHub.Data
         {
             "Admin" => "/Home/AdminConsole",
             "Staff" => "/Home/StaffInbox",
+            "Courier" => "/Courier/Dashboard",
             _ => "/Home/Index"
         };
     }

@@ -14,7 +14,7 @@ namespace AMRTechHub.Hubs
 
             if (userId.HasValue)
                 await Groups.AddToGroupAsync(Context.ConnectionId, $"user-{userId.Value}");
-            if (role == "Staff" || role == "Customer")
+            if (role == "Staff" || role == "Customer" || role == "Courier" || role == "Admin")
                 await Groups.AddToGroupAsync(Context.ConnectionId, $"role-{role}");
 
             await base.OnConnectedAsync();

@@ -1,0 +1,663 @@
+/* =========================================================
+   Lokomove — courier & pickup service UI
+   Brand: jade #00A66C → teal #0F766E, deep ink #0B3D33,
+   warm accent #EA580C (matching the repair-shop palette)
+   ========================================================= */
+
+:root {
+    --loko-jade: #00A66C;
+    --loko-jade-dark: #008A59;
+    --loko-teal: #0F766E;
+    --loko-ink: #0B3D33;
+    --loko-accent: #EA580C;
+    --loko-accent-soft: #FFF3E6;
+    --loko-soft: #EAFBF4;
+    --loko-line: #D8EAE3;
+    --loko-text: #123B32;
+    --loko-muted: #5F7C73;
+    --loko-grad: linear-gradient(135deg, #00A66C, #0F766E);
+    --loko-grad-deep: linear-gradient(135deg, #04382B, #0F766E 55%, #00A66C);
+}
+
+.loko-word {
+    background: var(--loko-grad);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    font-weight: 800;
+    letter-spacing: -0.2px;
+}
+
+.loko-mark {
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    color: #fff;
+    font-size: 1.15rem;
+    background: var(--loko-grad);
+    box-shadow: 0 6px 14px rgba(0, 166, 108, 0.35);
+}
+
+/* ---------- Role chip ---------- */
+.role-chip.courier {
+    background: linear-gradient(135deg, #00A66C, #0B3D33);
+    color: #fff;
+}
+
+/* =========================================================
+   Booking: fulfillment selector
+   ========================================================= */
+.fulfill-option {
+    position: relative;
+    padding: 14px;
+    border: 1.5px solid var(--loko-line);
+    border-radius: 14px;
+    background: #fff;
+    cursor: pointer;
+    transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease, background .18s ease;
+}
+
+.fulfill-option:hover {
+    border-color: #9ED9C4;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 18px rgba(11, 61, 51, 0.08);
+}
+
+.fulfill-option:has(input:checked) {
+    border-color: var(--loko-jade);
+    background: linear-gradient(180deg, #F2FDF8, #FFFFFF);
+    box-shadow: 0 10px 22px rgba(0, 166, 108, 0.16);
+}
+
+.fulfill-option-loko:has(input:checked) {
+    border-color: var(--loko-accent);
+    background: linear-gradient(180deg, #FFF7EF, #FFFFFF);
+    box-shadow: 0 10px 22px rgba(234, 88, 12, 0.14);
+}
+
+.fulfill-option .form-check-input:checked {
+    background-color: var(--loko-jade);
+    border-color: var(--loko-jade);
+}
+
+.fulfill-option-loko .form-check-input:checked {
+    background-color: var(--loko-accent);
+    border-color: var(--loko-accent);
+}
+
+.fulfill-free,
+.loko-fee {
+    align-self: flex-start;
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 3px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.fulfill-free {
+    color: #067A50;
+    background: #DFF7EC;
+}
+
+.loko-fee {
+    color: #B4460A;
+    background: var(--loko-accent-soft);
+}
+
+/* Pickup details panel */
+.pickup-panel {
+    border: 1.5px solid #BFE9D8;
+    border-radius: 16px;
+    padding: 16px;
+    background:
+        radial-gradient(120% 140% at 0% 0%, rgba(0, 166, 108, 0.08), transparent 55%),
+        linear-gradient(180deg, #F3FCF8, #FFF9F3);
+    animation: lokoSlideDown .28s ease-out;
+}
+
+.pickup-panel .form-control {
+    border-color: var(--loko-line);
+}
+
+.pickup-panel .form-control:focus {
+    border-color: var(--loko-jade);
+    box-shadow: 0 0 0 0.2rem rgba(0, 166, 108, 0.15);
+}
+
+@keyframes lokoSlideDown {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* =========================================================
+   Courier dashboard
+   ========================================================= */
+.loko-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 24px;
+    padding: 26px;
+    color: #fff;
+    background: var(--loko-grad-deep);
+    box-shadow: 0 18px 40px rgba(6, 54, 43, 0.3);
+}
+
+.loko-hero h1,
+.loko-hero h2,
+.loko-hero h3,
+.loko-hero h4,
+.loko-hero h5 {
+    color: #fff;
+}
+
+.loko-hero::after {
+    content: "";
+    position: absolute;
+    inset: -40% -10% auto auto;
+    width: 420px;
+    height: 420px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.16), transparent 65%);
+    pointer-events: none;
+}
+
+.loko-hero::before {
+    content: "";
+    position: absolute;
+    inset: auto auto -60% -15%;
+    width: 320px;
+    height: 320px;
+    border-radius: 50%;
+    border: 40px solid rgba(255, 255, 255, 0.05);
+    pointer-events: none;
+}
+
+.loko-avatar {
+    width: 64px;
+    height: 64px;
+    flex: 0 0 64px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 1.35rem;
+    color: #04382B;
+    background: linear-gradient(135deg, #FFFFFF, #CFF6E6);
+    box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.18);
+}
+
+.loko-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #fff;
+}
+
+.loko-pill .bi-star-fill { color: #FFC94D; }
+
+/* Availability switch */
+.loko-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+.loko-switch .form-check-input {
+    width: 2.4em;
+    height: 1.3em;
+    margin: 0;
+    background-color: rgba(255, 255, 255, 0.35);
+    border-color: rgba(255, 255, 255, 0.4);
+    cursor: pointer;
+}
+
+.loko-switch .form-check-input:checked {
+    background-color: #22E39A;
+    border-color: #22E39A;
+}
+
+.loko-switch-label {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #fff;
+}
+
+/* KPI tiles */
+.loko-kpi {
+    background: #fff;
+    border: 1px solid var(--loko-line);
+    border-radius: 18px;
+    padding: 16px;
+    height: 100%;
+    box-shadow: 0 10px 24px rgba(11, 61, 51, 0.06);
+    transition: transform .18s ease, box-shadow .18s ease;
+}
+
+.loko-kpi:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 28px rgba(11, 61, 51, 0.1);
+}
+
+.loko-kpi-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05rem;
+    margin-bottom: 10px;
+    color: var(--loko-ink);
+    background: var(--loko-soft);
+}
+
+.loko-kpi-icon.accent { background: var(--loko-accent-soft); color: var(--loko-accent); }
+.loko-kpi-icon.teal { background: #E2F4F1; color: var(--loko-teal); }
+
+.loko-kpi-value {
+    font-size: 1.5rem;
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--loko-text);
+}
+
+.loko-kpi-label {
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--loko-muted);
+}
+
+/* Section shell */
+.loko-card {
+    background: #fff;
+    border: 1px solid var(--loko-line);
+    border-radius: 20px;
+    box-shadow: 0 12px 30px rgba(11, 61, 51, 0.06);
+}
+
+.loko-card-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 16px 20px;
+    border-bottom: 1px solid #EEF6F2;
+}
+
+.loko-card-head .loko-mark {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+    font-size: 0.95rem;
+    border-radius: 10px;
+}
+
+.loko-section-title {
+    font-size: 1.02rem;
+    font-weight: 800;
+    color: var(--loko-text);
+    margin: 0;
+}
+
+.loko-count-badge {
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--loko-soft);
+    color: var(--loko-jade-dark);
+}
+
+/* Job cards */
+.loko-job {
+    position: relative;
+    border: 1px solid var(--loko-line);
+    border-left: 4px solid var(--loko-jade);
+    border-radius: 16px;
+    padding: 16px;
+    background: #fff;
+    transition: box-shadow .18s ease, transform .18s ease;
+}
+
+.loko-job:hover {
+    box-shadow: 0 12px 26px rgba(11, 61, 51, 0.1);
+    transform: translateY(-1px);
+}
+
+.loko-job.status-awaiting { border-left-color: #F59E0B; }
+.loko-job.status-assigned { border-left-color: #3B82F6; }
+.loko-job.status-accepted { border-left-color: var(--loko-jade); }
+.loko-job.status-pickedup { border-left-color: #6366F1; }
+.loko-job.status-delivered { border-left-color: #16A34A; }
+.loko-job.status-cancelled { border-left-color: #94A3B8; }
+
+.loko-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #F1F5F3;
+    color: #47655B;
+}
+
+.loko-status.awaiting { background: #FEF3C7; color: #92400E; }
+.loko-status.assigned { background: #DBEAFE; color: #1E40AF; }
+.loko-status.accepted { background: #D1FAE5; color: #065F46; }
+.loko-status.pickedup { background: #E0E7FF; color: #3730A3; }
+.loko-status.delivered { background: #DCFCE7; color: #166534; }
+.loko-status.cancelled { background: #E2E8F0; color: #475569; }
+
+/* Route rows */
+.loko-route {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 10px 0;
+}
+
+.loko-route-row {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+}
+
+.loko-route-dot {
+    width: 26px;
+    height: 26px;
+    flex: 0 0 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    font-size: 0.78rem;
+}
+
+.loko-route-dot.pickup { background: var(--loko-accent-soft); color: var(--loko-accent); }
+.loko-route-dot.shop { background: var(--loko-soft); color: var(--loko-jade-dark); }
+
+.loko-route-line {
+    width: 2px;
+    height: 14px;
+    margin-left: 12px;
+    border-left: 2px dashed #C9DED6;
+}
+
+.loko-route-text { font-size: 0.86rem; color: var(--loko-text); line-height: 1.35; }
+.loko-route-label {
+    font-size: 0.68rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--loko-muted);
+}
+
+/* Buttons */
+.loko-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-weight: 800;
+    font-size: 0.86rem;
+    padding: 10px 18px;
+    border-radius: 12px;
+    border: 0;
+    text-decoration: none;
+    transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+}
+
+.loko-btn:hover { transform: translateY(-1px); }
+
+.loko-btn-accept {
+    color: #fff;
+    background: var(--loko-grad);
+    box-shadow: 0 8px 18px rgba(0, 166, 108, 0.32);
+}
+
+.loko-btn-accept:hover { color: #fff; box-shadow: 0 10px 22px rgba(0, 166, 108, 0.4); }
+
+.loko-btn-accent {
+    color: #fff;
+    background: linear-gradient(135deg, #F97316, #EA580C);
+    box-shadow: 0 8px 18px rgba(234, 88, 12, 0.3);
+}
+
+.loko-btn-accent:hover { color: #fff; }
+
+.loko-btn-ghost {
+    color: var(--loko-ink);
+    background: #fff;
+    border: 1.5px solid var(--loko-line);
+}
+
+.loko-btn-ghost:hover { color: var(--loko-ink); background: var(--loko-soft); border-color: #B9E3D2; }
+
+.loko-btn-danger {
+    color: #B91C1C;
+    background: #FEF2F2;
+    border: 1.5px solid #FECACA;
+}
+
+.loko-btn-danger:hover { color: #991B1B; background: #FEE2E2; }
+
+/* Delivery fee chip */
+.loko-fee-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: #B4460A;
+    background: var(--loko-accent-soft);
+    border-radius: 999px;
+    padding: 4px 11px;
+}
+
+/* Empty state */
+.loko-empty {
+    text-align: center;
+    padding: 36px 18px;
+    color: var(--loko-muted);
+}
+
+.loko-empty .loko-empty-icon {
+    width: 58px;
+    height: 58px;
+    margin: 0 auto 12px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    color: var(--loko-jade-dark);
+    background: var(--loko-soft);
+}
+
+/* Entrance animation */
+.loko-rise {
+    animation: lokoRise .4s ease both;
+}
+
+.loko-rise:nth-child(2) { animation-delay: .06s; }
+.loko-rise:nth-child(3) { animation-delay: .12s; }
+.loko-rise:nth-child(4) { animation-delay: .18s; }
+.loko-rise:nth-child(5) { animation-delay: .24s; }
+.loko-rise:nth-child(6) { animation-delay: .3s; }
+
+@keyframes lokoRise {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* =========================================================
+   Admin: courier roster + pickups
+   ========================================================= */
+.loko-rider-card {
+    border: 1px solid var(--loko-line);
+    border-radius: 16px;
+    padding: 14px;
+    background: #fff;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    height: 100%;
+    transition: box-shadow .18s ease;
+}
+
+.loko-rider-card:hover { box-shadow: 0 10px 24px rgba(11, 61, 51, 0.09); }
+
+.loko-rider-avatar {
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 0.95rem;
+    color: #04382B;
+    background: linear-gradient(135deg, #D8FBEC, #A7EFD2);
+}
+
+.loko-rider-meta { font-size: 0.78rem; color: var(--loko-muted); }
+
+.loko-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 5px;
+}
+
+.loko-dot.online { background: #16A34A; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18); }
+.loko-dot.offline { background: #94A3B8; box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.18); }
+
+.loko-dot.online.live { animation: lokoPulse 2s ease-in-out infinite; }
+
+@keyframes lokoPulse {
+    0%, 100% { box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18); }
+    50% { box-shadow: 0 0 0 6px rgba(22, 163, 74, 0.28); }
+}
+
+/* =========================================================
+   Customer tracker card
+   ========================================================= */
+.loko-track {
+    display: flex;
+    align-items: flex-start;
+    gap: 0;
+    margin: 6px 0 4px;
+}
+
+.loko-step {
+    flex: 1;
+    text-align: center;
+    position: relative;
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #8AA49B;
+}
+
+.loko-step::before {
+    content: "";
+    position: absolute;
+    top: 13px;
+    left: -50%;
+    width: 100%;
+    height: 2px;
+    background: #DDEBE5;
+    z-index: 0;
+}
+
+.loko-step:first-child::before { display: none; }
+
+.loko-step .loko-step-dot {
+    position: relative;
+    z-index: 1;
+    width: 27px;
+    height: 27px;
+    margin: 0 auto 6px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    background: #EDF5F1;
+    color: #7C9A90;
+    border: 2px solid #DDEBE5;
+}
+
+.loko-step.done { color: var(--loko-jade-dark); }
+.loko-step.done::before { background: var(--loko-jade); }
+.loko-step.done .loko-step-dot {
+    background: var(--loko-grad);
+    border-color: transparent;
+    color: #fff;
+}
+
+.loko-step.current { color: var(--loko-jade-dark); }
+.loko-step.current .loko-step-dot {
+    background: #fff;
+    border-color: var(--loko-jade);
+    color: var(--loko-jade-dark);
+    box-shadow: 0 0 0 4px rgba(0, 166, 108, 0.16);
+    animation: lokoCurrent 2s ease-in-out infinite;
+}
+
+@keyframes lokoCurrent {
+    0%, 100% { box-shadow: 0 0 0 4px rgba(0, 166, 108, 0.16); }
+    50% { box-shadow: 0 0 0 7px rgba(0, 166, 108, 0.1); }
+}
+
+/* =========================================================
+   Reduced motion
+   ========================================================= */
+@media (prefers-reduced-motion: reduce) {
+    .loko-rise,
+    .pickup-panel,
+    .loko-dot.online.live,
+    .loko-step.current .loko-step-dot {
+        animation: none !important;
+    }
+    .loko-kpi,
+    .loko-job,
+    .fulfill-option,
+    .loko-btn {
+        transition: none !important;
+    }
+    .loko-kpi:hover,
+    .loko-job:hover,
+    .fulfill-option:hover,
+    .loko-btn:hover {
+        transform: none;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .loko-hero { padding: 20px; }
+    .loko-step { font-size: 0.6rem; }
+    .loko-step .loko-step-dot { width: 23px; height: 23px; }
+}

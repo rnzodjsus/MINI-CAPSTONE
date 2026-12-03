@@ -25,6 +25,12 @@ namespace AMRTechHub.Services
         public Task NotifyStaffAsync(string message, string? ticketCode = null) =>
             SafeSendAsync("role-Staff", "activity", new { message, ticketCode });
 
+        public Task NotifyRoleAsync(string role, string message) =>
+            SafeSendAsync($"role-{role}", "activity", new { message });
+
+        public Task NotifyCouriersAsync(string message) =>
+            SafeSendAsync("role-Courier", "activity", new { message });
+
         private async Task SafeSendAsync(string group, string eventName, object payload)
         {
             try

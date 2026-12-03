@@ -15,7 +15,9 @@ WHERE LOWER(email) IN (
     'renzo@amrtechhub.com',      -- Staff
     'staff@amrtechhub.com',      -- Staff
     'alex.rivera@example.com',   -- Customer
-    'maria.santos@example.com'   -- Customer
+    'maria.santos@example.com',  -- Customer
+    'rider@lokomove.ph',         -- Courier (Lokomove)
+    'rider2@lokomove.ph'         -- Courier (Lokomove)
 );
 
 -- Verify:

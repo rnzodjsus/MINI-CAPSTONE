@@ -19,12 +19,14 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/auth-admin.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/lokomove.css" asp-append-version="true" />
 </head>
 <body>
     <header class="amr-navbar sticky-top">
         <div class="container amr-header py-2 py-md-3">
             <a class="amr-brand text-decoration-none d-flex align-items-center gap-2"
-               asp-controller="Home" asp-action="@(userRole == "Admin" ? "AdminConsole" : userRole == "Staff" ? "StaffInbox" : "Index")">
+               asp-controller="@(userRole == "Courier" ? "Courier" : "Home")"
+               asp-action="@(userRole == "Admin" ? "AdminConsole" : userRole == "Staff" ? "StaffInbox" : userRole == "Courier" ? "Dashboard" : "Index")">
                 <span class="brand-badge"><i class="bi bi-cpu-fill"></i></span>
                 <div>
                     <span class="fw-800 text-dark d-block lh-1">AMR TECH HUB</span>
@@ -40,8 +42,8 @@
                         <i class="bi bi-bell"></i>
                         <span id="notificationBadge" class="position-absolute top-0 start-100 translate-middle badge bg-danger rounded-pill @(unreadNotifications > 0 ? "" : "d-none")">@unreadNotifications</span>
                     </a>
-                    <span class="role-chip @(userRole == "Admin" ? "admin" : userRole == "Staff" ? "staff" : "customer")">
-                        <i class="bi @(userRole == "Admin" ? "bi-shield-lock-fill" : userRole == "Staff" ? "bi-shield-check" : "bi-person-check") me-1"></i>
+                    <span class="role-chip @(userRole == "Admin" ? "admin" : userRole == "Staff" ? "staff" : userRole == "Courier" ? "courier" : "customer")">
+                        <i class="bi @(userRole == "Admin" ? "bi-shield-lock-fill" : userRole == "Staff" ? "bi-shield-check" : userRole == "Courier" ? "bi-scooter" : "bi-person-check") me-1"></i>
                         @userName (@userRole)
                     </span>
                     <a asp-controller="Home" asp-action="Logout" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
@@ -66,6 +68,13 @@
                         <a class="nav-pill @(ViewContext.RouteData.Values["action"]?.ToString() == "LiveTracker" ? "active" : "")"
                            asp-controller="Home" asp-action="LiveTracker">
                             <i class="bi bi-broadcast me-1"></i> Live Ticket View
+                        </a>
+                    }
+                    else if (userRole == "Courier")
+                    {
+                        <a class="nav-pill @(ViewContext.RouteData.Values["action"]?.ToString() == "Dashboard" ? "active" : "")"
+                           asp-controller="Courier" asp-action="Dashboard">
+                            <i class="bi bi-scooter me-1"></i> Lokomove Rides
                         </a>
                     }
                     else
@@ -123,7 +132,7 @@
     }
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    @if (userRole == "Customer" || userRole == "Staff" || userRole == "Admin")
+    @if (userRole == "Customer" || userRole == "Staff" || userRole == "Admin" || userRole == "Courier")
     {
         <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.0/dist/browser/signalr.min.js"></script>
     }
@@ -135,7 +144,7 @@
             }, 3000);
         });
     </script>
-    @if (userRole == "Customer" || userRole == "Staff" || userRole == "Admin")
+    @if (userRole == "Customer" || userRole == "Staff" || userRole == "Admin" || userRole == "Courier")
     {
         <div class="toast-container position-fixed end-0 p-3" style="z-index:1090;bottom:5.5rem;">
             <div id="liveUpdateToast" class="toast border-0 shadow" role="status" aria-live="polite" data-bs-delay="3000">
