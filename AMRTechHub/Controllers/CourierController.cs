@@ -58,7 +58,7 @@ namespace AMRTechHub.Controllers
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Unable to load the Lokomove workspace: " + ex.Message;
+                TempData["Error"] = "Lokomove error: " + ex.Message;
                 return View(new CourierDashboardViewModel { Profile = new CourierProfile { UserId = courierId, FullName = HttpContext.Session.GetString("UserName") ?? "Rider" } });
             }
         }
@@ -69,14 +69,21 @@ namespace AMRTechHub.Controllers
             if (!TryGetCourier(out int courierId))
                 return RedirectToAction("Login", "Home");
 
-            var profile = _db.GetCourierProfile(courierId);
-            if (profile == null) return RedirectToAction("Dashboard");
+            try
+            {
+                var profile = _db.GetCourierProfile(courierId);
+                if (profile == null) return RedirectToAction("Dashboard");
 
-            bool next = !profile.IsAvailable;
-            _db.SetCourierAvailability(courierId, next);
-            TempData["Success"] = next
-                ? "You are online. New Lokomove pickup jobs will appear here."
-                : "You are offline. You will not receive new pickup jobs until you go online again.";
+                bool next = !profile.IsAvailable;
+                _db.SetCourierAvailability(courierId, next);
+                TempData["Success"] = next
+                    ? "You are online. New Lokomove pickup jobs will appear here."
+                    : "You are offline. You will not receive new pickup jobs until you go online again.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Lokomove error: " + ex.Message;
+            }
             return RedirectToAction("Dashboard");
         }
 
@@ -86,22 +93,29 @@ namespace AMRTechHub.Controllers
             if (!TryGetCourier(out int courierId))
                 return RedirectToAction("Login", "Home");
 
-            var before = _db.GetDeliveryById(deliveryId);
-            var result = _db.AcceptDelivery(deliveryId, courierId);
-            if (result.Success)
+            try
             {
-                TempData["Success"] = result.Message;
-                if (before?.CustomerUserId is int customerId)
+                var before = _db.GetDeliveryById(deliveryId);
+                var result = _db.AcceptDelivery(deliveryId, courierId);
+                if (result.Success)
                 {
-                    await _live.NotifyUserAsync(customerId, "Your Lokomove rider accepted the pickup and is on the way.");
-                    await _live.NotifyChatMessageAsync(customerId, courierId);
+                    TempData["Success"] = result.Message;
+                    if (before?.CustomerUserId is int customerId)
+                    {
+                        await _live.NotifyUserAsync(customerId, "Your Lokomove rider accepted the pickup and is on the way.");
+                        await _live.NotifyChatMessageAsync(customerId, courierId);
+                    }
+                    await _live.NotifyStaffAsync($"Lokomove rider accepted pickup {before?.TicketCode}.");
+                    await _live.NotifyRoleAsync("Admin", $"Lokomove rider accepted pickup {before?.TicketCode}.");
                 }
-                await _live.NotifyStaffAsync($"Lokomove rider accepted pickup {before?.TicketCode}.");
-                await _live.NotifyRoleAsync("Admin", $"Lokomove rider accepted pickup {before?.TicketCode}.");
+                else
+                {
+                    TempData["Error"] = result.Message;
+                }
             }
-            else
+            catch (Exception ex)
             {
-                TempData["Error"] = result.Message;
+                TempData["Error"] = "Lokomove error: " + ex.Message;
             }
             return RedirectToAction("Dashboard");
         }
@@ -112,13 +126,26 @@ namespace AMRTechHub.Controllers
             if (!TryGetCourier(out int courierId))
                 return RedirectToAction("Login", "Home");
 
-            var before = _db.GetDeliveryById(deliveryId);
-            var result = _db.DeclineDelivery(deliveryId, courierId, reason);
-            TempData[result.Success ? "Success" : "Error"] = result.Message;
-            if (result.Success)
+            if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length < 4)
             {
-                await _live.NotifyRoleAsync("Admin", $"A Lokomove rider declined pickup {before?.TicketCode}. Assign another rider.");
-                await _live.NotifyStaffAsync($"A Lokomove rider declined pickup {before?.TicketCode}; matching another rider.");
+                TempData["Error"] = "Decline Exception: please tell AMR Tech Hub why you can't take this pickup (e.g., too far, vehicle issue).";
+                return RedirectToAction("Dashboard");
+            }
+
+            try
+            {
+                var before = _db.GetDeliveryById(deliveryId);
+                var result = _db.DeclineDelivery(deliveryId, courierId, reason.Trim());
+                TempData[result.Success ? "Success" : "Error"] = result.Message;
+                if (result.Success)
+                {
+                    await _live.NotifyRoleAsync("Admin", $"A Lokomove rider declined pickup {before?.TicketCode}. Reason: {reason.Trim()}. Assign another rider.");
+                    await _live.NotifyStaffAsync($"A Lokomove rider declined pickup {before?.TicketCode}; matching another rider.");
+                }
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Lokomove error: " + ex.Message;
             }
             return RedirectToAction("Dashboard");
         }
@@ -129,17 +156,24 @@ namespace AMRTechHub.Controllers
             if (!TryGetCourier(out int courierId))
                 return RedirectToAction("Login", "Home");
 
-            var before = _db.GetDeliveryById(deliveryId);
-            var result = _db.MarkPickedUp(deliveryId, courierId);
-            TempData[result.Success ? "Success" : "Error"] = result.Message;
-            if (result.Success)
+            try
             {
-                if (before?.CustomerUserId is int customerId)
+                var before = _db.GetDeliveryById(deliveryId);
+                var result = _db.MarkPickedUp(deliveryId, courierId);
+                TempData[result.Success ? "Success" : "Error"] = result.Message;
+                if (result.Success)
                 {
-                    await _live.NotifyUserAsync(customerId, "Your device was picked up and is on the way to AMR Tech Hub.");
-                    await _live.NotifyChatMessageAsync(customerId, courierId);
+                    if (before?.CustomerUserId is int customerId)
+                    {
+                        await _live.NotifyUserAsync(customerId, "Your device was picked up and is on the way to AMR Tech Hub.");
+                        await _live.NotifyChatMessageAsync(customerId, courierId);
+                    }
+                    await _live.NotifyStaffAsync($"Lokomove pickup {before?.TicketCode} is in transit to the shop.");
                 }
-                await _live.NotifyStaffAsync($"Lokomove pickup {before?.TicketCode} is in transit to the shop.");
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Lokomove error: " + ex.Message;
             }
             return RedirectToAction("Dashboard");
         }
@@ -150,18 +184,25 @@ namespace AMRTechHub.Controllers
             if (!TryGetCourier(out int courierId))
                 return RedirectToAction("Login", "Home");
 
-            var before = _db.GetDeliveryById(deliveryId);
-            var result = _db.MarkDelivered(deliveryId, courierId);
-            TempData[result.Success ? "Success" : "Error"] = result.Message;
-            if (result.Success)
+            try
             {
-                if (before?.CustomerUserId is int customerId)
+                var before = _db.GetDeliveryById(deliveryId);
+                var result = _db.MarkDelivered(deliveryId, courierId);
+                TempData[result.Success ? "Success" : "Error"] = result.Message;
+                if (result.Success)
                 {
-                    await _live.NotifyUserAsync(customerId, "Your device was delivered to AMR Tech Hub. Diagnostics will start next.");
-                    await _live.NotifyChatMessageAsync(customerId, courierId);
+                    if (before?.CustomerUserId is int customerId)
+                    {
+                        await _live.NotifyUserAsync(customerId, "Your device was delivered to AMR Tech Hub. Diagnostics will start next.");
+                        await _live.NotifyChatMessageAsync(customerId, courierId);
+                    }
+                    await _live.NotifyStaffAsync($"Device for {before?.TicketCode} arrived via Lokomove.");
+                    await _live.NotifyRoleAsync("Admin", $"Lokomove delivery {before?.TicketCode} completed.");
                 }
-                await _live.NotifyStaffAsync($"Device for {before?.TicketCode} arrived via Lokomove.");
-                await _live.NotifyRoleAsync("Admin", $"Lokomove delivery {before?.TicketCode} completed.");
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Lokomove error: " + ex.Message;
             }
             return RedirectToAction("Dashboard");
         }
@@ -184,9 +225,16 @@ namespace AMRTechHub.Controllers
                 return RedirectToAction("Dashboard");
             }
 
-            _db.SendCourierChatMessage(courierId, delivery.CustomerUserId.Value, message);
-            await _live.NotifyChatMessageAsync(delivery.CustomerUserId.Value, courierId);
-            TempData["Success"] = $"Message sent to {delivery.CustomerName}.";
+            try
+            {
+                _db.SendCourierChatMessage(courierId, delivery.CustomerUserId.Value, message);
+                await _live.NotifyChatMessageAsync(delivery.CustomerUserId.Value, courierId);
+                TempData["Success"] = $"Message sent to {delivery.CustomerName}.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Lokomove error: " + ex.Message;
+            }
             return RedirectToAction("Dashboard");
         }
     }

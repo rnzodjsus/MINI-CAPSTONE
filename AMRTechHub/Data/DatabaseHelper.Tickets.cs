@@ -19,7 +19,8 @@ namespace AMRTechHub.Data
             using NpgsqlCommand cmd = new(query, conn);
             cmd.Parameters.AddWithValue("@ServiceName", serviceName.Trim());
             object? result = cmd.ExecuteScalar();
-            return result != null && result != DBNull.Value ? Convert.ToDecimal(result) : 2500.00m;
+            // Custom / free-typed services have no listing price until the technician quotes after inspection.
+            return result != null && result != DBNull.Value ? Convert.ToDecimal(result) : 0m;
         }
 
         public string CreateRepairTicket(int? userId, string customerName, string customerContact, string deviceType, string deviceModel, string serviceCategory, string issueDescription, string? preferredDate, string? preferredTime, string? paymentPreference = null, string intakeChannel = "Booking")
@@ -632,6 +633,21 @@ namespace AMRTechHub.Data
                 NotifyRole(conn, null, "Staff", "Booking cancelled", notification, "Repair Update", $"/Home/StaffInbox?search={code}");
                 NotifyRole(conn, null, "Admin", "Booking cancelled", notification, "Repair Update", $"/Home/AdminConsole");
             }
+        }
+
+        public const int MaxRepairsPerSlot = 3;
+
+        // Capacity guard for booking: how many non-cancelled repairs already sit in this date + time slot.
+        public int CountScheduledRepairs(string preferredDate, string preferredTime)
+        {
+            using NpgsqlConnection conn = new(_connectionString);
+            conn.Open();
+            using NpgsqlCommand cmd = new(@"SELECT COUNT(1) FROM RepairTickets
+                                            WHERE PreferredDate = @Date AND COALESCE(PreferredTime, '') = @Time
+                                              AND Status <> 'Cancelled'", conn);
+            cmd.Parameters.AddWithValue("@Date", preferredDate.Trim());
+            cmd.Parameters.AddWithValue("@Time", (preferredTime ?? string.Empty).Trim());
+            return Convert.ToInt32(cmd.ExecuteScalar());
         }
     }
 }

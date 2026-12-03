@@ -118,7 +118,11 @@ namespace AMRTechHub.Controllers
                 ? string.Empty
                 : $@"
 
-Lokomove pickup: a rider will collect the device at {delivery.PickupAddress} (contact {delivery.PickupContact}). Pickup fee ₱{delivery.Fee:N2} is paid directly to the rider. We will message you here the moment a rider accepts — you can also reply to your rider in this chat.";
+Lokomove pickup: your request to collect the device at {delivery.PickupAddress} (contact {delivery.PickupContact}) is pending AMR Tech Hub approval. Once approved, a rider is matched and we will message you here — you can also reply to your rider in this chat. Pickup fee ₱{delivery.Fee:N2} is paid directly to the rider.";
+
+            string estimateLine = ticket.EstimatedTotal > 0
+                ? $"Estimated total: ₱{ticket.EstimatedTotal:N2}"
+                : "Estimated total: quote after inspection";
 
             return $@"Hi {ticket.CustomerName}!
 
@@ -127,7 +131,7 @@ Thank you for booking with AMR Tech Hub — your repair request is confirmed.
 Ticket: {ticket.TicketCode}
 Device: {ticket.DeviceModel} ({deviceLabel})
 Service: {ticket.ServiceCategory}{scheduleLine}
-Estimated total: ₱{ticket.EstimatedTotal:N2}
+{estimateLine}
 Payment option: {ticket.PaymentPreference}{pickupLine}
 
 Follow the repair and view your order details here:
@@ -795,6 +799,12 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             try
             {
                 string preference = NormalizePaymentPreference(paymentPreference);
+                if (!string.IsNullOrWhiteSpace(preferredDate) && !string.IsNullOrWhiteSpace(preferredTime)
+                    && _db.CountScheduledRepairs(preferredDate, preferredTime) >= DatabaseHelper.MaxRepairsPerSlot)
+                {
+                    TempData["Error"] = $"Schedule Exception: {preferredDate} • {preferredTime} already has {DatabaseHelper.MaxRepairsPerSlot} repairs booked. Please choose another date or time slot.";
+                    return RedirectToAction("Index");
+                }
                 int? userId = HttpContext.Session.GetInt32("UserId");
                 string ticketCode = _db.CreateRepairTicket(
                     userId, customerName, customerContact, catalogDevice.DeviceType, catalogDevice.FullDisplayName,
@@ -803,7 +813,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
 
                 _messenger.SendToContact(customerContact, $"Repair booked: {ticketCode}",
                     wantsPickup
-                        ? $"Hi {customerName.Trim()}, your {catalogDevice.FullDisplayName} is scheduled for '{serviceCategory}'. A Lokomove rider will collect it at {cleanPickupAddress}. Tracking code: {ticketCode}."
+                        ? $"Hi {customerName.Trim()}, your {catalogDevice.FullDisplayName} is scheduled for '{serviceCategory}'. Your Lokomove pickup request for {cleanPickupAddress} is pending AMR Tech Hub approval — we'll notify you once it's approved and a rider is assigned. Tracking code: {ticketCode}."
                         : $"Hi {customerName.Trim()}, your {catalogDevice.FullDisplayName} is scheduled for '{serviceCategory}'. Tracking code: {ticketCode}. Track progress in the AMR Live Tracker.");
                 await _live.NotifyStaffAsync($"New booking {ticketCode} from {customerName.Trim()}", ticketCode);
 
@@ -812,8 +822,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 if (wantsPickup && createdTicket != null)
                 {
                     pickup = _db.CreatePickupDelivery(createdTicket, cleanPickupAddress, cleanPickupContact, pickupNotes, preferredDate, preferredTime);
-                    await _live.NotifyCouriersAsync($"New Lokomove pickup {ticketCode} • {catalogDevice.FullDisplayName} • {cleanPickupAddress}");
-                    await _live.NotifyRoleAsync("Admin", $"Lokomove pickup {ticketCode} is waiting for a rider.");
+                    await _live.NotifyRoleAsync("Admin", $"Lokomove pickup {ticketCode} needs approval before riders see it.");
                 }
 
                 // Automated thank-you chat with the order summary for registered customers.
@@ -831,7 +840,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 }
 
                 TempData["Success"] = wantsPickup
-                    ? $"Repair booked! Your live tracking code is {ticketCode}. Lokomove is matching a rider for pickup — you'll be notified when one accepts."
+                    ? $"Repair booked! Your live tracking code is {ticketCode}. Your Lokomove pickup request is pending AMR Tech Hub approval — we'll notify you once it's approved."
                     : $"Repair booked! Your live tracking code is {ticketCode}.";
                 return RedirectToAction("LiveTracker", new { ticketCode });
             }
@@ -888,6 +897,12 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                     ? DateTime.Now.ToString("yyyy-MM-dd")
                     : preferredDate.Trim();
                 string? dropOffTime = string.IsNullOrWhiteSpace(preferredTime) ? null : preferredTime.Trim();
+                if (dropOffTime != null
+                    && _db.CountScheduledRepairs(dropOffDate, dropOffTime) >= DatabaseHelper.MaxRepairsPerSlot)
+                {
+                    TempData["Error"] = $"Schedule Exception: {dropOffDate} • {dropOffTime} already has {DatabaseHelper.MaxRepairsPerSlot} repairs booked. Please choose another date or time slot.";
+                    return RedirectToAction("StaffInbox", new { tab = "walkin" });
+                }
                 string ticketCode = _db.CreateRepairTicket(
                     linkedCustomer?.UserId, customerName, contact, catalogDevice.DeviceType, catalogDevice.FullDisplayName,
                     serviceCategory, issueDescription, dropOffDate, dropOffTime, preference, intakeChannel: "Walk-in");
@@ -1736,6 +1751,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                     Deliveries = deliveries,
                     CourierCount = couriers.Count(c => c.IsActive),
                     CouriersAvailable = couriers.Count(c => c.IsActive && c.IsAvailable),
+                    PendingApprovals = deliveries.Count(d => d.Status == "Pending Approval"),
                     PickupsAwaiting = deliveries.Count(d => d.Status == "Awaiting Courier"),
                     ActiveDeliveries = deliveries.Count(d => d.IsActive),
                     DeliveredToday = deliveries.Count(d => d.Status == "Delivered" && d.DeliveredAt?.Date == DateTime.Now.Date),
@@ -1916,9 +1932,39 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             if (HttpContext.Session.GetString("UserRole") != "Admin")
                 return RedirectToAction("Login");
 
+            string cleanFirst = (firstName ?? string.Empty).Trim();
+            string cleanLast = (lastName ?? string.Empty).Trim();
+            string cleanPhone = new string((phone ?? string.Empty).Where(char.IsDigit).ToArray());
+            string cleanEmail = (email ?? string.Empty).Trim();
+            if (!DatabaseHelper.IsValidName(cleanLast) || !DatabaseHelper.IsValidName(cleanFirst))
+            {
+                TempData["Error"] = "Courier Exception: Last Name and First Name may contain letters and spaces only. Numbers and symbols are not allowed.";
+                return RedirectToAction("AdminConsole", new { tab = "couriers" });
+            }
+            if (cleanPhone.Length != 11)
+            {
+                TempData["Error"] = "Courier Exception: the phone number must be exactly 11 digits (e.g., 09171234567).";
+                return RedirectToAction("AdminConsole", new { tab = "couriers" });
+            }
+            if (string.IsNullOrWhiteSpace(password) || password.Length < 8)
+            {
+                TempData["Error"] = "Courier Exception: the password must be at least 8 characters long.";
+                return RedirectToAction("AdminConsole", new { tab = "couriers" });
+            }
+            if (string.IsNullOrWhiteSpace(cleanEmail) || !cleanEmail.Contains('@'))
+            {
+                TempData["Error"] = "Courier Exception: please enter a valid email address for the rider.";
+                return RedirectToAction("AdminConsole", new { tab = "couriers" });
+            }
+            if (_db.GetAllUsers().Any(u => string.Equals(u.Email, cleanEmail, StringComparison.OrdinalIgnoreCase)))
+            {
+                TempData["Error"] = $"Courier Exception: {cleanEmail} is already registered. Use a different email for this rider.";
+                return RedirectToAction("AdminConsole", new { tab = "couriers" });
+            }
+
             try
             {
-                var result = _db.CreateCourierAccount(lastName, firstName, middleName, email, phone, vehicleType, plateNumber, serviceArea, password);
+                var result = _db.CreateCourierAccount(cleanLast, cleanFirst, middleName, cleanEmail, cleanPhone, vehicleType, plateNumber, serviceArea, password);
                 TempData[result.Success ? "Success" : "Error"] = result.Message;
             }
             catch (Exception ex)
@@ -1936,6 +1982,19 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
 
             int actorId = HttpContext.Session.GetInt32("UserId") ?? 0;
             string actorName = HttpContext.Session.GetString("UserName") ?? "Administrator";
+
+            var rider = _db.GetCourierProfile(courierUserId);
+            if (rider == null || !rider.IsActive)
+            {
+                TempData["Error"] = "Courier Exception: that rider account is inactive or no longer exists. Pick another rider.";
+                return RedirectToAction("AdminConsole", new { tab = "couriers" });
+            }
+            if (!rider.IsAvailable)
+            {
+                TempData["Error"] = $"Courier Exception: {rider.FullName} is currently offline. Assign an online rider or broadcast the pickup instead.";
+                return RedirectToAction("AdminConsole", new { tab = "couriers" });
+            }
+
             try
             {
                 bool ok = _db.AssignCourier(deliveryId, courierUserId, actorId, actorName);
@@ -1981,6 +2040,60 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             catch (Exception ex)
             {
                 TempData["Error"] = "Unable to broadcast the pickup: " + ex.Message;
+            }
+            return RedirectToAction("AdminConsole", new { tab = "couriers" });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> AdminApprovePickup(int deliveryId)
+        {
+            if (HttpContext.Session.GetString("UserRole") != "Admin")
+                return RedirectToAction("Login");
+
+            int actorId = HttpContext.Session.GetInt32("UserId") ?? 0;
+            string actorName = HttpContext.Session.GetString("UserName") ?? "Administrator";
+            try
+            {
+                var result = _db.ApprovePickup(deliveryId, actorId, actorName);
+                if (result.Success)
+                {
+                    TempData["Success"] = result.Message;
+                    await _live.NotifyCouriersAsync("A Lokomove pickup was approved — open Lokomove to accept it.");
+                }
+                else
+                {
+                    TempData["Error"] = result.Message;
+                }
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Lokomove error: " + ex.Message;
+            }
+            return RedirectToAction("AdminConsole", new { tab = "couriers" });
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> AdminRejectPickup(int deliveryId, string? reason)
+        {
+            if (HttpContext.Session.GetString("UserRole") != "Admin")
+                return RedirectToAction("Login");
+
+            if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length < 4)
+            {
+                TempData["Error"] = "Pickup Exception: please give the customer a short reason (at least 4 characters) for declining the pickup.";
+                return RedirectToAction("AdminConsole", new { tab = "couriers" });
+            }
+
+            int actorId = HttpContext.Session.GetInt32("UserId") ?? 0;
+            string actorName = HttpContext.Session.GetString("UserName") ?? "Administrator";
+            try
+            {
+                var result = _db.RejectPickup(deliveryId, reason.Trim(), actorId, actorName);
+                TempData[result.Success ? "Success" : "Error"] = result.Message;
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Lokomove error: " + ex.Message;
             }
             return RedirectToAction("AdminConsole", new { tab = "couriers" });
         }

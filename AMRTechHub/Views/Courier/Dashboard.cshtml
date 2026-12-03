@@ -177,7 +177,7 @@
                                     <form asp-action="Decline" method="post" class="d-flex flex-column flex-sm-row gap-2">
                                         <input type="hidden" name="deliveryId" value="@job.DeliveryId" />
                                         <input type="text" name="reason" class="form-control form-control-sm" maxlength="160"
-                                               placeholder="Reason (e.g., too far, bike issue) — optional" />
+                                               required minlength="4" placeholder="Reason (required, e.g., too far, bike issue)" />
                                         <button type="submit" class="loko-btn loko-btn-danger text-nowrap"><i class="bi bi-send"></i> Send decline</button>
                                     </form>
                                 </div>
@@ -256,7 +256,7 @@
                                         <form asp-action="Decline" method="post" class="d-flex flex-column flex-sm-row gap-2">
                                             <input type="hidden" name="deliveryId" value="@job.DeliveryId" />
                                             <input type="text" name="reason" class="form-control form-control-sm" maxlength="160"
-                                                   placeholder="Reason (e.g., too far, bike issue) — optional" />
+                                                   required minlength="4" placeholder="Reason (required, e.g., too far, bike issue)" />
                                             <button type="submit" class="loko-btn loko-btn-danger text-nowrap"><i class="bi bi-send"></i> Send decline</button>
                                         </form>
                                     </div>

@@ -30,6 +30,7 @@
     };
     string DeliveryBadge(string status) => status switch
     {
+        "Pending Approval" => "bg-danger-subtle text-danger-emphasis border border-danger-subtle",
         "Awaiting Courier" => "bg-warning-subtle text-warning-emphasis border border-warning-subtle",
         "Assigned" => "bg-primary-subtle text-primary-emphasis border border-primary-subtle",
         "Accepted" => "bg-info-subtle text-info-emphasis border border-info-subtle",
@@ -601,6 +602,17 @@
                 <div class="admin-kpi">
                     <div class="d-flex justify-content-between align-items-start">
                         <div>
+                            <div class="kpi-value">@Model.PendingApprovals</div>
+                            <div class="kpi-label">Pickups to approve</div>
+                        </div>
+                        <span class="kpi-icon" style="background:#FEE2E2;color:#B91C1C;"><i class="bi bi-shield-exclamation"></i></span>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-4 col-xl">
+                <div class="admin-kpi">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
                             <div class="kpi-value">@Model.PickupsAwaiting</div>
                             <div class="kpi-label">Pickups awaiting rider</div>
                         </div>
@@ -736,7 +748,24 @@
                                                 </div>
                                             </div>
                                             <div class="col-md-5">
-                                                @if (d.IsUnassigned || d.Status == "Assigned")
+                                                @if (d.IsPendingApproval)
+                                                {
+                                                    <div class="text-end">
+                                                        <form asp-action="AdminApprovePickup" method="post" class="mb-1">
+                                                            <input type="hidden" name="deliveryId" value="@d.DeliveryId" />
+                                                            <button type="submit" class="loko-btn loko-btn-accept" style="padding:6px 12px;font-size:0.75rem;"><i class="bi bi-check2-circle"></i> Approve pickup</button>
+                                                        </form>
+                                                        <button type="button" class="loko-btn loko-btn-ghost" data-bs-toggle="collapse" data-bs-target="#rejectPickup-@d.DeliveryId" style="padding:6px 10px;font-size:0.75rem;"><i class="bi bi-x-circle"></i> Decline</button>
+                                                        <div class="collapse mt-2" id="rejectPickup-@d.DeliveryId">
+                                                            <form asp-action="AdminRejectPickup" method="post" class="d-flex flex-column gap-1">
+                                                                <input type="hidden" name="deliveryId" value="@d.DeliveryId" />
+                                                                <input name="reason" class="form-control form-control-sm" required minlength="4" maxlength="200" placeholder="Reason (e.g., outside service area)" />
+                                                                <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill" style="font-size:0.72rem;">Confirm decline — keeps booking as walk-in</button>
+                                                            </form>
+                                                        </div>
+                                                    </div>
+                                                }
+                                                else if (d.IsUnassigned || d.Status == "Assigned")
                                                 {
                                                     <form asp-action="AdminAssignCourier" method="post" class="d-flex gap-1 mb-1">
                                                         <input type="hidden" name="deliveryId" value="@d.DeliveryId" />
@@ -744,7 +773,14 @@
                                                             <option value="">Select rider…</option>
                                                             @foreach (var rider in Model.Couriers.Where(r => r.IsActive))
                                                             {
-                                                                <option value="@rider.UserId">@rider.FullName @(rider.IsAvailable ? "• online" : "• offline")</option>
+                                                                if (rider.IsAvailable)
+                                                                {
+                                                                    <option value="@rider.UserId">@rider.FullName • online</option>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <option value="@rider.UserId" disabled>@rider.FullName • offline</option>
+                                                                }
                                                             }
                                                         </select>
                                                         <button type="submit" class="loko-btn loko-btn-accept btn-sm px-2 text-nowrap" style="padding:6px 10px;font-size:0.75rem;">Assign</button>

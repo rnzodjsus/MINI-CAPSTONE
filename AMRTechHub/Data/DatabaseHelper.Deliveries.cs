@@ -217,7 +217,7 @@ namespace AMRTechHub.Data
 
             using (NpgsqlCommand cmd = new(@"INSERT INTO Deliveries
                     (TicketId, TicketCode, Mode, PickupAddress, PickupContact, PickupNotes, PreferredPickupDate, PreferredPickupTime, Status, Fee)
-                    VALUES (@TicketId, @TicketCode, 'Pickup', @Address, @Contact, @Notes, @Date, @Time, 'Awaiting Courier', @Fee)
+                    VALUES (@TicketId, @TicketCode, 'Pickup', @Address, @Contact, @Notes, @Date, @Time, 'Pending Approval', @Fee)
                     ON CONFLICT (TicketId) DO NOTHING", conn, transaction))
             {
                 cmd.Parameters.AddWithValue("@TicketId", ticket.TicketId);
@@ -234,14 +234,11 @@ namespace AMRTechHub.Data
             if (ticket.UserId.HasValue)
             {
                 InsertNotification(conn, transaction, ticket.UserId.Value, "Lokomove pickup requested",
-                    $"{ticket.TicketCode}: a Lokomove rider will collect your {ticket.DeviceModel} at {pickupAddress.Trim()}. Pickup fee ₱{LokomovePickupFee:N2} (paid to the rider). We will message you the moment a rider accepts.",
+                    $"{ticket.TicketCode}: your pickup request for {ticket.DeviceModel} at {pickupAddress.Trim()} was submitted. AMR Tech Hub will review it first — pickup fee ₱{LokomovePickupFee:N2} (paid to the rider). You will be notified once approved.",
                     "Delivery", $"/Home/OrderDetails?ticketCode={ticket.TicketCode}");
             }
-            NotifyRole(conn, transaction, "Courier", "New Lokomove pickup job",
-                $"{ticket.TicketCode} • {ticket.DeviceModel} • {pickupAddress.Trim()} — open Lokomove to accept or decline.",
-                "Delivery", "/Courier/Dashboard");
-            NotifyRole(conn, transaction, "Admin", "Pickup request needs a rider",
-                $"{ticket.TicketCode} for {ticket.CustomerName} is waiting for a Lokomove rider in the Couriers tab.",
+            NotifyRole(conn, transaction, "Admin", "Pickup request needs approval",
+                $"{ticket.TicketCode} for {ticket.CustomerName} is waiting for admin approval in the Couriers tab.",
                 "Delivery", "/Home/AdminConsole?tab=couriers");
             InsertAuditLog(conn, ticket.UserId, ticket.CustomerName, ticket.UserId.HasValue ? "Customer" : "Guest",
                 "Pickup Requested", "RepairTicket", ticket.TicketCode,
@@ -320,6 +317,75 @@ namespace AMRTechHub.Data
                 $"Broadcast pickup {delivery.TicketCode} to all available Lokomove riders.", transaction);
             transaction.Commit();
             return true;
+        }
+
+        public (bool Success, string Message) ApprovePickup(int deliveryId, int actorId, string actorName)
+        {
+            using NpgsqlConnection conn = new(_connectionString);
+            conn.Open();
+            using NpgsqlTransaction transaction = conn.BeginTransaction();
+
+            Delivery? delivery = ReadOneDelivery(conn, " WHERE d.DeliveryId = @Id", p => p.AddWithValue("@Id", deliveryId), transaction, forUpdate: true);
+            if (delivery == null) return (false, "That pickup request no longer exists.");
+            if (delivery.Status != "Pending Approval")
+                return (false, "This pickup request was already handled.");
+
+            using (NpgsqlCommand cmd = new(@"UPDATE Deliveries
+                                             SET Status = 'Awaiting Courier', UpdatedAt = (now() AT TIME ZONE 'Asia/Manila')
+                                             WHERE DeliveryId = @Id", conn, transaction))
+            {
+                cmd.Parameters.AddWithValue("@Id", deliveryId);
+                cmd.ExecuteNonQuery();
+            }
+
+            if (delivery.CustomerUserId.HasValue)
+            {
+                InsertNotification(conn, transaction, delivery.CustomerUserId.Value, "Lokomove pickup approved",
+                    $"{delivery.TicketCode}: AMR Tech Hub approved your pickup request. We are matching a Lokomove rider now — pickup fee ₱{delivery.Fee:N2} is paid to the rider.",
+                    "Delivery", $"/Home/OrderDetails?ticketCode={delivery.TicketCode}");
+            }
+            NotifyRole(conn, transaction, "Courier", "New Lokomove pickup job",
+                $"{delivery.TicketCode} • {delivery.DeviceModel} • {delivery.PickupAddress} — open Lokomove to accept or decline.",
+                "Delivery", "/Courier/Dashboard");
+            InsertAuditLog(conn, actorId, actorName, "Admin", "Pickup Approved", "RepairTicket", delivery.TicketCode,
+                $"Approved Lokomove pickup {delivery.TicketCode} for {delivery.CustomerName} ({delivery.PickupAddress}).", transaction);
+            transaction.Commit();
+            return (true, $"Pickup {delivery.TicketCode} approved. Riders were notified.");
+        }
+
+        public (bool Success, string Message) RejectPickup(int deliveryId, string? reason, int actorId, string actorName)
+        {
+            using NpgsqlConnection conn = new(_connectionString);
+            conn.Open();
+            using NpgsqlTransaction transaction = conn.BeginTransaction();
+
+            Delivery? delivery = ReadOneDelivery(conn, " WHERE d.DeliveryId = @Id", p => p.AddWithValue("@Id", deliveryId), transaction, forUpdate: true);
+            if (delivery == null) return (false, "That pickup request no longer exists.");
+            if (delivery.Status != "Pending Approval")
+                return (false, "This pickup request was already handled.");
+
+            string cleanReason = (reason ?? string.Empty).Trim();
+            if (cleanReason.Length > 200) cleanReason = cleanReason[..200];
+
+            using (NpgsqlCommand cmd = new(@"UPDATE Deliveries
+                                             SET Status = 'Cancelled', DeclineReason = @Reason, UpdatedAt = (now() AT TIME ZONE 'Asia/Manila')
+                                             WHERE DeliveryId = @Id", conn, transaction))
+            {
+                cmd.Parameters.AddWithValue("@Reason", string.IsNullOrWhiteSpace(cleanReason) ? DBNull.Value : cleanReason);
+                cmd.Parameters.AddWithValue("@Id", deliveryId);
+                cmd.ExecuteNonQuery();
+            }
+
+            if (delivery.CustomerUserId.HasValue)
+            {
+                InsertNotification(conn, transaction, delivery.CustomerUserId.Value, "Lokomove pickup declined",
+                    $"{delivery.TicketCode}: your pickup request was declined{(string.IsNullOrWhiteSpace(cleanReason) ? "" : $" — {cleanReason}")}. Your booking stays valid; please bring the device to AMR Tech Hub on your scheduled date.",
+                    "Delivery", $"/Home/OrderDetails?ticketCode={delivery.TicketCode}");
+            }
+            InsertAuditLog(conn, actorId, actorName, "Admin", "Pickup Rejected", "RepairTicket", delivery.TicketCode,
+                $"Declined Lokomove pickup {delivery.TicketCode} for {delivery.CustomerName}{(string.IsNullOrWhiteSpace(cleanReason) ? "" : $": {cleanReason}")}. Booking kept as walk-in.", transaction);
+            transaction.Commit();
+            return (true, $"Pickup {delivery.TicketCode} declined. The customer was told to walk in instead.");
         }
 
         public (bool Success, string Message) AcceptDelivery(int deliveryId, int courierUserId)

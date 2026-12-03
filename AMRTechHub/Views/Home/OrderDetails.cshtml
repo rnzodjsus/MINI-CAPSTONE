@@ -118,7 +118,14 @@
         </div>
         <div class="text-md-end">
             <div class="small" style="opacity:.72;">Total repair bill</div>
-            <div class="fs-3 fw-800">₱@ticket.EstimatedTotal.ToString("N2")</div>
+            @if (ticket.EstimatedTotal > 0)
+            {
+                <div class="fs-3 fw-800">₱@ticket.EstimatedTotal.ToString("N2")</div>
+            }
+            else
+            {
+                <div class="fs-5 fw-800">Quote after inspection</div>
+            }
             <span class="badge rounded-pill text-bg-light text-dark">@ticket.Status</span>
         </div>
     </div>
@@ -167,6 +174,13 @@
             {
                 <div class="alert alert-secondary rounded-4 small mb-3">
                     <i class="bi bi-x-circle me-1"></i> This pickup was cancelled. You can still bring the device to the shop directly.
+                </div>
+            }
+            else if (dlv.IsPendingApproval)
+            {
+                <div class="alert rounded-4 small mb-3" style="background:#FFF7ED;border:1px solid #FDE3C9;color:#9A3412;">
+                    <div class="fw-bold mb-1"><i class="bi bi-shield-exclamation me-1"></i> Waiting for AMR Tech Hub approval</div>
+                    Your Lokomove pickup request was submitted. AMR Tech Hub reviews every home pickup first — once approved, a rider is matched and you'll be notified here. If it's declined, your booking stays valid and you can simply drop the device off at the shop.
                 </div>
             }
             else
@@ -221,8 +235,16 @@
                     {
                         <div class="border rounded-4 p-3 text-center" style="border-color:#FDE3C9 !important;background:#FFF9F3;">
                             <i class="bi bi-hourglass-split fs-4" style="color:#EA580C;"></i>
-                            <div class="fw-bold text-dark small mt-1">Matching a rider</div>
-                            <div class="text-micro text-muted">A nearby Lokomove rider will accept your pickup shortly. You'll be notified.</div>
+                            @if (dlv.IsPendingApproval)
+                            {
+                                <div class="fw-bold text-dark small mt-1">Pending approval</div>
+                                <div class="text-micro text-muted">AMR Tech Hub will review this pickup request before a rider is matched.</div>
+                            }
+                            else
+                            {
+                                <div class="fw-bold text-dark small mt-1">Matching a rider</div>
+                                <div class="text-micro text-muted">A nearby Lokomove rider will accept your pickup shortly. You'll be notified.</div>
+                            }
                         </div>
                     }
                 </div>
@@ -279,7 +301,7 @@
                     }
                 </div>
                 <div class="text-end">
-                    <div class="fw-800">₱@ticket.EstimatedTotal.ToString("N2")</div>
+                    <div class="fw-800">@(ticket.EstimatedTotal > 0 ? $"₱{ticket.EstimatedTotal:N2}" : "Quote after inspection")</div>
                     <div class="text-muted" style="font-size:0.7rem;">Repair total</div>
                 </div>
             </div>
@@ -421,7 +443,7 @@
             <hr class="my-2" />
             <div class="d-flex justify-content-between fw-800">
                 <span>Total repair bill</span>
-                <span>₱@ticket.EstimatedTotal.ToString("N2")</span>
+                <span>@(ticket.EstimatedTotal > 0 ? $"₱{ticket.EstimatedTotal:N2}" : "Quote after inspection")</span>
             </div>
             <div class="d-flex justify-content-between small text-muted mt-1">
                 <span>Amount paid</span>

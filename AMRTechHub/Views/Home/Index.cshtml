@@ -385,7 +385,7 @@
                                 <div class="ticket-mini-device">@t.DeviceModel</div>
                                 <div class="ticket-mini-meta">
                                     <span class="text-truncate"><i class="bi bi-tools me-1"></i>@t.ServiceCategory</span>
-                                    <span class="fw-bold text-dark">₱@t.EstimatedTotal.ToString("N2")</span>
+                                    <span class="fw-bold text-dark">@(t.EstimatedTotal > 0 ? $"₱{t.EstimatedTotal:N2}" : "Quote after inspection")</span>
                                 </div>
                             </a>
                         }
@@ -651,8 +651,8 @@
             }
             suggestedServiceLabel.textContent = `Custom Repair: "${typedService}"`;
             suggestedMetaLabel.textContent = 'Diagnostic inspection included before final quote';
-            suggestedPriceValue.textContent = '₱2,500.00';
-            suggestedPriceTag.textContent = 'Base Diagnostic Estimate';
+            suggestedPriceValue.textContent = '—';
+            suggestedPriceTag.textContent = 'Quote after inspection';
             suggestedPriceBanner.classList.remove('d-none');
         }
     }
@@ -759,7 +759,7 @@
                 serviceMenu.innerHTML = `
                     <div class="amr-autocomplete-item text-muted small">
                         <span>Use custom repair: "<strong class="text-dark">${query.trim()}</strong>"</span>
-                        <span class="fw-bold text-dark">Est. ₱2,500.00</span>
+                        <span class="fw-bold text-dark">Quote after inspection</span>
                     </div>`;
                 serviceMenu.classList.remove('d-none');
             } else {

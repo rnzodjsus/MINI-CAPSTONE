@@ -460,6 +460,10 @@ namespace AMRTechHub.Data
                 UpdatedAt timestamp NOT NULL DEFAULT (now() AT TIME ZONE 'Asia/Manila')
             );
 
+            ALTER TABLE Deliveries DROP CONSTRAINT IF EXISTS deliveries_status_check;
+            ALTER TABLE Deliveries ADD CONSTRAINT deliveries_status_check
+                CHECK (Status IN ('Pending Approval', 'Awaiting Courier', 'Assigned', 'Accepted', 'Picked Up', 'Delivered', 'Cancelled'));
+
             CREATE INDEX IF NOT EXISTS IX_Deliveries_Status ON Deliveries(Status, CreatedAt DESC);
             CREATE INDEX IF NOT EXISTS IX_Deliveries_Courier ON Deliveries(CourierUserId, UpdatedAt DESC);
             CREATE INDEX IF NOT EXISTS IX_Deliveries_Ticket ON Deliveries(TicketId);

@@ -334,10 +334,12 @@ namespace AMRTechHub.Models
         public string DeviceModel { get; set; } = string.Empty;
         public string ServiceCategory { get; set; } = string.Empty;
         public bool IsPickup => string.Equals(Mode, "Pickup", StringComparison.OrdinalIgnoreCase);
-        public bool IsActive => Status is "Awaiting Courier" or "Assigned" or "Accepted" or "Picked Up";
+        public bool IsActive => Status is "Pending Approval" or "Awaiting Courier" or "Assigned" or "Accepted" or "Picked Up";
         public bool IsUnassigned => Status == "Awaiting Courier";
+        public bool IsPendingApproval => Status == "Pending Approval";
         public string StatusLabel => Status switch
         {
+            "Pending Approval" => "Waiting for admin approval",
             "Awaiting Courier" => "Waiting for a rider",
             "Assigned" => "Rider assigned — awaiting response",
             "Accepted" => "Rider on the way to you",
@@ -348,6 +350,7 @@ namespace AMRTechHub.Models
         };
         public int ProgressStep => Status switch
         {
+            "Pending Approval" => 0,
             "Awaiting Courier" => 0,
             "Assigned" => 1,
             "Accepted" => 2,
@@ -417,6 +420,7 @@ namespace AMRTechHub.Models
         public decimal InventoryStockValue { get; set; }
         public int CourierCount { get; set; }
         public int CouriersAvailable { get; set; }
+        public int PendingApprovals { get; set; }
         public int PickupsAwaiting { get; set; }
         public int ActiveDeliveries { get; set; }
         public int DeliveredToday { get; set; }
