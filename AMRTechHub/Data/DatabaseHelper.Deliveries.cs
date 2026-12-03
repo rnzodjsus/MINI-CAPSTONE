@@ -794,7 +794,7 @@ You can reply here anytime. See you soon!";
                                 DigitalPaid = DigitalPaid + @Digital,
                                 PaymentMethod = @Method,
                                 PaymentStatus = @Status,
-                                PaymentReference = left(COALESCE(PaymentReference, '') || @Ref, 150),
+                                PaymentReference = left(CASE WHEN COALESCE(PaymentReference, '') = '' THEN @Ref ELSE PaymentReference || ' | ' || @Ref END, 150),
                                 TechnicianNotes = left(COALESCE(TechnicianNotes, '') || @Note, 500),
                                 UpdatedAt = (now() AT TIME ZONE 'Asia/Manila')
                             WHERE TicketId = @TicketId", conn, transaction))
@@ -803,7 +803,7 @@ You can reply here anytime. See you soon!";
                         pay.Parameters.AddWithValue("@Digital", isCash ? 0m : applied);
                         pay.Parameters.AddWithValue("@Method", methodLabel);
                         pay.Parameters.AddWithValue("@Status", nextStatus);
-                        pay.Parameters.AddWithValue("@Ref", $" | Lokomove rider collected ₱{applied:N2} via {delivery.CollectionMethod}");
+                        pay.Parameters.AddWithValue("@Ref", $"Lokomove rider collected ₱{applied:N2} via {delivery.CollectionMethod}");
                         pay.Parameters.AddWithValue("@Note", $" [Lokomove rider collected ₱{applied:N2} via {delivery.CollectionMethod} on delivery — awaiting staff reconciliation.]");
                         pay.Parameters.AddWithValue("@TicketId", delivery.TicketId);
                         pay.ExecuteNonQuery();
