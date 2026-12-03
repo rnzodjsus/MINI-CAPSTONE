@@ -376,12 +376,29 @@
 
     <!-- ==================== TEAM ==================== -->
     <div class="tab-pane fade @(tab == "team" ? "show active" : "")" id="pane-team" role="tabpanel">
+        <div class="card border-0 shadow-sm rounded-4 mb-3">
+            <div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <h5 class="fw-bold mb-0">Team accounts</h5>
+                        <p class="text-muted small mb-0">Staff and Admin accounts are provisioned here; public signup only creates customers.</p>
+                    </div>
+                    <span class="account-count">@teamMembers.Count members</span>
+                </div>
+            </div>
+        </div>
+
         <div class="row g-3">
-            <div class="col-lg-6">
+            <div class="col-xl-5">
                 <div class="card border-0 shadow-sm rounded-4 h-100">
                     <div class="card-body">
-                        <h5 class="fw-bold mb-1">Create a team account</h5>
-                        <p class="text-muted small mb-3">Staff and Admin accounts are provisioned here; public signup only creates customers.</p>
+                        <div class="account-group-head mb-3">
+                            <span class="account-group-icon is-staff"><i class="bi bi-person-plus-fill"></i></span>
+                            <div class="account-group-title">
+                                <h6>Create a team account</h6>
+                                <p>New staff and admins can sign in right away with the temporary password.</p>
+                            </div>
+                        </div>
                         <form asp-action="AdminCreateTeamAccount" method="post" class="row g-2 admin-team-form">
                             <div class="col-6">
                                 <label class="form-label" for="teamFirstName">First name</label>
@@ -421,7 +438,7 @@
                                 <div class="form-text">Must be 8+ characters with uppercase, lowercase, a number, and a symbol. Share it securely; they can change it after signing in.</div>
                             </div>
                             <div class="col-12 mt-3">
-                                <button type="submit" class="btn w-100 rounded-3 fw-bold text-white" style="background-color:#0F5C54;">
+                                <button type="submit" class="btn btn-brand w-100 rounded-3 fw-bold">
                                     <i class="bi bi-person-plus me-1"></i> Create account
                                 </button>
                             </div>
@@ -429,37 +446,55 @@
                     </div>
                 </div>
             </div>
-            <div class="col-lg-6">
-                <div class="card border-0 shadow-sm rounded-4 h-100">
-                    <div class="card-body">
-                        <h5 class="fw-bold mb-3">Current team</h5>
-                        @if (teamMembers.Count == 0)
-                        {
-                            <p class="text-muted small mb-0">No staff or admin accounts yet.</p>
-                        }
-                        else
-                        {
-                            <ul class="list-unstyled mb-0">
-                                @foreach (var member in teamMembers)
-                                {
-                                    <li class="d-flex align-items-center justify-content-between gap-2 py-2 border-bottom">
-                                        <div class="d-flex align-items-center gap-2">
-                                            <span class="brand-badge" style="width:34px;height:34px;font-size:.9rem;">
-                                                <i class="bi @(member.Role == "Admin" ? "bi-shield-lock-fill" : "bi-person-badge-fill")"></i>
-                                            </span>
-                                            <div>
-                                                <div class="fw-semibold">@member.FullName</div>
-                                                <div class="text-muted" style="font-size:.75rem;">
-                                                    @member.Email @(string.IsNullOrWhiteSpace(member.StaffPosition) ? "" : "• " + member.StaffPosition)
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <span class="role-badge @member.Role.ToLowerInvariant()">@member.Role</span>
-                                    </li>
-                                }
-                            </ul>
-                        }
+            <div class="col-xl-7">
+                <div class="account-group mb-0">
+                    <div class="account-group-head">
+                        <span class="account-group-icon is-staff"><i class="bi bi-people-fill"></i></span>
+                        <div class="account-group-title">
+                            <h6>Current team <span class="account-count">@teamMembers.Count</span></h6>
+                            <p>Role changes, password resets, and deactivation are handled in Users &amp; Roles.</p>
+                        </div>
                     </div>
+                    @if (teamMembers.Count == 0)
+                    {
+                        <div class="account-empty">No staff or admin accounts yet.</div>
+                    }
+                    else
+                    {
+                        <div class="row g-3">
+                            @foreach (var member in teamMembers)
+                            {
+                                <div class="col-md-6">
+                                    <article class="account-card account-card-staff h-100">
+                                        <div class="account-card-head">
+                                            <span class="account-avatar">@Initials(member.FullName)</span>
+                                            <div class="account-ident">
+                                                <div class="account-name">
+                                                    @member.FullName
+                                                    @if (member.UserId == Model.CurrentAdminId)
+                                                    {
+                                                        <span class="badge bg-light text-muted border ms-1">You</span>
+                                                    }
+                                                </div>
+                                                <div class="account-email">@member.Email</div>
+                                            </div>
+                                            <span class="role-badge @member.Role.ToLowerInvariant()">@member.Role</span>
+                                        </div>
+                                        <dl class="account-meta">
+                                            <div>
+                                                <dt>Position</dt>
+                                                <dd>@(string.IsNullOrWhiteSpace(member.StaffPosition) ? "—" : member.StaffPosition)</dd>
+                                            </div>
+                                            <div>
+                                                <dt>Last sign-in</dt>
+                                                <dd>@(member.LastLoginAt?.ToString("MMM dd, yyyy hh:mm tt") ?? "Never")</dd>
+                                            </div>
+                                        </dl>
+                                    </article>
+                                </div>
+                            }
+                        </div>
+                    }
                 </div>
             </div>
         </div>
