@@ -286,6 +286,31 @@ body.auth-body > main.auth-stage {
     box-shadow: 0 10px 18px -12px rgba(14, 61, 50, 0.7);
 }
 
+.staff-tabs .nav-link { padding: 0.42rem 0.9rem; }
+.staff-tab-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 22px; height: 20px; padding: 0 0.45rem; margin-left: 0.35rem;
+    border-radius: 999px; background: rgba(15, 92, 84, 0.10); color: #14654F;
+    font-size: 0.72rem; font-weight: 700; line-height: 1;
+}
+.admin-tabs .nav-link.active .staff-tab-badge { background: rgba(255, 255, 255, 0.22); color: #fff; }
+.staff-tab-archive .nav-link { border: 1px solid transparent; }
+.staff-tab-archive .staff-tab-completed { background: #F3FAF7; border-color: #CDE7DC; color: #14654F; }
+.staff-tab-archive .staff-tab-completed:hover { background: #E5F5ED; border-color: #A8D6C4; color: #0F5C54; }
+.staff-tab-archive .staff-tab-cancelled { background: #FDF5F5; border-color: #F0CFCF; color: #B02A2A; }
+.staff-tab-archive .staff-tab-cancelled:hover { background: #FBEAEA; border-color: #E5ACAC; color: #9A2222; }
+.staff-tabs .nav-link.staff-tab-completed.active {
+    background: linear-gradient(135deg, #1B7C60, #114E40);
+    border-color: transparent;
+    color: #fff;
+}
+.staff-tabs .nav-link.staff-tab-cancelled.active {
+    background: linear-gradient(135deg, #C0392B, #8F1D14);
+    border-color: transparent;
+    color: #fff;
+    box-shadow: 0 10px 18px -12px rgba(143, 29, 20, 0.7);
+}
+
 .admin-table thead th { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; color: #64748B; font-weight: 700; border-bottom-width: 1px; }
 .admin-table td { vertical-align: middle; }
 

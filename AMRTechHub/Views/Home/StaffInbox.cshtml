@@ -86,35 +86,37 @@
     </div>
 </div>
 
-<ul class="nav nav-pills admin-tabs mb-4 gap-2" id="staffTabs" role="tablist">
+<ul class="nav nav-pills admin-tabs staff-tabs mb-4 gap-2" id="staffTabs" role="tablist">
     <li class="nav-item">
         <button class="nav-link active fw-semibold" data-bs-toggle="pill" data-bs-target="#ticketsPane" type="button">
-            <i class="bi bi-ticket-detailed me-1"></i> Repair Tickets (@Model.Tickets.Count)
+            <i class="bi bi-ticket-detailed me-1"></i>Repair Tickets <span class="staff-tab-badge">@Model.Tickets.Count</span>
         </button>
     </li>
     <li class="nav-item">
         <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#intakePane" type="button">
-            <i class="bi bi-signpost-split me-1"></i> Customer Intake
+            <i class="bi bi-signpost-split me-1"></i>Customer Intake
         </button>
     </li>
     <li class="nav-item">
         <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#walkInPane" type="button">
-            <i class="bi bi-person-walking me-1"></i> Walk-In Intake
-        </button>
-    </li>
-    <li class="nav-item">
-        <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#completedPane" type="button">
-            <i class="bi bi-patch-check me-1"></i> Completed Devices (@Model.CompletedTickets.Count)
-        </button>
-    </li>
-    <li class="nav-item">
-        <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#cancelledPane" type="button">
-            <i class="bi bi-x-octagon me-1"></i> Cancelled Bookings (@Model.CancelledTickets.Count)
+            <i class="bi bi-person-walking me-1"></i>Walk-In Intake
         </button>
     </li>
     <li class="nav-item">
         <button class="nav-link fw-semibold" data-bs-toggle="pill" data-bs-target="#catalogPane" type="button">
-            <i class="bi bi-tags me-1"></i> Brand-Filtered Services &amp; Models
+            <i class="bi bi-tags me-1"></i>Services &amp; Models
+        </button>
+    </li>
+    <li class="nav-item staff-tab-archive ms-lg-auto">
+        <button class="nav-link fw-semibold staff-tab-completed" data-bs-toggle="pill" data-bs-target="#completedPane" type="button"
+                title="All completed repair devices">
+            <i class="bi bi-patch-check me-1"></i>Completed Devices <span class="staff-tab-badge">@Model.CompletedTickets.Count</span>
+        </button>
+    </li>
+    <li class="nav-item staff-tab-archive">
+        <button class="nav-link fw-semibold staff-tab-cancelled" data-bs-toggle="pill" data-bs-target="#cancelledPane" type="button"
+                title="All cancelled bookings">
+            <i class="bi bi-x-octagon me-1"></i>Cancelled Bookings <span class="staff-tab-badge">@Model.CancelledTickets.Count</span>
         </button>
     </li>
 </ul>
