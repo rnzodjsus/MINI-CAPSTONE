@@ -6,6 +6,16 @@
     int totalUsers = Model.ActiveUsers.Count;
     var teamMembers = Model.ActiveUsers.Where(u => u.Role != "Customer").ToList();
     string[] allStatuses = { "Booked", "Diagnostics", "In Repair", "Ready for Pickup", "Completed", "Cancelled" };
+    string StatusBadgeClass(string status) => status switch
+    {
+        "Booked" => "bg-primary-subtle text-primary-emphasis border border-primary-subtle",
+        "Diagnostics" => "bg-info-subtle text-info-emphasis border border-info-subtle",
+        "In Repair" => "bg-warning-subtle text-warning-emphasis border border-warning-subtle",
+        "Ready for Pickup" => "bg-success-subtle text-success-emphasis border border-success-subtle",
+        "Completed" => "bg-success text-white",
+        "Cancelled" => "bg-danger-subtle text-danger-emphasis border border-danger-subtle",
+        _ => "bg-light text-dark border"
+    };
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
@@ -143,14 +153,17 @@
                     <div class="card-body">
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                             <h5 class="fw-bold mb-0">Recent repair tickets</h5>
-                            <div class="d-flex align-items-center gap-3">
-                                <a asp-action="StaffInbox" asp-route-tab="completed" class="small text-decoration-none">
+                            <div class="d-flex flex-wrap align-items-center gap-1">
+                                <a asp-action="StaffInbox" asp-route-tab="completed"
+                                   class="btn btn-sm btn-outline-success rounded-pill px-2 fw-semibold">
                                     <i class="bi bi-patch-check me-1"></i>Completed devices
                                 </a>
-                                <a asp-action="StaffInbox" asp-route-tab="cancelled" class="small text-decoration-none text-danger">
+                                <a asp-action="StaffInbox" asp-route-tab="cancelled"
+                                   class="btn btn-sm btn-outline-danger rounded-pill px-2 fw-semibold">
                                     <i class="bi bi-x-octagon me-1"></i>Cancelled bookings
                                 </a>
-                                <a asp-action="StaffInbox" class="small text-decoration-none">Open all</a>
+                                <a asp-action="StaffInbox"
+                                   class="btn btn-sm btn-outline-secondary rounded-pill px-2 fw-semibold">Open all</a>
                             </div>
                         </div>
                         @if (Model.Tickets.Count == 0)
@@ -160,7 +173,7 @@
                         else
                         {
                             <div class="table-responsive">
-                                <table class="table table-sm align-middle admin-table mb-0">
+                                <table class="table align-middle admin-table admin-table-lg mb-0">
                                     <thead>
                                         <tr>
                                             <th>Ticket</th>
@@ -173,13 +186,13 @@
                                         @foreach (var ticket in Model.Tickets.Take(8))
                                         {
                                             <tr>
-                                                <td class="fw-semibold">@ticket.TicketCode</td>
+                                                <td class="fw-bold text-nowrap">@ticket.TicketCode</td>
                                                 <td>
-                                                    @ticket.CustomerName
-                                                    <div class="text-muted" style="font-size:.72rem;">@ticket.DeviceModel</div>
+                                                    <div class="fw-semibold">@ticket.CustomerName</div>
+                                                    <div class="text-muted text-micro">@ticket.DeviceModel</div>
                                                 </td>
-                                                <td><span class="badge bg-light text-dark border">@ticket.Status</span></td>
-                                                <td class="text-end">₱@ticket.EstimatedTotal.ToString("N2")</td>
+                                                <td><span class="badge rounded-pill @StatusBadgeClass(ticket.Status)">@ticket.Status</span></td>
+                                                <td class="text-end fw-semibold text-nowrap">₱@ticket.EstimatedTotal.ToString("N2")</td>
                                             </tr>
                                         }
                                     </tbody>
@@ -193,21 +206,21 @@
                 <div class="card border-0 shadow-sm rounded-4 mb-3">
                     <div class="card-body">
                         <h5 class="fw-bold mb-3">Operational snapshot</h5>
-                        <div class="d-flex justify-content-between py-2 border-bottom">
-                            <span class="text-muted small">Open repairs</span>
-                            <strong>@Model.ActiveRepairs</strong>
+                        <div class="snapshot-row">
+                            <span class="snapshot-label">Open repairs</span>
+                            <strong class="snapshot-value">@Model.ActiveRepairs</strong>
                         </div>
-                        <div class="d-flex justify-content-between py-2 border-bottom">
-                            <span class="text-muted small">Pending add-on quotes</span>
-                            <strong>@Model.PendingQuotes</strong>
+                        <div class="snapshot-row">
+                            <span class="snapshot-label">Pending add-on quotes</span>
+                            <strong class="snapshot-value">@Model.PendingQuotes</strong>
                         </div>
-                        <div class="d-flex justify-content-between py-2 border-bottom">
-                            <span class="text-muted small">Unpaid balance</span>
-                            <strong class="text-danger">₱@Model.PendingUnpaidAmount.ToString("N2")</strong>
+                        <div class="snapshot-row">
+                            <span class="snapshot-label">Unpaid balance</span>
+                            <strong class="snapshot-value text-danger">₱@Model.PendingUnpaidAmount.ToString("N2")</strong>
                         </div>
-                        <div class="d-flex justify-content-between py-2">
-                            <span class="text-muted small">Revenue paid</span>
-                            <strong class="text-success">₱@Model.ProjectedRevenue.ToString("N2")</strong>
+                        <div class="snapshot-row">
+                            <span class="snapshot-label">Revenue paid</span>
+                            <strong class="snapshot-value text-success">₱@Model.ProjectedRevenue.ToString("N2")</strong>
                         </div>
                     </div>
                 </div>
@@ -223,9 +236,11 @@
                             <ul class="list-unstyled mb-0 small">
                                 @foreach (var login in Model.RecentLogins.Take(6))
                                 {
-                                    <li class="d-flex justify-content-between py-1 border-bottom">
+                                    <li class="d-flex justify-content-between align-items-center py-2 border-bottom">
                                         <span class="text-truncate me-2">@login.AttemptedEmail</span>
-                                        <span class="text-muted text-nowrap">@login.LoginStatus</span>
+                                        <span class="login-state @(login.LoginStatus == "Success" ? "is-success" : "is-failed") text-nowrap">
+                                            <span class="dot"></span>@login.LoginStatus
+                                        </span>
                                     </li>
                                 }
                             </ul>
@@ -581,7 +596,7 @@
             <div class="card-body py-3">
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <h6 class="fw-bold mb-0">Recent stock activity</h6>
-                    <span class="text-muted" style="font-size:.72rem;">Latest 10 movements</span>
+                    <span class="text-muted text-micro">Latest 10 movements</span>
                 </div>
                 @if (Model.InventoryMovements.Count == 0)
                 {
@@ -696,28 +711,28 @@
                 <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
                     <div class="text-muted small fw-semibold">Total Tickets in Report</div>
                     <div class="fs-3 fw-800 text-dark" id="repKpiTotal">@Model.AllTickets.Count</div>
-                    <div class="text-muted" style="font-size:0.72rem;">Filtered repair orders</div>
+                    <div class="text-muted text-micro">Filtered repair orders</div>
                 </div>
             </div>
             <div class="col-6 col-lg-3">
                 <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
                     <div class="text-muted small fw-semibold">Completed Repairs</div>
                     <div class="fs-3 fw-800 text-primary" id="repKpiCompleted">@Model.AllTickets.Count(t => t.Status == "Completed")</div>
-                    <div class="text-muted" style="font-size:0.72rem;">Finished on bench</div>
+                    <div class="text-muted text-micro">Finished on bench</div>
                 </div>
             </div>
             <div class="col-6 col-lg-3">
                 <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
                     <div class="text-muted small fw-semibold">Confirmed Paid Revenue</div>
                     <div class="fs-3 fw-800 text-success" id="repKpiPaidRev">₱@Model.ProjectedRevenue.ToString("N2")</div>
-                    <div class="text-muted" style="font-size:0.72rem;">Verified Paid transactions only</div>
+                    <div class="text-muted text-micro">Verified Paid transactions only</div>
                 </div>
             </div>
             <div class="col-6 col-lg-3">
                 <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
                     <div class="text-muted small fw-semibold">Unpaid / Pending Balance</div>
                     <div class="fs-3 fw-800 text-danger" id="repKpiUnpaidBal">₱@Model.PendingUnpaidAmount.ToString("N2")</div>
-                    <div class="text-muted" style="font-size:0.72rem;">Awaiting full settlement</div>
+                    <div class="text-muted text-micro">Awaiting full settlement</div>
                 </div>
             </div>
         </div>
@@ -811,11 +826,11 @@
                                 <td class="text-nowrap">@t.CreatedAt.ToString("MMM dd, yyyy")</td>
                                 <td>
                                     <div class="fw-semibold">@t.CustomerName</div>
-                                    <div class="text-muted" style="font-size:0.72rem;">@t.CustomerContact</div>
+                                    <div class="text-muted text-micro">@t.CustomerContact</div>
                                 </td>
                                 <td>
                                     <div class="fw-semibold">@t.DeviceModel <span class="text-muted">(@t.DeviceType)</span></div>
-                                    <div class="text-muted" style="font-size:0.72rem;">@t.ServiceCategory</div>
+                                    <div class="text-muted text-micro">@t.ServiceCategory</div>
                                 </td>
                                 <td>
                                     <span class="badge rounded-pill @(t.Status == "Completed" ? "bg-success" : (t.Status == "Cancelled" ? "bg-danger" : "bg-dark"))">
@@ -932,7 +947,7 @@
                                                 <td class="small text-muted text-nowrap">@entry.CreatedAt.ToString("MMM dd hh:mm tt")</td>
                                                 <td class="small">
                                                     <div class="fw-semibold">@entry.ActorName</div>
-                                                    <div class="text-muted" style="font-size:.72rem;">@entry.ActorRole</div>
+                                                    <div class="text-muted text-micro">@entry.ActorRole</div>
                                                 </td>
                                                 <td class="small"><span class="badge bg-light text-dark border">@entry.ActionType</span></td>
                                                 <td class="small text-muted">@entry.Details</td>

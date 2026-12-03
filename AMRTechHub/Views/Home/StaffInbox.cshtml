@@ -404,7 +404,7 @@
                                             <button type="submit" class="btn btn-sm text-white fw-bold" style="background-color:#0F5C54;">Save</button>
                                         </div>
                                         <div class="col-12">
-                                            <div class="text-muted" style="font-size:0.72rem;">
+                                            <div class="text-muted text-micro">
                                                 Amount defaults to the remaining ₱@t.RemainingBalance.ToString("N2"). Cash is settled immediately; e-wallet, bank, and card need a reference.
                                             </div>
                                         </div>
@@ -464,7 +464,7 @@
                                    class="list-group-item list-group-item-action px-0 d-flex justify-content-between align-items-center gap-2">
                                     <span class="text-truncate">
                                         <span class="fw-semibold small text-dark d-block">@t.TicketCode &middot; @t.CustomerName</span>
-                                        <span class="text-muted d-block" style="font-size:0.72rem;">@t.DeviceModel &mdash; @t.CreatedAt.ToString("MMM dd, hh:mm tt")</span>
+                                        <span class="text-muted d-block text-micro">@t.DeviceModel &mdash; @t.CreatedAt.ToString("MMM dd, hh:mm tt")</span>
                                     </span>
                                     <span class="badge rounded-pill text-bg-light border text-dark">@t.Status</span>
                                 </a>
@@ -509,7 +509,7 @@
                                    class="list-group-item list-group-item-action px-0 d-flex justify-content-between align-items-center gap-2">
                                     <span class="text-truncate">
                                         <span class="fw-semibold small text-dark d-block">@t.TicketCode &middot; @t.CustomerName</span>
-                                        <span class="text-muted d-block" style="font-size:0.72rem;">@t.DeviceModel &mdash; @t.CreatedAt.ToString("MMM dd, hh:mm tt")</span>
+                                        <span class="text-muted d-block text-micro">@t.DeviceModel &mdash; @t.CreatedAt.ToString("MMM dd, hh:mm tt")</span>
                                     </span>
                                     <span class="badge rounded-pill text-bg-light border text-dark">@t.Status</span>
                                 </a>
@@ -549,7 +549,7 @@
                                 <label class="form-label fw-semibold small" for="walkInContact">Contact Number or Email *</label>
                                 <input type="text" name="customerContact" id="walkInContact" class="form-control"
                                        placeholder="09171234567 or customer@email.com" required />
-                                <div class="form-text" style="font-size:0.72rem;">Linked automatically when it matches a registered customer account.</div>
+                                <div class="form-text text-micro">Linked automatically when it matches a registered customer account.</div>
                             </div>
 
                             <div class="col-md-4">
@@ -623,7 +623,7 @@
                                             <input class="form-check-input mt-1" type="radio" name="paymentPreference" value="Pay after repair" checked onchange="toggleWalkInAdvance()" />
                                             <span>
                                                 <span class="fw-bold small d-block text-dark"><i class="bi bi-cash-coin me-1" style="color:#0F5C54;"></i>Pay at pickup</span>
-                                                <span class="text-muted" style="font-size:0.72rem;">Settle when the device is ready.</span>
+                                                <span class="text-muted text-micro">Settle when the device is ready.</span>
                                             </span>
                                         </label>
                                     </div>
@@ -632,7 +632,7 @@
                                             <input class="form-check-input mt-1" type="radio" name="paymentPreference" value="Advance – GCash" onchange="toggleWalkInAdvance()" />
                                             <span>
                                                 <span class="fw-bold small d-block text-dark"><i class="bi bi-phone me-1" style="color:#0F5C54;"></i>GCash</span>
-                                                <span class="text-muted" style="font-size:0.72rem;">Send an advance from the tracker.</span>
+                                                <span class="text-muted text-micro">Send an advance from the tracker.</span>
                                             </span>
                                         </label>
                                     </div>
@@ -641,7 +641,7 @@
                                             <input class="form-check-input mt-1" type="radio" name="paymentPreference" value="Advance – Bank Transfer" onchange="toggleWalkInAdvance()" />
                                             <span>
                                                 <span class="fw-bold small d-block text-dark"><i class="bi bi-bank me-1" style="color:#0F5C54;"></i>Bank transfer</span>
-                                                <span class="text-muted" style="font-size:0.72rem;">BDO / BPI deposit, deducted from the bill.</span>
+                                                <span class="text-muted text-micro">BDO / BPI deposit, deducted from the bill.</span>
                                             </span>
                                         </label>
                                     </div>
@@ -650,7 +650,7 @@
                                             <input class="form-check-input mt-1" type="radio" name="paymentPreference" value="Advance – Cash at counter" onchange="toggleWalkInAdvance()" />
                                             <span>
                                                 <span class="fw-bold small d-block text-dark"><i class="bi bi-shop me-1" style="color:#0F5C54;"></i>Cash at counter</span>
-                                                <span class="text-muted" style="font-size:0.72rem;">Hand the advance to the front desk.</span>
+                                                <span class="text-muted text-micro">Hand the advance to the front desk.</span>
                                             </span>
                                         </label>
                                     </div>
@@ -668,7 +668,7 @@
                                         <label class="form-label small fw-semibold" for="walkInAdvanceRef">Reference No.</label>
                                         <input type="text" name="advanceReference" id="walkInAdvanceRef" maxlength="20" class="form-control"
                                                placeholder="GCash digits or bank reference" />
-                                        <div class="form-text" style="font-size:0.72rem;">Required when an advance amount is entered. GCash: 6–20 digits &bull; Bank: 6–20 letters/digits/dashes.</div>
+                                        <div class="form-text text-micro">Required when an advance amount is entered. GCash: 6–20 digits &bull; Bank: 6–20 letters/digits/dashes.</div>
                                     </div>
                                 </div>
                             </div>
@@ -856,10 +856,13 @@
                 </div>
                 <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle fs-6">@Model.CompletedTickets.Count completed</span>
             </div>
-            <div class="row g-2 mb-3">
+            <div class="row g-2 mb-3 align-items-center">
                 <div class="col-md-5">
                     <input type="text" class="form-control form-control-sm" placeholder="Filter by ticket, device, or customer..."
-                           oninput="filterWorkspaceRows(this, 'completedTableBody')" aria-label="Filter completed devices" />
+                           oninput="filterWorkspaceCards(this, 'completedCardGrid')" aria-label="Filter completed devices" />
+                </div>
+                <div class="col-md-7 small text-muted text-md-end">
+                    Showing <span class="fw-semibold text-dark">@Model.CompletedTickets.Count</span> completed repair@(Model.CompletedTickets.Count == 1 ? "" : "s") · newest first
                 </div>
             </div>
             @if (Model.CompletedTickets.Count == 0)
@@ -870,72 +873,64 @@
             }
             else
             {
-                <div class="table-responsive">
-                    <table class="table align-middle small mb-0">
-                        <thead class="text-muted">
-                            <tr>
-                                <th>Ticket</th>
-                                <th>Device &amp; service</th>
-                                <th>Customer</th>
-                                <th>Completed</th>
-                                <th>Payment</th>
-                                <th class="text-end">Amount</th>
-                                <th class="text-end">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody id="completedTableBody">
-                            @foreach (var t in Model.CompletedTickets)
-                            {
-                                <tr>
-                                    <td>
-                                        <div class="fw-bold">@t.TicketCode</div>
-                                        <span class="badge rounded-pill @(t.IsWalkIn ? "bg-warning-subtle text-warning-emphasis border border-warning-subtle" : "bg-primary-subtle text-primary-emphasis border border-primary-subtle")">
-                                            <i class="bi @(t.IsWalkIn ? "bi-person-walking" : "bi-globe2") me-1"></i>@(t.IsWalkIn ? "Walk-in" : "Online")
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <div class="fw-semibold">@t.DeviceModel</div>
-                                        <div class="text-muted">@t.ServiceCategory</div>
-                                    </td>
-                                    <td>
-                                        <div class="fw-semibold">@t.CustomerName</div>
-                                        <div class="text-muted">@t.CustomerContact</div>
-                                    </td>
-                                    <td class="text-nowrap">
-                                        @t.UpdatedAt.ToString("MMM dd, yyyy")
-                                        <div class="text-muted" style="font-size:0.72rem;">@t.UpdatedAt.ToString("hh:mm tt")</div>
-                                    </td>
-                                    <td>
-                                        <span class="badge @PaymentBadgeClass(t.PaymentStatus)">@t.PaymentStatus</span>
-                                    </td>
-                                    <td class="text-end text-nowrap">
-                                        <div class="fw-bold">₱@t.EstimatedTotal.ToString("N2")</div>
-                                        <div class="text-muted" style="font-size:0.72rem;">
-                                            Paid ₱@t.TotalPaid.ToString("N2")
-                                            @if (t.RemainingBalance > 0)
-                                            {
-                                                <span class="text-danger">• Due ₱@t.RemainingBalance.ToString("N2")</span>
-                                            }
-                                        </div>
-                                    </td>
-                                    <td class="text-end text-nowrap">
-                                        <a asp-action="OrderDetails" asp-route-ticketCode="@t.TicketCode" target="_blank"
-                                           class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0">Receipt</a>
-                                        <a asp-action="JobOrder" asp-route-ticketCode="@t.TicketCode" target="_blank"
-                                           class="btn btn-sm btn-outline-dark rounded-pill px-2 py-0">Job order</a>
-                                        @if (t.IsWalkIn)
+                <div class="row g-3" id="completedCardGrid">
+                    @foreach (var t in Model.CompletedTickets)
+                    {
+                        <div class="col-md-6 col-xxl-4" data-filter-item>
+                            <article class="archive-card archive-card-completed h-100">
+                                <div class="archive-card-head">
+                                    <span class="archive-ticket">@t.TicketCode</span>
+                                    <span class="badge rounded-pill @(t.IsWalkIn ? "bg-warning-subtle text-warning-emphasis border border-warning-subtle" : "bg-primary-subtle text-primary-emphasis border border-primary-subtle")">
+                                        <i class="bi @(t.IsWalkIn ? "bi-person-walking" : "bi-globe2") me-1"></i>@(t.IsWalkIn ? "Walk-in" : "Online")
+                                    </span>
+                                    <span class="badge ms-auto @PaymentBadgeClass(t.PaymentStatus)">@t.PaymentStatus</span>
+                                </div>
+                                <h6 class="archive-device">@t.DeviceModel</h6>
+                                <div class="archive-service">@t.ServiceCategory</div>
+                                <dl class="archive-meta">
+                                    <div>
+                                        <dt><i class="bi bi-person"></i>Customer</dt>
+                                        <dd>@t.CustomerName</dd>
+                                    </div>
+                                    <div>
+                                        <dt><i class="bi bi-telephone"></i>Contact</dt>
+                                        <dd>@t.CustomerContact</dd>
+                                    </div>
+                                    <div>
+                                        <dt><i class="bi bi-calendar-check"></i>Completed</dt>
+                                        <dd>@t.UpdatedAt.ToString("MMM dd, yyyy") · @t.UpdatedAt.ToString("hh:mm tt")</dd>
+                                    </div>
+                                </dl>
+                                <div class="archive-money">
+                                    <div class="archive-total">₱@t.EstimatedTotal.ToString("N2")</div>
+                                    <div class="archive-paid">
+                                        Paid ₱@t.TotalPaid.ToString("N2")
+                                        @if (t.RemainingBalance > 0)
                                         {
-                                            <form asp-action="NotifyWalkInPickup" method="post" class="d-inline">
-                                                <input type="hidden" name="ticketId" value="@t.TicketId" />
-                                                <button type="submit" class="btn btn-sm btn-outline-success rounded-pill px-2 py-0"
-                                                        onclick="return confirm('Send pickup notice to @t.CustomerContact?');">Notify</button>
-                                            </form>
+                                            <span class="text-danger fw-semibold d-block">Due ₱@t.RemainingBalance.ToString("N2")</span>
                                         }
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
+                                    </div>
+                                </div>
+                                <div class="archive-actions">
+                                    <a asp-action="OrderDetails" asp-route-ticketCode="@t.TicketCode" target="_blank"
+                                       class="btn btn-sm btn-outline-secondary"><i class="bi bi-receipt me-1"></i>Receipt</a>
+                                    <a asp-action="JobOrder" asp-route-ticketCode="@t.TicketCode" target="_blank"
+                                       class="btn btn-sm btn-outline-dark"><i class="bi bi-printer me-1"></i>Job order</a>
+                                    @if (t.IsWalkIn)
+                                    {
+                                        <form asp-action="NotifyWalkInPickup" method="post" class="d-inline m-0">
+                                            <input type="hidden" name="ticketId" value="@t.TicketId" />
+                                            <button type="submit" class="btn btn-sm btn-outline-success"
+                                                    onclick="return confirm('Send pickup notice to @t.CustomerContact?');"><i class="bi bi-bell me-1"></i>Notify</button>
+                                        </form>
+                                    }
+                                </div>
+                            </article>
+                        </div>
+                    }
+                </div>
+                <div class="alert alert-light border rounded-3 small mt-3 mb-0 d-none" id="completedCardGridEmpty">
+                    <i class="bi bi-search me-1"></i> No completed devices match your filter.
                 </div>
             }
         </div>
@@ -950,10 +945,13 @@
                 </div>
                 <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle fs-6">@Model.CancelledTickets.Count cancelled</span>
             </div>
-            <div class="row g-2 mb-3">
+            <div class="row g-2 mb-3 align-items-center">
                 <div class="col-md-5">
                     <input type="text" class="form-control form-control-sm" placeholder="Filter by ticket, device, customer, or reason..."
-                           oninput="filterWorkspaceRows(this, 'cancelledTableBody')" aria-label="Filter cancelled bookings" />
+                           oninput="filterWorkspaceCards(this, 'cancelledCardGrid')" aria-label="Filter cancelled bookings" />
+                </div>
+                <div class="col-md-7 small text-muted text-md-end">
+                    Showing <span class="fw-semibold text-dark">@Model.CancelledTickets.Count</span> cancelled booking@(Model.CancelledTickets.Count == 1 ? "" : "s") · newest first
                 </div>
             </div>
             @if (Model.CancelledTickets.Count == 0)
@@ -964,53 +962,53 @@
             }
             else
             {
-                <div class="table-responsive">
-                    <table class="table align-middle small mb-0">
-                        <thead class="text-muted">
-                            <tr>
-                                <th>Ticket</th>
-                                <th>Device &amp; service</th>
-                                <th>Customer</th>
-                                <th>Cancelled</th>
-                                <th>Reason</th>
-                                <th class="text-end">Amount</th>
-                                <th class="text-end">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody id="cancelledTableBody">
-                            @foreach (var t in Model.CancelledTickets)
-                            {
-                                <tr>
-                                    <td>
-                                        <div class="fw-bold">@t.TicketCode</div>
-                                        <span class="badge rounded-pill @(t.IsWalkIn ? "bg-warning-subtle text-warning-emphasis border border-warning-subtle" : "bg-primary-subtle text-primary-emphasis border border-primary-subtle")">
-                                            <i class="bi @(t.IsWalkIn ? "bi-person-walking" : "bi-globe2") me-1"></i>@(t.IsWalkIn ? "Walk-in" : "Online")
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <div class="fw-semibold">@t.DeviceModel</div>
-                                        <div class="text-muted">@t.ServiceCategory</div>
-                                    </td>
-                                    <td>
-                                        <div class="fw-semibold">@t.CustomerName</div>
-                                        <div class="text-muted">@t.CustomerContact</div>
-                                    </td>
-                                    <td class="text-nowrap">
-                                        @t.UpdatedAt.ToString("MMM dd, yyyy")
-                                        <div class="text-muted" style="font-size:0.72rem;">@t.UpdatedAt.ToString("hh:mm tt")</div>
-                                    </td>
-                                    <td>
-                                        <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">@(string.IsNullOrWhiteSpace(t.CancellationReason) ? "No reason provided" : t.CancellationReason)</span>
-                                    </td>
-                                    <td class="text-end text-nowrap fw-semibold">₱@t.EstimatedTotal.ToString("N2")</td>
-                                    <td class="text-end text-nowrap">
-                                        <a asp-action="OrderDetails" asp-route-ticketCode="@t.TicketCode" target="_blank"
-                                           class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0">Receipt</a>
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
+                <div class="row g-3" id="cancelledCardGrid">
+                    @foreach (var t in Model.CancelledTickets)
+                    {
+                        <div class="col-md-6 col-xxl-4" data-filter-item>
+                            <article class="archive-card archive-card-cancelled h-100">
+                                <div class="archive-card-head">
+                                    <span class="archive-ticket">@t.TicketCode</span>
+                                    <span class="badge rounded-pill @(t.IsWalkIn ? "bg-warning-subtle text-warning-emphasis border border-warning-subtle" : "bg-primary-subtle text-primary-emphasis border border-primary-subtle")">
+                                        <i class="bi @(t.IsWalkIn ? "bi-person-walking" : "bi-globe2") me-1"></i>@(t.IsWalkIn ? "Walk-in" : "Online")
+                                    </span>
+                                    <span class="badge ms-auto bg-danger-subtle text-danger-emphasis border border-danger-subtle">Cancelled</span>
+                                </div>
+                                <h6 class="archive-device">@t.DeviceModel</h6>
+                                <div class="archive-service">@t.ServiceCategory</div>
+                                <div class="archive-reason">
+                                    <i class="bi bi-x-octagon-fill me-1"></i>
+                                    <strong>Reason:</strong>
+                                    @(string.IsNullOrWhiteSpace(t.CancellationReason) ? "No reason provided" : t.CancellationReason)
+                                </div>
+                                <dl class="archive-meta">
+                                    <div>
+                                        <dt><i class="bi bi-person"></i>Customer</dt>
+                                        <dd>@t.CustomerName</dd>
+                                    </div>
+                                    <div>
+                                        <dt><i class="bi bi-telephone"></i>Contact</dt>
+                                        <dd>@t.CustomerContact</dd>
+                                    </div>
+                                    <div>
+                                        <dt><i class="bi bi-calendar-x"></i>Cancelled</dt>
+                                        <dd>@t.UpdatedAt.ToString("MMM dd, yyyy") · @t.UpdatedAt.ToString("hh:mm tt")</dd>
+                                    </div>
+                                </dl>
+                                <div class="archive-money">
+                                    <div class="archive-total text-secondary">₱@t.EstimatedTotal.ToString("N2")</div>
+                                    <div class="archive-paid">Quoted amount</div>
+                                </div>
+                                <div class="archive-actions">
+                                    <a asp-action="OrderDetails" asp-route-ticketCode="@t.TicketCode" target="_blank"
+                                       class="btn btn-sm btn-outline-secondary"><i class="bi bi-receipt me-1"></i>Receipt</a>
+                                </div>
+                            </article>
+                        </div>
+                    }
+                </div>
+                <div class="alert alert-light border rounded-3 small mt-3 mb-0 d-none" id="cancelledCardGridEmpty">
+                    <i class="bi bi-search me-1"></i> No cancelled bookings match your filter.
                 </div>
             }
         </div>
@@ -1019,11 +1017,18 @@
 </div>
 @section Scripts {
 <script>
-    function filterWorkspaceRows(input, tbodyId) {
+    function filterWorkspaceCards(input, gridId) {
+        const grid = document.getElementById(gridId);
+        if (!grid) return;
         const q = input.value.trim().toLowerCase();
-        document.querySelectorAll('#' + tbodyId + ' tr').forEach(function (row) {
-            row.classList.toggle('d-none', q.length > 0 && !row.textContent.toLowerCase().includes(q));
+        let visible = 0;
+        grid.querySelectorAll('[data-filter-item]').forEach(function (item) {
+            const match = q.length === 0 || item.textContent.toLowerCase().includes(q);
+            item.classList.toggle('d-none', !match);
+            if (match) visible++;
         });
+        const empty = document.getElementById(gridId + 'Empty');
+        if (empty) empty.classList.toggle('d-none', visible > 0);
     }
 
     const walkInDevices = @Html.Raw(walkInDevicesJson);
