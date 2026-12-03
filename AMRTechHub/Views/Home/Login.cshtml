@@ -64,17 +64,16 @@
                 </button>
             </form>
 
-            <div id="socialNotice" class="auth-notice d-none" role="status"></div>
-
             <div class="auth-divider"><span>Or continue with</span></div>
             <div class="auth-social">
-                <button type="button" class="auth-social-btn" onclick="socialNotice('Google')">
+                <a class="auth-social-btn" asp-action="SignInGoogle">
                     <i class="bi bi-google"></i> Google
-                </button>
-                <button type="button" class="auth-social-btn" onclick="socialNotice('Apple')">
+                </a>
+                <a class="auth-social-btn" asp-action="SignInApple">
                     <i class="bi bi-apple"></i> Apple
-                </button>
+                </a>
             </div>
+            <p class="auth-hint text-center mt-2 mb-0">Social sign-in creates a customer account only.</p>
 
             <p class="auth-legal">
                 By signing in you agree to our
@@ -266,7 +265,6 @@
         ['signInSection', 'createAccountSection', 'forgotPasswordSection'].forEach(function (section) {
             document.getElementById(section).classList.toggle('d-none', section !== id);
         });
-        document.getElementById('socialNotice').classList.add('d-none');
     }
 
     function showCreateAccount() {
@@ -290,14 +288,6 @@
     function togglePass(id) {
         const input = document.getElementById(id);
         input.type = input.type === 'password' ? 'text' : 'password';
-    }
-
-    function socialNotice(provider) {
-        const notice = document.getElementById('socialNotice');
-        notice.textContent = provider + ' sign-in is not configured yet. Please use your email and password above.';
-        notice.classList.remove('d-none');
-        clearTimeout(notice._hideTimer);
-        notice._hideTimer = setTimeout(function () { notice.classList.add('d-none'); }, 6000);
     }
 
     function validateNameInput(input) {

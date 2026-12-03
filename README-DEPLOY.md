@@ -66,6 +66,52 @@ npx vercel deploy --prod
 Accept the defaults (scope, project name `amr-tech-hub`). Vercel prints the public
 link, e.g. `https://amr-tech-hub.vercel.app`, which opens the app on any device.
 
+## Social sign-in (Google / Apple)
+
+The "Continue with Google / Apple" buttons on the login page run a real OAuth 2.0
+authorization-code flow. Social sign-in always produces or uses a **Customer**
+account: an existing Staff/Admin email is refused, and a new email is provisioned
+as a Customer with a placeholder mobile number.
+
+Both providers are off until credentials are supplied as environment variables.
+Without them the buttons explain that social sign-in is not enabled yet.
+
+### Google (free)
+
+1. Open <https://console.cloud.google.com> and create (or pick) a project.
+2. **APIs & Services -> OAuth consent screen**: choose *External*, fill the app name
+   and support email, and add the scopes `email` and `profile`.
+3. **APIs & Services -> Credentials -> Create credentials -> OAuth client ID**,
+   application type **Web application**.
+4. Under **Authorized redirect URIs** add exactly:
+   - `https://YOUR-RENDER-URL/Home/SignInGoogleCallback` (e.g. `https://amr-tech-hub-zy3e.onrender.com/Home/SignInGoogleCallback`)
+   - `http://localhost:5087/Home/SignInGoogleCallback` (only if you also run it locally)
+5. Copy the **Client ID** and **Client secret**.
+6. In Render: **Environment -> Add Environment Variable**
+   - `Google__ClientId` = the client ID
+   - `Google__ClientSecret` = the client secret
+7. Save; Render redeploys and the Google button starts working.
+
+### Apple (requires a paid Apple Developer account, 99 USD/year)
+
+Apple only issues sign-in credentials to members of the Apple Developer Program.
+Once you have one, create a **Services ID** under *Certificates, Identifiers &
+Profiles -> Identifiers*, enable *Sign In with Apple*, register the domain and
+Return URL `https://YOUR-RENDER-URL/Home/SignInAppleCallback`, and download a
+`.p8` key. Then set in Render:
+
+- `Apple__ClientId` = the Services ID (e.g. `com.yourteam.amrtechhub.web`)
+- `Apple__TeamId` = your 10-character Team ID
+- `Apple__KeyId` = the Key ID of the `.p8` key
+- `Apple__PrivateKey` = the full contents of the `.p8` file (`\n` line breaks are fine)
+
+Apple also requires the domain-association file Apple gives you to be reachable at
+`https://YOUR-RENDER-URL/.well-known/apple-developer-domain-association.txt`; place it
+in `AMRTechHub/wwwroot/.well-known/` and redeploy.
+
+Optional: set `OAuth__RedirectBase` (e.g. `https://amr-tech-hub-zy3e.onrender.com`) if
+the app ever runs behind a proxy that hides the public HTTPS scheme.
+
 ## Local development
 
 Local runs now need PostgreSQL too. Create a database, then either edit

@@ -27,7 +27,9 @@ builder.Services.AddSession(options =>
 });
 
 builder.Services.AddSignalR();
+builder.Services.AddHttpClient();
 builder.Services.AddSingleton<OutboundMessenger>();
+builder.Services.AddScoped<SocialAuthService>();
 builder.Services.AddScoped<LiveUpdatesService>();
 
 builder.Services.Configure<ForwardedHeadersOptions>(options =>

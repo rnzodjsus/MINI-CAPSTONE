@@ -198,6 +198,135 @@ namespace AMRTechHub.Data
             return matched;
         }
 
+        // Google/Apple sign-in is Customer-only: an existing Staff or Admin email is
+        // refused, and unknown emails are provisioned as a Customer automatically.
+        public (bool Success, string Message, UserAccount? User) SignInWithSocialProvider(
+            string provider, string email, string? firstName, string? lastName, bool? emailVerified)
+        {
+            EnsureDatabaseInitialized();
+            string cleanEmail = (email ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(cleanEmail))
+                return (false, $"Your {provider} account did not share an email address.", null);
+            if (emailVerified == false)
+                return (false, $"Your {provider} email address is not verified yet.", null);
+
+            using NpgsqlConnection conn = new(_connectionString);
+            conn.Open();
+
+            string findSql = @"SELECT u.UserId, u.LastName, u.FirstName, u.MiddleName, u.FullName, u.Email, u.Phone,
+                                      u.Address, u.StaffPosition, u.Role, u.LastLoginAt, u.LastRecoveredAt, u.CreatedAt, u.IsActive
+                               FROM Users u
+                               WHERE LOWER(u.Email) = LOWER(@Email)";
+            UserAccount? existing = null;
+            bool isActive = true;
+            using (NpgsqlCommand findCmd = new(findSql, conn))
+            {
+                findCmd.Parameters.AddWithValue("@Email", cleanEmail);
+                using NpgsqlDataReader r = findCmd.ExecuteReader();
+                if (r.Read())
+                {
+                    existing = new UserAccount
+                    {
+                        UserId = r.GetInt32(0),
+                        LastName = r.GetString(1),
+                        FirstName = r.GetString(2),
+                        MiddleName = r.IsDBNull(3) ? null : r.GetString(3),
+                        FullName = r.GetString(4),
+                        Email = r.GetString(5),
+                        Phone = r.IsDBNull(6) ? null : r.GetString(6),
+                        Address = r.IsDBNull(7) ? null : r.GetString(7),
+                        StaffPosition = r.IsDBNull(8) ? null : r.GetString(8),
+                        Role = r.GetString(9),
+                        LastLoginAt = r.IsDBNull(10) ? null : r.GetDateTime(10),
+                        LastRecoveredAt = r.IsDBNull(11) ? null : r.GetDateTime(11),
+                        CreatedAt = r.GetDateTime(12)
+                    };
+                    isActive = r.GetBoolean(13);
+                }
+            }
+
+            if (existing != null)
+            {
+                if (!isActive)
+                    return (false, "This email belongs to a deactivated account. Please contact AMR Tech Hub staff for help.", null);
+                if (!string.Equals(existing.Role, "Customer", StringComparison.OrdinalIgnoreCase))
+                    return (false, $"{provider} sign-in is for customers only. This email belongs to a {existing.Role} account, so please sign in with your email and password.", null);
+
+                using (NpgsqlCommand upd = new("UPDATE Users SET LastLoginAt = (now() AT TIME ZONE 'Asia/Manila') WHERE UserId = @Id", conn))
+                {
+                    upd.Parameters.AddWithValue("@Id", existing.UserId);
+                    upd.ExecuteNonQuery();
+                }
+                RecordLoginEvent(conn, existing.UserId, cleanEmail, existing.Role, "Social-" + provider);
+                InsertAuditLog(conn, existing.UserId, existing.FullName, existing.Role, "User Sign-In", "Session", cleanEmail,
+                    $"Customer signed in with {provider} ({cleanEmail}).");
+                existing.IsActive = true;
+                existing.ResumePath = null;
+                return (true, "Signed in.", existing);
+            }
+
+            string cleanFirst = SanitizeSocialName(firstName, "Customer");
+            string cleanLast = SanitizeSocialName(lastName, provider is "Apple" ? "Apple" : "Google");
+            string fullName = $"{cleanFirst} {cleanLast}";
+            const string placeholderPhone = "00000000000";
+            string hashed = PasswordHashing.Hash("Ext-" + Guid.NewGuid().ToString("N") + "!Aa1");
+            int newId;
+
+            string insertQuery = @"INSERT INTO Users (LastName, FirstName, MiddleName, Email, Phone, Address, StaffPosition, PasswordHash, Role)
+                                   VALUES (@LastName, @FirstName, NULL, @Email, @Phone, NULL, NULL, @PasswordHash, 'Customer')
+                                   RETURNING UserId";
+            try
+            {
+                using NpgsqlCommand cmd = new(insertQuery, conn);
+                cmd.Parameters.AddWithValue("@LastName", cleanLast);
+                cmd.Parameters.AddWithValue("@FirstName", cleanFirst);
+                cmd.Parameters.AddWithValue("@Email", cleanEmail);
+                cmd.Parameters.AddWithValue("@Phone", placeholderPhone);
+                cmd.Parameters.AddWithValue("@PasswordHash", hashed);
+                newId = Convert.ToInt32(cmd.ExecuteScalar());
+            }
+            catch (PostgresException ex) when (ex.SqlState == "23505")
+            {
+                return (false, "An account with this email already exists. Please try signing in again.", null);
+            }
+
+            RecordLoginEvent(conn, newId, cleanEmail, "Customer", "Social-Registered");
+            InsertAuditLog(conn, newId, fullName, "Customer", "Account Registered", "Account", cleanEmail,
+                $"Customer account created automatically via {provider} sign-in ({cleanEmail}).");
+            string portalPath = DefaultPortalPath("Customer");
+            InsertNotification(conn, null, newId, "Welcome to AMR Tech Hub",
+                $"Your customer account was created with {provider}. Add your mobile number in your profile so staff can reach you about repairs.",
+                "Account", portalPath);
+            using (NpgsqlCommand saveCmd = new(@"INSERT INTO UserSavePoints (UserId, LastPath, LastAction)
+                                             VALUES (@UserId, @Path, 'Account created')", conn))
+            {
+                saveCmd.Parameters.AddWithValue("@UserId", newId);
+                saveCmd.Parameters.AddWithValue("@Path", portalPath);
+                saveCmd.ExecuteNonQuery();
+            }
+            NotifyRole(conn, null, "Staff", "New customer registered",
+                $"{fullName} ({cleanEmail}) created a customer account via {provider} sign-in.", "Account", "/Home/StaffInbox?tab=accounts");
+
+            return (true, "Account created.", new UserAccount
+            {
+                UserId = newId,
+                LastName = cleanLast,
+                FirstName = cleanFirst,
+                FullName = fullName,
+                Email = cleanEmail,
+                Phone = placeholderPhone,
+                Role = "Customer",
+                IsActive = true
+            });
+        }
+
+        private static string SanitizeSocialName(string? value, string fallback)
+        {
+            string name = (value ?? string.Empty).Trim();
+            if (name.Length == 0) name = fallback;
+            return name.Length > 60 ? name[..60] : name;
+        }
+
         public (bool Success, string Message, UserAccount? User) RegisterUser(
             string lastName, string firstName, string? middleName, string email, string phone, string? address, string? staffPosition, string password, string role)
         {

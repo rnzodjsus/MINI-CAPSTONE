@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -17,12 +19,17 @@ namespace AMRTechHub.Controllers
         private readonly DatabaseHelper _db;
         private readonly LiveUpdatesService _live;
         private readonly OutboundMessenger _messenger;
+        private readonly SocialAuthService _social;
+        private readonly IConfiguration _config;
 
-        public HomeController(DatabaseHelper db, LiveUpdatesService live, OutboundMessenger messenger)
+        public HomeController(DatabaseHelper db, LiveUpdatesService live, OutboundMessenger messenger,
+            SocialAuthService social, IConfiguration config)
         {
             _db = db;
             _live = live;
             _messenger = messenger;
+            _social = social;
+            _config = config;
         }
 
         private static bool IsStaffOrAdmin(string? role) => role == "Staff" || role == "Admin";
@@ -384,6 +391,110 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             HttpContext.Session.Clear();
             TempData["Success"] = "You have been signed out.";
             return RedirectToAction("Login");
+        }
+
+        // ==================== GOOGLE / APPLE SIGN-IN (Customer only) ====================
+        [HttpGet]
+        public IActionResult SignInGoogle() => StartSocialSignIn("Google");
+
+        [HttpGet]
+        public Task<IActionResult> SignInGoogleCallback(string? code, string? state, string? error) =>
+            HandleSocialCallbackAsync("Google", code, state, error, null);
+
+        [HttpGet]
+        public IActionResult SignInApple() => StartSocialSignIn("Apple");
+
+        [HttpPost]
+        public Task<IActionResult> SignInAppleCallback(string? code, string? state, string? user, string? error) =>
+            HandleSocialCallbackAsync("Apple", code, state, error, user);
+
+        private IActionResult StartSocialSignIn(string provider)
+        {
+            if (!_social.IsConfigured(provider))
+            {
+                TempData["Error"] = provider + " sign-in isn't enabled yet. An administrator must add the "
+                    + provider + " OAuth credentials to the server configuration.";
+                return RedirectToAction("Login");
+            }
+
+            string state = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+                .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+            Response.Cookies.Append("amr_oauth_state", state, OAuthStateCookieOptions());
+            Response.Cookies.Append("amr_oauth_provider", provider, OAuthStateCookieOptions());
+
+            return Redirect(_social.BuildAuthorizeUrl(provider, BuildSocialRedirectUri(provider), state));
+        }
+
+        // SameSite=None keeps the state cookie on Apple's cross-site form_post callback;
+        // plain HTTP (local dev) falls back to Lax because Secure cookies are rejected there.
+        private CookieOptions OAuthStateCookieOptions() => new()
+        {
+            HttpOnly = true,
+            Secure = Request.IsHttps,
+            SameSite = Request.IsHttps ? SameSiteMode.None : SameSiteMode.Lax,
+            Path = "/Home",
+            MaxAge = TimeSpan.FromMinutes(15)
+        };
+
+        private string BuildSocialRedirectUri(string provider)
+        {
+            string baseUrl = (_config["OAuth:RedirectBase"] ?? string.Empty).Trim().TrimEnd('/');
+            if (baseUrl.Length == 0) baseUrl = Request.Scheme + "://" + Request.Host;
+            return baseUrl + "/Home/SignIn" + provider + "Callback";
+        }
+
+        private async Task<IActionResult> HandleSocialCallbackAsync(
+            string provider, string? code, string? state, string? error, string? appleUserNameJson)
+        {
+            string? savedState = Request.Cookies["amr_oauth_state"];
+            string? savedProvider = Request.Cookies["amr_oauth_provider"];
+            var clearOptions = new CookieOptions { Path = "/Home" };
+            Response.Cookies.Delete("amr_oauth_state", clearOptions);
+            Response.Cookies.Delete("amr_oauth_provider", clearOptions);
+
+            if (!string.IsNullOrEmpty(error))
+            {
+                TempData["Error"] = provider + " sign-in was cancelled or declined. Please try again.";
+                return RedirectToAction("Login");
+            }
+            if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(state) ||
+                string.IsNullOrWhiteSpace(savedState) ||
+                !string.Equals(savedProvider, provider, StringComparison.Ordinal) ||
+                !CryptographicOperations.FixedTimeEquals(
+                    Encoding.UTF8.GetBytes(state), Encoding.UTF8.GetBytes(savedState)))
+            {
+                TempData["Error"] = "The " + provider + " sign-in session expired or could not be verified. Please try again.";
+                return RedirectToAction("Login");
+            }
+
+            var result = await _social.ExchangeCodeAsync(
+                provider, code, BuildSocialRedirectUri(provider), appleUserNameJson, HttpContext.RequestAborted);
+            if (!result.Success || result.Profile == null)
+            {
+                TempData["Error"] = result.Error ?? ("Unable to complete " + provider + " sign-in.");
+                return RedirectToAction("Login");
+            }
+
+            try
+            {
+                var signIn = _db.SignInWithSocialProvider(
+                    provider, result.Profile.Email, result.Profile.FirstName, result.Profile.LastName, result.Profile.EmailVerified);
+                if (!signIn.Success || signIn.User == null)
+                {
+                    TempData["Error"] = signIn.Message;
+                    TempData["RegisteredEmail"] = result.Profile.Email;
+                    return RedirectToAction("Login");
+                }
+
+                SignInUser(signIn.User);
+                TempData["Success"] = "Welcome, " + signIn.User.FullName + "! You're signed in with " + provider + " as a Customer.";
+                return Redirect(DatabaseHelper.DefaultPortalPath("Customer"));
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Sign-in error: " + ex.Message;
+                return RedirectToAction("Login");
+            }
         }
 
         // ==================== NOTIFICATIONS & CHAT ====================
