@@ -883,7 +883,7 @@ a:focus-visible, button:focus-visible, .btn:focus-visible, .nav-link:focus-visib
 
 /* ===================== Header layout ===================== */
 .amr-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
-.amr-header .amr-brand { min-width: 0; }
+.amr-header .amr-brand { min-width: 0; white-space: nowrap; }
 .amr-header-account {
     order: 1;
     margin-left: auto;
@@ -891,12 +891,15 @@ a:focus-visible, button:focus-visible, .btn:focus-visible, .nav-link:focus-visib
     align-items: center;
     gap: 0.5rem;
     flex-wrap: nowrap;
+    flex-shrink: 0;
 }
+.amr-header-account .btn { white-space: nowrap; }
 .amr-header-account .role-chip {
     max-width: 44vw;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    flex-shrink: 0;
 }
 .amr-header-nav {
     order: 2;
@@ -907,13 +910,14 @@ a:focus-visible, button:focus-visible, .btn:focus-visible, .nav-link:focus-visib
     overflow-x: auto;
     scrollbar-width: none;
     padding-bottom: 0.1rem;
+    min-width: 0;
 }
 .amr-header-nav::-webkit-scrollbar { display: none; }
 .amr-header-nav .nav-pill { white-space: nowrap; }
 
 @media (min-width: 1200px) {
     .amr-header { flex-wrap: nowrap; }
-    .amr-header-nav { order: 1; width: auto; margin-left: auto; overflow: visible; }
+    .amr-header-nav { order: 1; width: auto; margin-left: auto; min-width: 0; overflow-x: auto; overflow-y: hidden; }
     .amr-header-account { order: 2; margin-left: 0.5rem; }
     .amr-header-account .role-chip { max-width: none; }
 }
