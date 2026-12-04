@@ -918,6 +918,17 @@ a:focus-visible, button:focus-visible, .btn:focus-visible, .nav-link:focus-visib
 /* The nav always sits on its own full-width row so pills are never clipped
    behind the account cluster, regardless of screen width. */
 
+/* On desktop the header fits on one row: compact pills and account buttons
+   keep brand + nav + account within the 1140px container at 1200px wide. */
+@media (min-width: 1200px) {
+    .amr-header { flex-wrap: nowrap; gap: 0.5rem; }
+    .amr-header-nav { order: 1; width: auto; margin-left: auto; overflow: visible; min-width: 0; }
+    .amr-header-account { order: 2; margin-left: 0.5rem; }
+    .amr-header-nav .nav-pill { font-size: 0.85rem; padding: 0.4rem 0.6rem; }
+    .amr-header-account .btn { padding-left: 0.55rem; padding-right: 0.55rem; }
+    .amr-header-account .role-chip { max-width: 220px; }
+}
+
 @media (max-width: 575.98px) {
     .amr-header-account .role-chip { display: none; }
     .amr-header .amr-brand small { display: none; }
