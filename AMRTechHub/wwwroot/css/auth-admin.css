@@ -915,12 +915,8 @@ a:focus-visible, button:focus-visible, .btn:focus-visible, .nav-link:focus-visib
 .amr-header-nav::-webkit-scrollbar { display: none; }
 .amr-header-nav .nav-pill { white-space: nowrap; }
 
-@media (min-width: 1200px) {
-    .amr-header { flex-wrap: nowrap; }
-    .amr-header-nav { order: 1; width: auto; margin-left: auto; min-width: 0; overflow-x: auto; overflow-y: hidden; }
-    .amr-header-account { order: 2; margin-left: 0.5rem; }
-    .amr-header-account .role-chip { max-width: none; }
-}
+/* The nav always sits on its own full-width row so pills are never clipped
+   behind the account cluster, regardless of screen width. */
 
 @media (max-width: 575.98px) {
     .amr-header-account .role-chip { display: none; }
