@@ -60,6 +60,10 @@
                                asp-controller="Home" asp-action="AdminConsole">
                                 <i class="bi bi-shield-lock me-1"></i> Admin Console
                             </a>
+                            <a class="nav-pill @(ViewContext.RouteData.Values["action"]?.ToString() == "Couriers" ? "active" : "")"
+                               asp-controller="Home" asp-action="Couriers" aria-current="@(ViewContext.RouteData.Values["action"]?.ToString() == "Couriers" ? "page" : null)">
+                                <i class="bi bi-scooter me-1"></i> Couriers
+                            </a>
                         }
                         <a class="nav-pill @(ViewContext.RouteData.Values["action"]?.ToString() == "StaffInbox" ? "active" : "")"
                            asp-controller="Home" asp-action="StaffInbox">

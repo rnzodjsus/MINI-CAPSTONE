@@ -1754,6 +1754,9 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 return RedirectToAction("Login");
             }
 
+            if (string.Equals(tab, "couriers", StringComparison.OrdinalIgnoreCase))
+                return RedirectToAction("Couriers");
+
             try
             {
                 var allTickets = _db.GetTickets();
@@ -1846,6 +1849,50 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             catch (Exception ex)
             {
                 TempData["Error"] = "Error loading Admin Console: " + ex.Message;
+                return View(new AdminConsoleViewModel());
+            }
+        }
+
+        [HttpGet]
+        public IActionResult Couriers()
+        {
+            if (HttpContext.Session.GetString("UserRole") != "Admin")
+            {
+                TempData["Error"] = "The Couriers desk requires an Administrator sign-in.";
+                return RedirectToAction("Login");
+            }
+
+            try
+            {
+                var couriers = new List<Models.CourierProfile>();
+                var deliveries = new List<Models.Delivery>();
+                try
+                {
+                    couriers = _db.GetCouriers();
+                    deliveries = _db.GetDeliveries(200);
+                }
+                catch
+                {
+                    // Lokomove tables are created on startup; keep the page usable during a cold migration.
+                }
+
+                var vm = new AdminConsoleViewModel
+                {
+                    Couriers = couriers,
+                    Deliveries = deliveries,
+                    CourierCount = couriers.Count(c => c.IsActive),
+                    CouriersAvailable = couriers.Count(c => c.IsActive && c.IsAvailable),
+                    PendingApprovals = deliveries.Count(d => d.Status == "Pending Approval"),
+                    PickupsAwaiting = deliveries.Count(d => d.Status == "Awaiting Courier"),
+                    ActiveDeliveries = deliveries.Count(d => d.IsActive),
+                    DeliveredToday = deliveries.Count(d => d.Status == "Delivered" && d.DeliveredAt?.Date == DateTime.Now.Date),
+                    DeliveryFees = deliveries.Where(d => d.Status == "Delivered").Sum(d => d.Fee)
+                };
+                return View(vm);
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Error loading the Couriers desk: " + ex.Message;
                 return View(new AdminConsoleViewModel());
             }
         }
@@ -2023,27 +2070,27 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             if (!DatabaseHelper.IsValidName(cleanLast) || !DatabaseHelper.IsValidName(cleanFirst))
             {
                 TempData["Error"] = "Courier Exception: Last Name and First Name may contain letters and spaces only. Numbers and symbols are not allowed.";
-                return RedirectToAction("AdminConsole", new { tab = "couriers" });
+                return RedirectToAction("Couriers");
             }
             if (cleanPhone.Length != 11)
             {
                 TempData["Error"] = "Courier Exception: the phone number must be exactly 11 digits (e.g., 09171234567).";
-                return RedirectToAction("AdminConsole", new { tab = "couriers" });
+                return RedirectToAction("Couriers");
             }
             if (string.IsNullOrWhiteSpace(password) || password.Length < 8)
             {
                 TempData["Error"] = "Courier Exception: the password must be at least 8 characters long.";
-                return RedirectToAction("AdminConsole", new { tab = "couriers" });
+                return RedirectToAction("Couriers");
             }
             if (string.IsNullOrWhiteSpace(cleanEmail) || !cleanEmail.Contains('@'))
             {
                 TempData["Error"] = "Courier Exception: please enter a valid email address for the rider.";
-                return RedirectToAction("AdminConsole", new { tab = "couriers" });
+                return RedirectToAction("Couriers");
             }
             if (_db.GetAllUsers().Any(u => string.Equals(u.Email, cleanEmail, StringComparison.OrdinalIgnoreCase)))
             {
                 TempData["Error"] = $"Courier Exception: {cleanEmail} is already registered. Use a different email for this rider.";
-                return RedirectToAction("AdminConsole", new { tab = "couriers" });
+                return RedirectToAction("Couriers");
             }
 
             try
@@ -2055,7 +2102,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             {
                 TempData["Error"] = "Unable to create the Lokomove rider: " + ex.Message;
             }
-            return RedirectToAction("AdminConsole", new { tab = "couriers" });
+            return RedirectToAction("Couriers");
         }
 
         [HttpPost]
@@ -2071,12 +2118,12 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             if (rider == null || !rider.IsActive)
             {
                 TempData["Error"] = "Courier Exception: that rider account is inactive or no longer exists. Pick another rider.";
-                return RedirectToAction("AdminConsole", new { tab = "couriers" });
+                return RedirectToAction("Couriers");
             }
             if (!rider.IsAvailable)
             {
                 TempData["Error"] = $"Courier Exception: {rider.FullName} is currently offline. Assign an online rider or broadcast the pickup instead.";
-                return RedirectToAction("AdminConsole", new { tab = "couriers" });
+                return RedirectToAction("Couriers");
             }
 
             try
@@ -2097,7 +2144,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             {
                 TempData["Error"] = "Unable to assign the pickup: " + ex.Message;
             }
-            return RedirectToAction("AdminConsole", new { tab = "couriers" });
+            return RedirectToAction("Couriers");
         }
 
         [HttpPost]
@@ -2125,7 +2172,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             {
                 TempData["Error"] = "Unable to broadcast the pickup: " + ex.Message;
             }
-            return RedirectToAction("AdminConsole", new { tab = "couriers" });
+            return RedirectToAction("Couriers");
         }
 
         [HttpPost]
@@ -2153,7 +2200,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             {
                 TempData["Error"] = "Lokomove error: " + ex.Message;
             }
-            return RedirectToAction("AdminConsole", new { tab = "couriers" });
+            return RedirectToAction("Couriers");
         }
 
         [HttpPost]
@@ -2165,7 +2212,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length < 4)
             {
                 TempData["Error"] = "Pickup Exception: please give the customer a short reason (at least 4 characters) for declining the pickup.";
-                return RedirectToAction("AdminConsole", new { tab = "couriers" });
+                return RedirectToAction("Couriers");
             }
 
             int actorId = HttpContext.Session.GetInt32("UserId") ?? 0;
@@ -2179,7 +2226,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             {
                 TempData["Error"] = "Lokomove error: " + ex.Message;
             }
-            return RedirectToAction("AdminConsole", new { tab = "couriers" });
+            return RedirectToAction("Couriers");
         }
 
         [HttpGet]

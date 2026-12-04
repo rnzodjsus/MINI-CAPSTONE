@@ -1,0 +1,320 @@
+@model AMRTechHub.Models.AdminConsoleViewModel
+@{
+    string Initials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0) return "?";
+        return string.Concat(parts.Take(2).Select(p => char.ToUpperInvariant(p[0])));
+    }
+    string DeliveryBadge(string status) => status switch
+    {
+        "Pending Approval" => "bg-danger-subtle text-danger-emphasis border border-danger-subtle",
+        "Awaiting Courier" => "bg-warning-subtle text-warning-emphasis border border-warning-subtle",
+        "Assigned" => "bg-primary-subtle text-primary-emphasis border border-primary-subtle",
+        "Accepted" => "bg-info-subtle text-info-emphasis border border-info-subtle",
+        "Picked Up" => "bg-secondary text-white",
+        "Delivered" => "bg-success text-white",
+        "Cancelled" => "bg-danger-subtle text-danger-emphasis border border-danger-subtle",
+        _ => "bg-light text-dark border"
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div class="d-flex align-items-center gap-2">
+        <span class="loko-mark"><i class="bi bi-scooter"></i></span>
+        <div>
+            <h4 class="fw-800 mb-0">Couriers — <span class="loko-word">Lokomove</span></h4>
+            <div class="text-muted small">Pick up customer devices from home and deliver them to the shop.</div>
+        </div>
+    </div>
+    <button class="loko-btn loko-btn-accept" type="button" data-bs-toggle="collapse" data-bs-target="#createCourierForm">
+        <i class="bi bi-person-plus"></i> Add Lokomove rider
+    </button>
+</div>
+
+<div class="collapse mb-4" id="createCourierForm">
+    <div class="loko-card p-3 p-md-4">
+        <h6 class="fw-bold mb-3"><i class="bi bi-person-plus me-2" style="color:#008A59;"></i>New rider account</h6>
+        <form asp-action="AdminCreateCourier" method="post" class="row g-2">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Last name *</label>
+                <input class="form-control" name="lastName" required maxlength="60" placeholder="Reyes" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">First name *</label>
+                <input class="form-control" name="firstName" required maxlength="60" placeholder="Marco" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Middle name</label>
+                <input class="form-control" name="middleName" maxlength="60" placeholder="Optional" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Email *</label>
+                <input type="email" class="form-control" name="email" required placeholder="rider@lokomove.ph" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Mobile number *</label>
+                <input class="form-control" name="phone" required inputmode="numeric" maxlength="11" pattern="\d{11}" placeholder="09175550301" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Vehicle</label>
+                <select class="form-select" name="vehicleType">
+                    <option value="Motorcycle" selected>Motorcycle</option>
+                    <option value="Scooter">Scooter</option>
+                    <option value="Car">Car</option>
+                    <option value="Van">Van</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Plate number</label>
+                <input class="form-control text-uppercase" name="plateNumber" maxlength="12" placeholder="LOKO-101" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Service area</label>
+                <input class="form-control" name="serviceArea" maxlength="80" value="Pandi, Bulacan" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Password *</label>
+                <input type="password" class="form-control" name="password" required minlength="8" maxlength="64" placeholder="Min. 8 characters" />
+            </div>
+            <div class="col-12 d-flex justify-content-end gap-2 mt-2">
+                <button type="button" class="loko-btn loko-btn-ghost" data-bs-toggle="collapse" data-bs-target="#createCourierForm">Cancel</button>
+                <button type="submit" class="loko-btn loko-btn-accept"><i class="bi bi-check2-circle"></i> Create rider</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row g-2 mb-4">
+    <div class="col-6 col-md-4 col-xl">
+        <div class="admin-kpi">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-value">@Model.CouriersAvailable<span class="text-muted fs-6">/@Model.CourierCount</span></div>
+                    <div class="kpi-label">Riders online</div>
+                </div>
+                <span class="kpi-icon" style="background:#E6F4F1;color:#008A59;"><i class="bi bi-broadcast"></i></span>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+        <div class="admin-kpi">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-value">@Model.PendingApprovals</div>
+                    <div class="kpi-label">Pickups to approve</div>
+                </div>
+                <span class="kpi-icon" style="background:#FEE2E2;color:#B91C1C;"><i class="bi bi-shield-exclamation"></i></span>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+        <div class="admin-kpi">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-value">@Model.PickupsAwaiting</div>
+                    <div class="kpi-label">Pickups awaiting rider</div>
+                </div>
+                <span class="kpi-icon" style="background:#FEF3C7;color:#92400E;"><i class="bi bi-hourglass-split"></i></span>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+        <div class="admin-kpi">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-value">@Model.ActiveDeliveries</div>
+                    <div class="kpi-label">Active deliveries</div>
+                </div>
+                <span class="kpi-icon" style="background:#DBEAFE;color:#1E40AF;"><i class="bi bi-signpost-split"></i></span>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+        <div class="admin-kpi">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-value">@Model.DeliveredToday</div>
+                    <div class="kpi-label">Delivered today</div>
+                </div>
+                <span class="kpi-icon" style="background:#DCFCE7;color:#166534;"><i class="bi bi-box-seam"></i></span>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+        <div class="admin-kpi">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="kpi-value">₱@Model.DeliveryFees.ToString("0.00")</div>
+                    <div class="kpi-label">Pickup fees collected</div>
+                </div>
+                <span class="kpi-icon" style="background:#FFF3E6;color:#EA580C;"><i class="bi bi-cash-coin"></i></span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-xl-4">
+        <div class="loko-card h-100">
+            <div class="loko-card-head">
+                <span class="loko-mark"><i class="bi bi-people"></i></span>
+                <h5 class="loko-section-title flex-grow-1">Rider roster</h5>
+                <span class="loko-count-badge">@Model.CourierCount</span>
+            </div>
+            <div class="p-3 d-flex flex-column gap-2">
+                @if (Model.Couriers.Count == 0)
+                {
+                    <div class="loko-empty">
+                        <div class="loko-empty-icon"><i class="bi bi-person-plus"></i></div>
+                        <div class="fw-bold">No riders yet</div>
+                        <div class="text-micro mt-1">Add a Lokomove rider to start offering home pickups.</div>
+                    </div>
+                }
+                else
+                {
+                    @foreach (var rider in Model.Couriers)
+                    {
+                        <div class="loko-rider-card loko-rise">
+                            <span class="loko-rider-avatar">@Initials(rider.FullName)</span>
+                            <div class="flex-grow-1">
+                                <div class="d-flex justify-content-between align-items-center gap-2">
+                                    <span class="fw-bold small text-dark">@rider.FullName</span>
+                                    <span class="small fw-semibold @(rider.IsAvailable ? "text-success" : "text-muted")">
+                                        <span class="loko-dot @(rider.IsAvailable ? "online live" : "offline")"></span>@(rider.IsAvailable ? "Online" : "Offline")
+                                    </span>
+                                </div>
+                                <div class="loko-rider-meta">@rider.VehicleType @(string.IsNullOrWhiteSpace(rider.PlateNumber) ? "" : $"• {rider.PlateNumber}") • @rider.ServiceArea</div>
+                                <div class="loko-rider-meta mt-1">
+                                    <i class="bi bi-star-fill" style="color:#F59E0B;"></i> @rider.Rating.ToString("0.0")
+                                    <span class="mx-1">•</span> @rider.CompletedRides completed
+                                    <span class="mx-1">•</span> @rider.ActiveJobs active
+                                </div>
+                                @if (!rider.IsActive)
+                                {
+                                    <span class="badge bg-danger-subtle text-danger-emphasis mt-1">Account disabled</span>
+                                }
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-8">
+        <div class="loko-card">
+            <div class="loko-card-head">
+                <span class="loko-mark"><i class="bi bi-broadcast-pin"></i></span>
+                <h5 class="loko-section-title flex-grow-1">Pickup dispatch board</h5>
+                <span class="loko-count-badge">@Model.Deliveries.Count recent</span>
+            </div>
+            <div class="p-3">
+                @if (Model.Deliveries.Count == 0)
+                {
+                    <div class="loko-empty">
+                        <div class="loko-empty-icon"><i class="bi bi-scooter"></i></div>
+                        <div class="fw-bold">No Lokomove pickups yet</div>
+                        <div class="text-micro mt-1">When a customer books a home pickup, the job will appear here for assignment.</div>
+                    </div>
+                }
+                else
+                {
+                    <div class="d-flex flex-column gap-2">
+                        @foreach (var d in Model.Deliveries)
+                        {
+                            <div class="border rounded-4 p-3" style="border-color:#E3F0EA !important;">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="fw-800 text-dark">@d.TicketCode</span>
+                                        <span class="badge rounded-pill @(d.IsReturn ? "bg-warning-subtle text-warning-emphasis border border-warning-subtle" : "bg-primary-subtle text-primary-emphasis border border-primary-subtle")">
+                                            <i class="bi @(d.IsReturn ? "bi-box-arrow-up" : "bi-box-arrow-in-down") me-1"></i>@(d.IsReturn ? "Return" : "Pickup")
+                                        </span>
+                                        <span class="badge rounded-pill @DeliveryBadge(d.Status)">@d.StatusLabel</span>
+                                    </div>
+                                    <span class="loko-fee-tag"><i class="bi bi-cash-coin"></i> ₱@d.Fee.ToString("0.00")</span>
+                                </div>
+                                <div class="row g-2 mt-1">
+                                    <div class="col-md-7">
+                                        <div class="small text-dark"><i class="bi bi-person me-1"></i>@d.CustomerName
+                                            <span class="text-muted">• @(string.IsNullOrWhiteSpace(d.PickupContact) ? d.CustomerContact : d.PickupContact)</span>
+                                        </div>
+                                        <div class="small text-muted"><i class="bi bi-house-door me-1"></i>@(string.IsNullOrWhiteSpace(d.PickupAddress) ? "No address captured" : d.PickupAddress)</div>
+                                        <div class="text-micro text-muted mt-1">
+                                            <span class="badge rounded-pill" style="background:#F1F7F4;color:#2F5D50;"><i class="bi bi-phone me-1"></i>@d.DeviceModel</span>
+                                            <span class="badge rounded-pill" style="background:#F1F7F4;color:#2F5D50;"><i class="bi bi-clock-history me-1"></i>@(d.PreferredPickupDate ?? "—") @d.PreferredPickupTime</span>
+                                            @if (!string.IsNullOrWhiteSpace(d.CourierName))
+                                            {
+                                                <span class="badge rounded-pill bg-success-subtle text-success-emphasis"><i class="bi bi-scooter me-1"></i>@d.CourierName</span>
+                                            }
+                                            @if (d.IsReturn && d.CollectsPayment)
+                                            {
+                                                <span class="badge rounded-pill bg-success-subtle text-success-emphasis"><i class="bi bi-wallet2 me-1"></i>Collect ₱@d.CollectionAmount.ToString("N2") • @d.CollectionMethod</span>
+                                            }
+                                        </div>
+                                    </div>
+                                    <div class="col-md-5">
+                                        @if (d.IsPendingApproval)
+                                        {
+                                            <div class="text-end">
+                                                <form asp-action="AdminApprovePickup" method="post" class="mb-1">
+                                                    <input type="hidden" name="deliveryId" value="@d.DeliveryId" />
+                                                    <button type="submit" class="loko-btn loko-btn-accept" style="padding:6px 12px;font-size:0.75rem;"><i class="bi bi-check2-circle"></i> Approve pickup</button>
+                                                </form>
+                                                <button type="button" class="loko-btn loko-btn-ghost" data-bs-toggle="collapse" data-bs-target="#rejectPickup-@d.DeliveryId" style="padding:6px 10px;font-size:0.75rem;"><i class="bi bi-x-circle"></i> Decline</button>
+                                                <div class="collapse mt-2" id="rejectPickup-@d.DeliveryId">
+                                                    <form asp-action="AdminRejectPickup" method="post" class="d-flex flex-column gap-1">
+                                                        <input type="hidden" name="deliveryId" value="@d.DeliveryId" />
+                                                        <input name="reason" class="form-control form-control-sm" required minlength="4" maxlength="200" placeholder="Reason (e.g., outside service area)" />
+                                                        <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill" style="font-size:0.72rem;">Confirm decline — keeps booking as walk-in</button>
+                                                    </form>
+                                                </div>
+                                            </div>
+                                        }
+                                        else if (d.IsUnassigned || d.Status == "Assigned")
+                                        {
+                                            <form asp-action="AdminAssignCourier" method="post" class="d-flex gap-1 mb-1">
+                                                <input type="hidden" name="deliveryId" value="@d.DeliveryId" />
+                                                <select name="courierUserId" class="form-select form-select-sm" required>
+                                                    <option value="">Select rider…</option>
+                                                    @foreach (var rider in Model.Couriers.Where(r => r.IsActive))
+                                                    {
+                                                        if (rider.IsAvailable)
+                                                        {
+                                                            <option value="@rider.UserId">@rider.FullName • online</option>
+                                                        }
+                                                        else
+                                                        {
+                                                            <option value="@rider.UserId" disabled>@rider.FullName • offline</option>
+                                                        }
+                                                    }
+                                                </select>
+                                                <button type="submit" class="loko-btn loko-btn-accept btn-sm px-2 text-nowrap" style="padding:6px 10px;font-size:0.75rem;">Assign</button>
+                                            </form>
+                                            <form asp-action="AdminBroadcastPickup" method="post" class="text-end">
+                                                <input type="hidden" name="deliveryId" value="@d.DeliveryId" />
+                                                <button type="submit" class="loko-btn loko-btn-ghost" style="padding:6px 10px;font-size:0.75rem;"><i class="bi bi-megaphone"></i> Broadcast to all riders</button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <div class="text-end text-micro text-muted">
+                                                @if (d.AcceptedAt.HasValue) { <div><i class="bi bi-check2-circle me-1"></i>Accepted @d.AcceptedAt.Value.ToString("MMM d, h:mm tt")</div> }
+                                                @if (d.PickedUpAt.HasValue) { <div><i class="bi bi-box-seam me-1"></i>Picked up @d.PickedUpAt.Value.ToString("h:mm tt")</div> }
+                                                @if (d.DeliveredAt.HasValue) { <div><i class="bi bi-shop me-1"></i>Delivered @d.DeliveredAt.Value.ToString("MMM d, h:mm tt")</div> }
+                                                <form asp-action="AdminBroadcastPickup" method="post" class="mt-1">
+                                                    <input type="hidden" name="deliveryId" value="@d.DeliveryId" />
+                                                    <button type="submit" class="loko-btn loko-btn-ghost" style="padding:5px 9px;font-size:0.72rem;"><i class="bi bi-arrow-repeat"></i> Re-broadcast</button>
+                                                </form>
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,17 @@
+@model AMRTechHub.Models.AdminConsoleViewModel
+@* HCI: consistency & standards — the courier desk is a first-class top-nav page with the same
+   pill navigation and card styling as the rest of the admin area; recognition rather than recall —
+   it stays visible in the header nav instead of hiding behind a wrapping tab row; visibility of
+   system status — the active nav pill and breadcrumb show the admin where they are. *@
+@{
+    ViewData["Title"] = "Couriers — Lokomove";
+}
+
+<nav aria-label="Breadcrumb" class="mb-3">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a asp-action="AdminConsole">Admin Console</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Couriers</li>
+    </ol>
+</nav>
+
+<partial name="_CouriersPane" model="Model" />
