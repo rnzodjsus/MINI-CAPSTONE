@@ -1,6 +1,7 @@
 using System;
 using Microsoft.AspNetCore.Mvc;
 using AMRTechHub.Data;
+using AMRTechHub.Infrastructure;
 using AMRTechHub.Models;
 using AMRTechHub.Services;
 
@@ -58,7 +59,7 @@ namespace AMRTechHub.Controllers
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Lokomove error: " + ex.Message;
+                TempData["Error"] = "Lokomove error: " + ErrorText.Safe(ex);
                 return View(new CourierDashboardViewModel { Profile = new CourierProfile { UserId = courierId, FullName = HttpContext.Session.GetString("UserName") ?? "Rider" } });
             }
         }
@@ -82,7 +83,7 @@ namespace AMRTechHub.Controllers
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Lokomove error: " + ex.Message;
+                TempData["Error"] = "Lokomove error: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("Dashboard");
         }
@@ -117,7 +118,7 @@ namespace AMRTechHub.Controllers
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Lokomove error: " + ex.Message;
+                TempData["Error"] = "Lokomove error: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("Dashboard");
         }
@@ -147,7 +148,7 @@ namespace AMRTechHub.Controllers
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Lokomove error: " + ex.Message;
+                TempData["Error"] = "Lokomove error: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("Dashboard");
         }
@@ -177,7 +178,7 @@ namespace AMRTechHub.Controllers
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Lokomove error: " + ex.Message;
+                TempData["Error"] = "Lokomove error: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("Dashboard");
         }
@@ -210,7 +211,7 @@ namespace AMRTechHub.Controllers
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Lokomove error: " + ex.Message;
+                TempData["Error"] = "Lokomove error: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("Dashboard");
         }
@@ -241,7 +242,7 @@ namespace AMRTechHub.Controllers
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Lokomove error: " + ex.Message;
+                TempData["Error"] = "Lokomove error: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("Dashboard");
         }

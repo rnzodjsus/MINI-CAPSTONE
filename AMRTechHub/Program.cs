@@ -1,8 +1,11 @@
+using System.Threading.RateLimiting;
 using AMRTechHub.Data;
 using AMRTechHub.Hubs;
 using AMRTechHub.Infrastructure;
 using AMRTechHub.Services;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -17,13 +20,39 @@ if (!string.IsNullOrWhiteSpace(dbValue))
 
 builder.Services.AddScoped<DatabaseHelper>();
 builder.Services.AddScoped<UserActivityFilter>();
-builder.Services.AddControllersWithViews(options => options.Filters.Add<UserActivityFilter>());
+builder.Services.AddControllersWithViews(options =>
+{
+    options.Filters.Add<UserActivityFilter>();
+    // Every state-changing form/API call must present an anti-forgery token.
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+});
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession(options =>
 {
     options.IdleTimeout = TimeSpan.FromMinutes(60);
     options.Cookie.HttpOnly = true;
     options.Cookie.IsEssential = true;
+});
+
+// Fixed-window brute-force guard on the sign-in endpoint, partitioned per client IP.
+builder.Services.AddAntiforgery(options => options.HeaderName = "RequestVerificationToken");
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
+        await context.HttpContext.Response.WriteAsync(
+            "Too many sign-in attempts. Please wait a minute and try again.", cancellationToken);
+    };
+    options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 10,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
 });
 
 builder.Services.AddSignalR();
@@ -64,6 +93,7 @@ app.UseWhen(
 app.UseStaticFiles();
 
 app.UseRouting();
+app.UseRateLimiter();
 app.UseSession();
 app.UseAuthorization();
 

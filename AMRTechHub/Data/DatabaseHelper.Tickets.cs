@@ -37,6 +37,24 @@ namespace AMRTechHub.Data
 
             using NpgsqlConnection conn = new(_connectionString);
             conn.Open();
+            using NpgsqlTransaction transaction = conn.BeginTransaction();
+
+            // Serialize bookings per date+time slot so two simultaneous requests can't both
+            // pass the capacity check for the last open slot (check-then-act race).
+            if (!string.IsNullOrWhiteSpace(preferredDate) && !string.IsNullOrWhiteSpace(preferredTime))
+            {
+                using NpgsqlCommand slotLock = new("SELECT pg_advisory_xact_lock(hashtext(@Slot))", conn, transaction);
+                slotLock.Parameters.AddWithValue("@Slot", $"slot:{preferredDate.Trim()}|{preferredTime.Trim()}");
+                slotLock.ExecuteNonQuery();
+
+                using NpgsqlCommand countCmd = new(@"SELECT COUNT(1) FROM RepairTickets
+                                                    WHERE PreferredDate = @Date AND COALESCE(PreferredTime, '') = @Time
+                                                      AND Status <> 'Cancelled'", conn, transaction);
+                countCmd.Parameters.AddWithValue("@Date", preferredDate.Trim());
+                countCmd.Parameters.AddWithValue("@Time", preferredTime.Trim());
+                if (Convert.ToInt32(countCmd.ExecuteScalar()) >= MaxRepairsPerSlot)
+                    throw new InvalidOperationException($"Schedule Exception: {preferredDate} • {preferredTime} already has {MaxRepairsPerSlot} repairs booked. Please choose another date or time slot.");
+            }
 
             decimal basePrice = GetServicePriceByName(serviceCategory);
             string ticketCode = $"AMR-{Random.Shared.Next(1050, 9999)}";
@@ -56,7 +74,7 @@ namespace AMRTechHub.Data
                                 'Booked', @EstimatedTotal, 'Ticket received in queue. Diagnostic check scheduled.', 'None', @PaymentPreference, @IntakeChannel
                              )";
 
-            using NpgsqlCommand cmd = new(query, conn);
+            using NpgsqlCommand cmd = new(query, conn, transaction);
             cmd.Parameters.AddWithValue("@TicketCode", ticketCode);
             cmd.Parameters.AddWithValue("@UserId", userId.HasValue ? userId.Value : DBNull.Value);
             cmd.Parameters.AddWithValue("@CustomerName", customerName.Trim());
@@ -71,6 +89,7 @@ namespace AMRTechHub.Data
             cmd.Parameters.AddWithValue("@PaymentPreference", preference);
             cmd.Parameters.AddWithValue("@IntakeChannel", channel);
             cmd.ExecuteNonQuery();
+            transaction.Commit();
 
             InsertAuditLog(conn, userId, customerName.Trim(), userId.HasValue ? "Customer" : "Guest", "Repair Booked", "RepairTicket", ticketCode,
                 $"Booked {catalogDevice.FullDisplayName} ({catalogDevice.DeviceType}) for '{serviceCategory.Trim()}' via {channel} (Est. ₱{basePrice:N2}; {preference}).");

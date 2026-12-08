@@ -7,8 +7,10 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using QRCoder;
 using AMRTechHub.Data;
+using AMRTechHub.Infrastructure;
 using AMRTechHub.Models;
 using AMRTechHub.Services;
 
@@ -230,6 +232,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
+        [EnableRateLimiting("login")]
         public IActionResult Login(string email, string password)
         {
             if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
@@ -258,7 +261,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Database connection error: " + ex.Message;
+                TempData["Error"] = "Database connection error: " + ErrorText.Safe(ex);
                 return View();
             }
         }
@@ -332,7 +335,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Registration error: " + ex.Message;
+                TempData["Error"] = "Registration error: " + ErrorText.Safe(ex);
                 TempData["ShowCreateAccount"] = "true";
                 TempData["RegisteredEmail"] = email?.Trim() ?? string.Empty;
                 return RedirectToAction("Login");
@@ -384,7 +387,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Unable to reset password: " + ex.Message;
+                TempData["Error"] = "Unable to reset password: " + ErrorText.Safe(ex);
                 TempData["ShowForgotPassword"] = "true";
                 return RedirectToAction("Login");
             }
@@ -413,7 +416,10 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         [HttpGet]
         public IActionResult SignInApple() => StartSocialSignIn("Apple");
 
+        // Apple posts the authorization code back (response_mode=form_post) without an
+        // anti-forgery token; the OAuth state cookie comparison below is the CSRF guard.
         [HttpPost]
+        [IgnoreAntiforgeryToken]
         public Task<IActionResult> SignInAppleCallback(string? code, string? state, string? user, string? error) =>
             HandleSocialCallbackAsync("Apple", code, state, error, user);
 
@@ -501,7 +507,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Sign-in error: " + ex.Message;
+                TempData["Error"] = "Sign-in error: " + ErrorText.Safe(ex);
                 return RedirectToAction("Login");
             }
         }
@@ -606,7 +612,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Message not sent: " + ex.Message;
+                TempData["Error"] = "Message not sent: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("Chat", new { userId = recipientUserId });
         }
@@ -677,7 +683,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                return BadRequest(new { success = false, message = ex.Message });
+                return BadRequest(new { success = false, message = ErrorText.Safe(ex) });
             }
         }
 
@@ -851,7 +857,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Booking failed: " + ex.Message;
+                TempData["Error"] = "Booking failed: " + ErrorText.Safe(ex);
                 return RedirectToAction("Index");
             }
         }
@@ -971,7 +977,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Walk-in intake failed: " + ex.Message;
+                TempData["Error"] = "Walk-in intake failed: " + ErrorText.Safe(ex);
                 return RedirectToAction("StaffInbox", new { tab = "walkin" });
             }
         }
@@ -1149,7 +1155,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Unable to update quote response: " + ex.Message;
+                TempData["Error"] = "Unable to update quote response: " + ErrorText.Safe(ex);
             }
 
             return RedirectToAction("LiveTracker", new { ticketCode });
@@ -1198,7 +1204,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Unable to cancel booking: " + ex.Message;
+                TempData["Error"] = "Unable to cancel booking: " + ErrorText.Safe(ex);
                 return GoBack(ticketCode);
             }
         }
@@ -1245,7 +1251,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Unable to save review: " + ex.Message;
+                TempData["Error"] = "Unable to save review: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("OrderDetails", new { ticketCode });
         }
@@ -1322,7 +1328,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Payment recording error: " + ex.Message;
+                TempData["Error"] = "Payment recording error: " + ErrorText.Safe(ex);
             }
 
             return returnTo == "admin"
@@ -1356,7 +1362,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Payment verification failed: " + ex.Message;
+                TempData["Error"] = "Payment verification failed: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("StaffInbox");
         }
@@ -1404,7 +1410,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Pickup notice failed: " + ex.Message;
+                TempData["Error"] = "Pickup notice failed: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("StaffInbox");
         }
@@ -1462,7 +1468,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Error loading Staff Workspace: " + ex.Message;
+                TempData["Error"] = "Error loading Staff Workspace: " + ErrorText.Safe(ex);
                 return View(new StaffInboxViewModel());
             }
         }
@@ -1493,7 +1499,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Error deleting account: " + ex.Message;
+                TempData["Error"] = "Error deleting account: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("AdminConsole", new { tab = "users" });
         }
@@ -1565,7 +1571,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Error updating ticket: " + ex.Message;
+                TempData["Error"] = "Error updating ticket: " + ErrorText.Safe(ex);
             }
 
             return RedirectToAction("StaffInbox");
@@ -1604,7 +1610,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Return delivery error: " + ex.Message;
+                TempData["Error"] = "Return delivery error: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("OrderDetails", new { ticketCode = ticket.TicketCode });
         }
@@ -1643,7 +1649,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Return delivery error: " + ex.Message;
+                TempData["Error"] = "Return delivery error: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("OrderDetails", new { ticketCode = ticket.TicketCode });
         }
@@ -1668,7 +1674,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Error adding device model: " + ex.Message;
+                TempData["Error"] = "Error adding device model: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("StaffInbox");
         }
@@ -1693,7 +1699,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Error adding service: " + ex.Message;
+                TempData["Error"] = "Error adding service: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("StaffInbox");
         }
@@ -1718,7 +1724,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Error updating service: " + ex.Message;
+                TempData["Error"] = "Error updating service: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("StaffInbox");
         }
@@ -1738,7 +1744,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Error deleting service: " + ex.Message;
+                TempData["Error"] = "Error deleting service: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("StaffInbox");
         }
@@ -1848,7 +1854,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Error loading Admin Console: " + ex.Message;
+                TempData["Error"] = "Error loading Admin Console: " + ErrorText.Safe(ex);
                 return View(new AdminConsoleViewModel());
             }
         }
@@ -1892,7 +1898,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Error loading the Couriers desk: " + ex.Message;
+                TempData["Error"] = "Error loading the Couriers desk: " + ErrorText.Safe(ex);
                 return View(new AdminConsoleViewModel());
             }
         }
@@ -1919,7 +1925,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Unable to save inventory part: " + ex.Message;
+                TempData["Error"] = "Unable to save inventory part: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("AdminConsole", new { tab = "inventory" });
         }
@@ -1940,7 +1946,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Unable to update stock: " + ex.Message;
+                TempData["Error"] = "Unable to update stock: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("AdminConsole", new { tab = "inventory" });
         }
@@ -1960,7 +1966,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Unable to remove part: " + ex.Message;
+                TempData["Error"] = "Unable to remove part: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("AdminConsole", new { tab = "inventory" });
         }
@@ -1980,7 +1986,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Unable to update role: " + ex.Message;
+                TempData["Error"] = "Unable to update role: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("AdminConsole", new { tab = "users" });
         }
@@ -2000,7 +2006,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Unable to reset password: " + ex.Message;
+                TempData["Error"] = "Unable to reset password: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("AdminConsole", new { tab = "users" });
         }
@@ -2048,7 +2054,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Unable to create account: " + ex.Message;
+                TempData["Error"] = "Unable to create account: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("AdminConsole", new { tab = "team" });
         }
@@ -2100,7 +2106,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Unable to create the Lokomove rider: " + ex.Message;
+                TempData["Error"] = "Unable to create the Lokomove rider: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("Couriers");
         }
@@ -2142,7 +2148,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Unable to assign the pickup: " + ex.Message;
+                TempData["Error"] = "Unable to assign the pickup: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("Couriers");
         }
@@ -2170,7 +2176,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Unable to broadcast the pickup: " + ex.Message;
+                TempData["Error"] = "Unable to broadcast the pickup: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("Couriers");
         }
@@ -2198,7 +2204,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Lokomove error: " + ex.Message;
+                TempData["Error"] = "Lokomove error: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("Couriers");
         }
@@ -2224,7 +2230,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Lokomove error: " + ex.Message;
+                TempData["Error"] = "Lokomove error: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("Couriers");
         }
@@ -2325,7 +2331,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             catch (Exception ex)
             {
-                TempData["QrError"] = "Payment could not be completed: " + ex.Message;
+                TempData["QrError"] = "Payment could not be completed: " + ErrorText.Safe(ex);
             }
             return RedirectToAction("ScanPay", new { token });
         }
