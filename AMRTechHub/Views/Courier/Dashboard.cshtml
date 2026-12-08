@@ -347,7 +347,14 @@
                                     <div class="text-micro text-muted">@job.CustomerName • @job.DeviceModel</div>
                                 </div>
                                 <div class="text-end">
-                                    <div class="fw-800 small" style="color:#008A59;">₱@job.Fee.ToString("0.00")</div>
+                                    @if (job.Status == "Cancelled")
+                                    {
+                                        <div class="fw-800 small text-muted">Cancelled</div>
+                                    }
+                                    else
+                                    {
+                                        <div class="fw-800 small" style="color:#008A59;">₱@job.Fee.ToString("0.00")</div>
+                                    }
                                     <div class="text-micro text-muted">@(job.DeliveredAt?.ToString("MMM d, h:mm tt") ?? job.UpdatedAt.ToString("MMM d"))</div>
                                 </div>
                             </div>
