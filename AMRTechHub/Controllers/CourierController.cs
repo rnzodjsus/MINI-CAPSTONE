@@ -9,6 +9,7 @@ namespace AMRTechHub.Controllers
 {
     // Lokomove rider workspace: riders accept or decline pickup jobs, collect the device
     // from the customer, and deliver it to the AMR Tech Hub counter.
+    [RequireRole("Courier")]
     public class CourierController : Controller
     {
         private readonly DatabaseHelper _db;

@@ -57,7 +57,6 @@ namespace AMRTechHub.Data
             }
 
             decimal basePrice = GetServicePriceByName(serviceCategory);
-            string ticketCode = $"AMR-{Random.Shared.Next(1050, 9999)}";
 
             string preference = string.IsNullOrWhiteSpace(paymentPreference) ? "Pay after repair" : paymentPreference.Trim();
             if (preference.Length > 40) preference = preference[..40];
@@ -72,23 +71,33 @@ namespace AMRTechHub.Data
                                 @TicketCode, @UserId, @CustomerName, @CustomerContact, @DeviceType, @DeviceModel,
                                 @ServiceCategory, @IssueDescription, @PreferredDate, @PreferredTime,
                                 'Booked', @EstimatedTotal, 'Ticket received in queue. Diagnostic check scheduled.', 'None', @PaymentPreference, @IntakeChannel
-                             )";
+                             ) ON CONFLICT (TicketCode) DO NOTHING";
 
-            using NpgsqlCommand cmd = new(query, conn, transaction);
-            cmd.Parameters.AddWithValue("@TicketCode", ticketCode);
-            cmd.Parameters.AddWithValue("@UserId", userId.HasValue ? userId.Value : DBNull.Value);
-            cmd.Parameters.AddWithValue("@CustomerName", customerName.Trim());
-            cmd.Parameters.AddWithValue("@CustomerContact", customerContact.Trim());
-            cmd.Parameters.AddWithValue("@DeviceType", catalogDevice.DeviceType);
-            cmd.Parameters.AddWithValue("@DeviceModel", catalogDevice.FullDisplayName);
-            cmd.Parameters.AddWithValue("@ServiceCategory", serviceCategory.Trim());
-            cmd.Parameters.AddWithValue("@IssueDescription", issueDescription.Trim());
-            cmd.Parameters.AddWithValue("@PreferredDate", string.IsNullOrWhiteSpace(preferredDate) ? DBNull.Value : preferredDate);
-            cmd.Parameters.AddWithValue("@PreferredTime", string.IsNullOrWhiteSpace(preferredTime) ? DBNull.Value : preferredTime);
-            cmd.Parameters.AddWithValue("@EstimatedTotal", basePrice);
-            cmd.Parameters.AddWithValue("@PaymentPreference", preference);
-            cmd.Parameters.AddWithValue("@IntakeChannel", channel);
-            cmd.ExecuteNonQuery();
+            // Random 4-digit suffixes collide as the table grows; retry a few times and let
+            // ON CONFLICT ignore a taken code instead of failing the customer's booking.
+            string ticketCode = string.Empty;
+            int inserted = 0;
+            for (int attempt = 1; attempt <= 8 && inserted == 0; attempt++)
+            {
+                ticketCode = $"AMR-{Random.Shared.Next(1050, 9999)}";
+                using NpgsqlCommand cmd = new(query, conn, transaction);
+                cmd.Parameters.AddWithValue("@TicketCode", ticketCode);
+                cmd.Parameters.AddWithValue("@UserId", userId.HasValue ? userId.Value : DBNull.Value);
+                cmd.Parameters.AddWithValue("@CustomerName", customerName.Trim());
+                cmd.Parameters.AddWithValue("@CustomerContact", customerContact.Trim());
+                cmd.Parameters.AddWithValue("@DeviceType", catalogDevice.DeviceType);
+                cmd.Parameters.AddWithValue("@DeviceModel", catalogDevice.FullDisplayName);
+                cmd.Parameters.AddWithValue("@ServiceCategory", serviceCategory.Trim());
+                cmd.Parameters.AddWithValue("@IssueDescription", issueDescription.Trim());
+                cmd.Parameters.AddWithValue("@PreferredDate", string.IsNullOrWhiteSpace(preferredDate) ? DBNull.Value : preferredDate);
+                cmd.Parameters.AddWithValue("@PreferredTime", string.IsNullOrWhiteSpace(preferredTime) ? DBNull.Value : preferredTime);
+                cmd.Parameters.AddWithValue("@EstimatedTotal", basePrice);
+                cmd.Parameters.AddWithValue("@PaymentPreference", preference);
+                cmd.Parameters.AddWithValue("@IntakeChannel", channel);
+                inserted = cmd.ExecuteNonQuery();
+            }
+            if (inserted == 0)
+                throw new InvalidOperationException("We couldn't allocate a ticket code right now. Please try booking again.");
             transaction.Commit();
 
             InsertAuditLog(conn, userId, customerName.Trim(), userId.HasValue ? "Customer" : "Guest", "Repair Booked", "RepairTicket", ticketCode,

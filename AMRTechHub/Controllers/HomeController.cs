@@ -863,6 +863,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
+        [RequireRole("Staff", "Admin")]
         public async Task<IActionResult> WalkInRepair(string customerName, string customerContact, string deviceType, string deviceModel, string serviceCategory, string issueDescription, string? preferredDate, string? preferredTime, string? paymentPreference, decimal? advanceAmount, string? advanceReference)
         {
             if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
@@ -1257,6 +1258,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
+        [RequireRole("Staff", "Admin")]
         public async Task<IActionResult> RecordPayment(int ticketId, string paymentMethod, decimal amount, string? paymentReference, string returnTo = "staff")
         {
             string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
@@ -1337,6 +1339,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
+        [RequireRole("Staff", "Admin")]
         public async Task<IActionResult> ConfirmCashPayment(int ticketId)
         {
             if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
@@ -1369,6 +1372,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
 
         // Walk-in customers often leave the device and go home; staff trigger this when it is done.
         [HttpPost]
+        [RequireRole("Staff", "Admin")]
         public async Task<IActionResult> NotifyWalkInPickup(int ticketId)
         {
             if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
@@ -1417,6 +1421,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
 
         // ==================== STAFF WORKSPACE, ACCOUNTS & CATALOG CRUD ====================
         [HttpGet]
+        [RequireRole("Staff", "Admin")]
         public IActionResult StaffInbox(string? search, string? statusFilter, string? channel, string? deviceType, string? tab, int page = 1)
         {
             string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
@@ -1474,6 +1479,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
+        [RequireRole("Admin")]
         public IActionResult DeleteUserAccount(int userId)
         {
             if (HttpContext.Session.GetString("UserRole") != "Admin")
@@ -1505,6 +1511,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
+        [RequireRole("Staff", "Admin")]
         public async Task<IActionResult> UpdateTicket(int ticketId, string status, string technicianNotes, string? quoteDescription, decimal quoteAmount)
         {
             if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
@@ -1655,6 +1662,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
+        [RequireRole("Staff", "Admin")]
         public IActionResult AddDeviceModel(string deviceType, string brand, string modelName)
         {
             if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
@@ -1680,6 +1688,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
+        [RequireRole("Staff", "Admin")]
         public IActionResult AddService(string serviceName, string deviceCategory, string brandScope, string description, decimal basePrice, string turnaroundEstimate, int warrantyDays)
         {
             if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
@@ -1705,6 +1714,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
+        [RequireRole("Staff", "Admin")]
         public IActionResult UpdateService(int serviceId, decimal basePrice, string turnaroundEstimate, bool isActive)
         {
             if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
@@ -1730,6 +1740,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
+        [RequireRole("Staff", "Admin")]
         public IActionResult DeleteService(int serviceId)
         {
             if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
@@ -1751,6 +1762,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
 
         // ==================== ADMIN CONSOLE ====================
         [HttpGet]
+        [RequireRole("Admin")]
         public IActionResult AdminConsole(string? tab, string? search, string? invSearch, string? invCategory, string? invDevice, bool invLowStock = false)
         {
             string role = HttpContext.Session.GetString("UserRole") ?? "Guest";
@@ -1860,6 +1872,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpGet]
+        [RequireRole("Admin")]
         public IActionResult Couriers()
         {
             if (HttpContext.Session.GetString("UserRole") != "Admin")
@@ -1904,6 +1917,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
+        [RequireRole("Admin")]
         public IActionResult AdminSaveInventoryPart(int partId, string? partName, string? category, string? deviceType,
             string? brand, string? compatibleModels, int reorderLevel, decimal unitCost, int initialQuantity,
             string? supplier, string? storageLocation, string? notes)
@@ -1931,6 +1945,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
+        [RequireRole("Admin")]
         public IActionResult AdminAdjustInventoryStock(int partId, int direction, int quantity, string? reason, string? notes)
         {
             if (HttpContext.Session.GetString("UserRole") != "Admin")
@@ -1952,6 +1967,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
+        [RequireRole("Admin")]
         public IActionResult AdminDeleteInventoryPart(int partId)
         {
             if (HttpContext.Session.GetString("UserRole") != "Admin")
@@ -1972,6 +1988,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
+        [RequireRole("Admin")]
         public IActionResult AdminSetRole(int userId, string newRole)
         {
             if (HttpContext.Session.GetString("UserRole") != "Admin")
@@ -1992,6 +2009,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
+        [RequireRole("Admin")]
         public IActionResult AdminResetPassword(int userId, string newPassword)
         {
             if (HttpContext.Session.GetString("UserRole") != "Admin")
@@ -2012,6 +2030,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
+        [RequireRole("Admin")]
         public IActionResult AdminCreateTeamAccount(string lastName, string firstName, string? middleName, string email, string phone, string? staffPosition, string password, string role)
         {
             if (HttpContext.Session.GetString("UserRole") != "Admin")
@@ -2063,6 +2082,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         // Renders the custom AMR payment QR for a ticket. The QR points at the
         // public confirmation page; the token protects the link from guessing.
         [HttpPost]
+        [RequireRole("Admin")]
         public IActionResult AdminCreateCourier(string lastName, string firstName, string? middleName, string email, string phone,
             string? vehicleType, string? plateNumber, string? serviceArea, string password)
         {
@@ -2112,6 +2132,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
+        [RequireRole("Admin")]
         public async Task<IActionResult> AdminAssignCourier(int deliveryId, int courierUserId)
         {
             if (HttpContext.Session.GetString("UserRole") != "Admin")
@@ -2154,6 +2175,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
+        [RequireRole("Admin")]
         public async Task<IActionResult> AdminBroadcastPickup(int deliveryId)
         {
             if (HttpContext.Session.GetString("UserRole") != "Admin")
@@ -2182,6 +2204,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
+        [RequireRole("Admin")]
         public async Task<IActionResult> AdminApprovePickup(int deliveryId)
         {
             if (HttpContext.Session.GetString("UserRole") != "Admin")
@@ -2210,6 +2233,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         }
 
         [HttpPost]
+        [RequireRole("Admin")]
         public async Task<IActionResult> AdminRejectPickup(int deliveryId, string? reason)
         {
             if (HttpContext.Session.GetString("UserRole") != "Admin")
