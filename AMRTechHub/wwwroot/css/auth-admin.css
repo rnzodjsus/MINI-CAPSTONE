@@ -1289,6 +1289,17 @@ a:focus-visible, button:focus-visible, .btn:focus-visible, .nav-link:focus-visib
     padding: 0.5rem 0.8rem;
 }
 
+/* Keep scrollable modals working when a <form> wraps their sections */
+.modal-dialog-scrollable .modal-content > form {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+.modal-dialog-scrollable .modal-content > form > .modal-body {
+    min-height: 0;
+}
+
 /* ===================== Staff filter board ===================== */
 .filter-board { padding: 0.35rem 0.9rem; }
 .filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.35rem; padding: 0.35rem 0; }
