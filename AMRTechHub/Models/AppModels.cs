@@ -290,6 +290,7 @@ namespace AMRTechHub.Models
         public bool IsOutOfStock => QuantityInStock <= 0;
         public bool IsLowStock => QuantityInStock > 0 && QuantityInStock <= ReorderLevel;
         public string StockState => IsOutOfStock ? "Out of stock" : IsLowStock ? "Low stock" : "In stock";
+        public int SuggestedReorder => Math.Max(ReorderLevel - QuantityInStock, 0);
     }
 
     public class InventoryMovement
@@ -303,6 +304,25 @@ namespace AMRTechHub.Models
         public string? Notes { get; set; }
         public string ActorName { get; set; } = string.Empty;
         public DateTime CreatedAt { get; set; }
+        public string DocumentNo => $"MAT-{MovementId:D6}";
+        public string MovementType => Reason switch
+        {
+            "Restock" => "101",
+            "Used on repair" => "201",
+            "Damaged or lost" => "551",
+            "Correction" => "701",
+            "Initial stock" => "561",
+            _ => "999"
+        };
+        public string MovementTypeLabel => MovementType switch
+        {
+            "101" => "Goods receipt",
+            "201" => "Goods issue",
+            "551" => "Scrap",
+            "701" => "Count correction",
+            "561" => "Initial stock",
+            _ => "Manual adjustment"
+        };
     }
 
     public class Delivery
@@ -438,6 +458,8 @@ namespace AMRTechHub.Models
         public int InventoryLowStockCount { get; set; }
         public int InventoryOutOfStockCount { get; set; }
         public decimal InventoryStockValue { get; set; }
+        public List<string> InventorySupplierOptions { get; set; } = new();
+        public List<string> InventoryLocationOptions { get; set; } = new();
         public int CourierCount { get; set; }
         public int CouriersAvailable { get; set; }
         public int PendingApprovals { get; set; }

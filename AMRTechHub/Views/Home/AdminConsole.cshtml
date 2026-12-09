@@ -644,6 +644,12 @@
                             {
                                 <div class="inv-meta text-truncate">@metaLine</div>
                             }
+                            @if (part.SuggestedReorder > 0)
+                            {
+                                <div class="inv-meta mt-1 fw-semibold" style="color:#B45309;">
+                                    <i class="bi bi-arrow-repeat me-1"></i>Reorder suggestion: +@part.SuggestedReorder unit(s) to reach the reorder level
+                                </div>
+                            }
                             <div class="d-flex align-items-center gap-1 mt-2">
                                 <button type="button" class="btn btn-sm inv-btn inv-btn-in" title="Restock"
                                         data-inv-stock data-id="@part.PartId" data-name="@part.PartName" data-dir="1" onclick="openStockModal(this)">
@@ -661,8 +667,8 @@
                                         onclick="openPartModal(this)">
                                     <i class="bi bi-pencil"></i>
                                 </button>
-                                <form asp-action="AdminDeleteInventoryPart" method="post" class="ms-auto"
-                                      onsubmit="return confirm('Remove @part.PartName from inventory?');">
+                                <form asp-action="AdminDeleteInventoryPart" method="post" class="ms-auto" data-part-name="@part.PartName"
+                                      onsubmit="return confirm('Remove ' + this.dataset.partName + ' from inventory?');">
                                     <input type="hidden" name="partId" value="@part.PartId" />
                                     <button type="submit" class="btn btn-sm inv-btn inv-btn-del" title="Remove part">
                                         <i class="bi bi-trash3"></i>
@@ -677,9 +683,12 @@
 
         <div class="card border-0 shadow-sm rounded-4 mt-3">
             <div class="card-body py-3">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <h6 class="fw-bold mb-0">Recent stock activity</h6>
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <h6 class="fw-bold mb-0">Material documents</h6>
                     <span class="text-muted text-micro">Latest 10 movements</span>
+                </div>
+                <div class="text-muted text-micro mb-2">
+                    SAP-style movement types: 101 goods receipt &middot; 201 goods issue &middot; 551 scrap &middot; 701 count correction &middot; 561 initial stock
                 </div>
                 @if (Model.InventoryMovements.Count == 0)
                 {
@@ -690,19 +699,24 @@
                     <div class="table-responsive">
                         <table class="table table-sm admin-table align-middle mb-0">
                             <thead>
-                                <tr><th>When</th><th>Part</th><th>Change</th><th>Reason</th><th>By</th></tr>
+                                <tr>
+                                    <th>Document</th><th>When</th><th>Part</th><th>MvT</th><th>Change</th><th>Balance</th><th>Reason</th><th>By</th>
+                                </tr>
                             </thead>
                             <tbody>
                                 @foreach (var mv in Model.InventoryMovements)
                                 {
                                     <tr>
+                                        <td class="small fw-semibold text-nowrap">@mv.DocumentNo</td>
                                         <td class="small text-muted text-nowrap">@mv.CreatedAt.ToString("MMM dd hh:mm tt")</td>
                                         <td class="small fw-semibold">@mv.PartName</td>
+                                        <td><span class="badge bg-light text-dark border" title="@mv.MovementTypeLabel">@mv.MovementType</span></td>
                                         <td class="small">
                                             <span class="badge @(mv.ChangeQty >= 0 ? "bg-success-subtle text-success" : "bg-danger-subtle text-danger")">
                                                 @(mv.ChangeQty > 0 ? "+" : "")@mv.ChangeQty
                                             </span>
                                         </td>
+                                        <td class="small text-nowrap">@mv.BalanceAfter</td>
                                         <td class="small text-muted">@mv.Reason@(string.IsNullOrWhiteSpace(mv.Notes) ? "" : " · " + mv.Notes)</td>
                                         <td class="small text-muted">@mv.ActorName</td>
                                     </tr>
@@ -1053,67 +1067,190 @@
         <div class="modal-content rounded-4 border-0 shadow">
             <form asp-action="AdminSaveInventoryPart" method="post" id="partForm">
                 <div class="modal-header py-2">
-                    <h6 class="modal-title fw-bold" id="partModalTitle">Add part</h6>
+                    <div>
+                        <h6 class="modal-title fw-bold mb-0" id="partModalTitle">New inventory item</h6>
+                        <div class="text-muted text-micro">Item details &middot; reorder planning &middot; cost &amp; supplier</div>
+                    </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body pt-3">
                     <input type="hidden" name="partId" id="partId" value="0" />
-                    <div class="row g-2">
-                        <div class="col-md-8">
-                            <label class="form-label small fw-semibold mb-1" for="partName">Part name *</label>
-                            <input type="text" name="partName" id="partName" class="form-control form-control-sm" maxlength="120" required />
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label small fw-semibold mb-1" for="partDevice">Device *</label>
-                            <select name="deviceType" id="partDevice" class="form-select form-select-sm">
-                                <option value="Phone">Mobile</option>
-                                <option value="Laptop">Laptop</option>
-                                <option value="Computer">Computer</option>
-                                <option value="Universal" selected>Universal</option>
-                            </select>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label small fw-semibold mb-1" for="partCategory">Category</label>
-                            <select name="category" id="partCategory" class="form-select form-select-sm">
-                                @foreach (var cat in Model.InventoryCategories)
-                                {
-                                    <option value="@cat">@cat</option>
-                                }
-                            </select>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label small fw-semibold mb-1" for="partBrand">Brand</label>
-                            <input type="text" name="brand" id="partBrand" class="form-control form-control-sm" maxlength="60" placeholder="Universal" />
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label small fw-semibold mb-1" for="partModels">Compatible models</label>
-                            <input type="text" name="compatibleModels" id="partModels" class="form-control form-control-sm" maxlength="200" />
-                        </div>
-                        <div class="col-6 col-md-3" id="partQtyWrap">
-                            <label class="form-label small fw-semibold mb-1" for="partQty">Starting quantity</label>
-                            <input type="number" name="initialQuantity" id="partQty" class="form-control form-control-sm" min="0" max="100000" value="0" />
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <label class="form-label small fw-semibold mb-1" for="partReorder">Reorder level</label>
-                            <input type="number" name="reorderLevel" id="partReorder" class="form-control form-control-sm" min="0" max="100000" value="3" required />
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <label class="form-label small fw-semibold mb-1" for="partCost">Unit cost (₱)</label>
-                            <input type="number" name="unitCost" id="partCost" class="form-control form-control-sm" min="0" step="0.01" value="0" required />
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <label class="form-label small fw-semibold mb-1" for="partSupplier">Supplier</label>
-                            <input type="text" name="supplier" id="partSupplier" class="form-control form-control-sm" maxlength="100" />
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label small fw-semibold mb-1" for="partLocation">Storage location</label>
-                            <input type="text" name="storageLocation" id="partLocation" class="form-control form-control-sm" maxlength="60" placeholder="e.g., Shelf A1" />
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label small fw-semibold mb-1" for="partNotes">Notes</label>
-                            <input type="text" name="notes" id="partNotes" class="form-control form-control-sm" maxlength="300" />
+
+                    <div class="inv-form-section">
+                        <div class="inv-form-heading"><i class="bi bi-upc-scan me-1"></i>Item identification</div>
+                        <div class="row g-2">
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold mb-1" for="partName">Part name *</label>
+                                <input type="text" name="partName" id="partName" class="form-control form-control-sm" maxlength="120" required
+                                       placeholder="e.g., iPhone 15 OLED Screen Assembly" />
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold mb-1">Device family *</label>
+                                <div class="btn-group w-100 inv-device-pills" role="group" aria-label="Device family">
+                                    <input class="btn-check" type="radio" name="deviceType" id="devPhone" value="Phone" autocomplete="off" onchange="updateBrandList()" />
+                                    <label class="btn btn-outline-success btn-sm" for="devPhone"><i class="bi bi-phone me-1"></i>Mobile</label>
+                                    <input class="btn-check" type="radio" name="deviceType" id="devLaptop" value="Laptop" autocomplete="off" onchange="updateBrandList()" />
+                                    <label class="btn btn-outline-success btn-sm" for="devLaptop"><i class="bi bi-laptop me-1"></i>Laptop</label>
+                                    <input class="btn-check" type="radio" name="deviceType" id="devComputer" value="Computer" autocomplete="off" onchange="updateBrandList()" />
+                                    <label class="btn btn-outline-success btn-sm" for="devComputer"><i class="bi bi-pc-display me-1"></i>Computer</label>
+                                    <input class="btn-check" type="radio" name="deviceType" id="devUniversal" value="Universal" autocomplete="off" checked onchange="updateBrandList()" />
+                                    <label class="btn btn-outline-success btn-sm" for="devUniversal"><i class="bi bi-box-seam me-1"></i>Universal</label>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <label class="form-label small fw-semibold mb-1" for="partCategory">Category</label>
+                                <select name="category" id="partCategory" class="form-select form-select-sm">
+                                    @foreach (var cat in Model.InventoryCategories)
+                                    {
+                                        <option value="@cat">@cat</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <label class="form-label small fw-semibold mb-1" for="partBrand">Brand</label>
+                                <input type="text" name="brand" id="partBrand" class="form-control form-control-sm" maxlength="60"
+                                       list="brands-all" placeholder="e.g., Apple, Samsung, Xiaomi" />
+                                <div class="form-text">Type or pick a brand sold in the Philippines.</div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label small fw-semibold mb-1" for="partModels">Compatible models</label>
+                                <input type="text" name="compatibleModels" id="partModels" class="form-control form-control-sm" maxlength="200"
+                                       placeholder="e.g., iPhone 14 / 15 series" />
+                            </div>
                         </div>
                     </div>
+
+                    <div class="inv-form-section">
+                        <div class="inv-form-heading"><i class="bi bi-boxes me-1"></i>Stock planning (reorder point)</div>
+                        <div class="row g-2">
+                            <div class="col-6 col-md-4" id="partQtyWrap">
+                                <label class="form-label small fw-semibold mb-1" for="partQty">Starting quantity</label>
+                                <div class="input-group input-group-sm">
+                                    <input type="number" name="initialQuantity" id="partQty" class="form-control" min="0" max="100000" value="0" oninput="updatePartPreview()" />
+                                    <span class="input-group-text">units</span>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <label class="form-label small fw-semibold mb-1" for="partReorder">Reorder level</label>
+                                <div class="input-group input-group-sm">
+                                    <input type="number" name="reorderLevel" id="partReorder" class="form-control" min="0" max="100000" value="3" required />
+                                    <span class="input-group-text">units</span>
+                                </div>
+                                <div class="form-text">Low-stock alert and reorder suggestion trigger at this level.</div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label small fw-semibold mb-1" for="partCost">Unit cost</label>
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text">₱</span>
+                                    <input type="number" name="unitCost" id="partCost" class="form-control" min="0" step="0.01" value="0" required oninput="updatePartPreview()" />
+                                </div>
+                                <div class="form-text">Used for stock valuation.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="inv-form-section">
+                        <div class="inv-form-heading"><i class="bi bi-truck me-1"></i>Procurement &amp; storage</div>
+                        <div class="row g-2">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold mb-1" for="partSupplier">Supplier</label>
+                                <input type="text" name="supplier" id="partSupplier" class="form-control form-control-sm" maxlength="100"
+                                       list="supplierList" placeholder="e.g., MobileSentrix PH" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold mb-1" for="partLocation">Storage location</label>
+                                <input type="text" name="storageLocation" id="partLocation" class="form-control form-control-sm" maxlength="60"
+                                       list="locationList" placeholder="e.g., Shelf A1" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold mb-1" for="partNotes">Notes</label>
+                                <textarea name="notes" id="partNotes" class="form-control form-control-sm" rows="1" maxlength="300"
+                                          placeholder="Warranty, handling, or packaging notes"></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="inv-preview" id="partPreview">Starting stock value: ₱0.00</div>
+
+                    <datalist id="brands-all">
+                        <!-- Phones -->
+                        <option value="Apple"></option><option value="Samsung"></option><option value="Xiaomi"></option>
+                        <option value="Redmi"></option><option value="POCO"></option><option value="realme"></option>
+                        <option value="OPPO"></option><option value="vivo"></option><option value="iQOO"></option>
+                        <option value="Honor"></option><option value="Huawei"></option><option value="Infinix"></option>
+                        <option value="Tecno"></option><option value="itel"></option><option value="Nokia"></option>
+                        <option value="Motorola"></option><option value="Sony"></option><option value="OnePlus"></option>
+                        <option value="Google"></option><option value="Nothing"></option><option value="Cherry Mobile"></option>
+                        <option value="MyPhone"></option>
+                        <!-- Laptops & computers -->
+                        <option value="ASUS"></option><option value="Acer"></option><option value="Lenovo"></option>
+                        <option value="HP"></option><option value="Dell"></option><option value="MSI"></option>
+                        <option value="Gigabyte"></option><option value="ASRock"></option><option value="Razer"></option>
+                        <option value="Toshiba"></option><option value="Fujitsu"></option><option value="Alienware"></option>
+                        <option value="LG"></option>
+                        <!-- Components & peripherals -->
+                        <option value="Intel"></option><option value="AMD"></option><option value="NVIDIA"></option>
+                        <option value="Kingston"></option><option value="Corsair"></option><option value="G.Skill"></option>
+                        <option value="TeamGroup"></option><option value="ADATA"></option><option value="Transcend"></option>
+                        <option value="SanDisk"></option><option value="Western Digital"></option><option value="Seagate"></option>
+                        <option value="Crucial"></option><option value="Seasonic"></option><option value="Cooler Master"></option>
+                        <option value="DeepCool"></option><option value="NZXT"></option><option value="Lian Li"></option>
+                        <option value="Thermaltake"></option><option value="Logitech"></option><option value="Fantech"></option>
+                        <option value="Rakk"></option><option value="Redragon"></option><option value="Tecware"></option>
+                        <!-- Charging & accessories -->
+                        <option value="Anker"></option><option value="Ugreen"></option><option value="Baseus"></option>
+                        <option value="Romoss"></option><option value="JOYROOM"></option><option value="JBL"></option>
+                    </datalist>
+                    <datalist id="brands-phone">
+                        <option value="Apple"></option><option value="Samsung"></option><option value="Xiaomi"></option>
+                        <option value="Redmi"></option><option value="POCO"></option><option value="realme"></option>
+                        <option value="OPPO"></option><option value="vivo"></option><option value="iQOO"></option>
+                        <option value="Honor"></option><option value="Huawei"></option><option value="Infinix"></option>
+                        <option value="Tecno"></option><option value="itel"></option><option value="Nokia"></option>
+                        <option value="Motorola"></option><option value="Sony"></option><option value="OnePlus"></option>
+                        <option value="Google"></option><option value="Nothing"></option><option value="Cherry Mobile"></option>
+                        <option value="MyPhone"></option><option value="Anker"></option><option value="Ugreen"></option>
+                        <option value="Baseus"></option><option value="Romoss"></option><option value="JOYROOM"></option>
+                        <option value="JBL"></option>
+                    </datalist>
+                    <datalist id="brands-laptop">
+                        <option value="ASUS"></option><option value="Acer"></option><option value="Lenovo"></option>
+                        <option value="HP"></option><option value="Dell"></option><option value="MSI"></option>
+                        <option value="Gigabyte"></option><option value="Razer"></option><option value="Apple"></option>
+                        <option value="Huawei"></option><option value="Xiaomi"></option><option value="Samsung"></option>
+                        <option value="LG"></option><option value="Toshiba"></option><option value="Fujitsu"></option>
+                        <option value="Alienware"></option><option value="Intel"></option><option value="AMD"></option>
+                        <option value="NVIDIA"></option><option value="Kingston"></option><option value="Corsair"></option>
+                        <option value="Crucial"></option><option value="ADATA"></option><option value="Transcend"></option>
+                        <option value="SanDisk"></option><option value="Western Digital"></option><option value="Seagate"></option>
+                        <option value="G.Skill"></option><option value="TeamGroup"></option><option value="Logitech"></option>
+                        <option value="Fantech"></option><option value="Rakk"></option><option value="Redragon"></option>
+                        <option value="Tecware"></option>
+                    </datalist>
+                    <datalist id="brands-computer">
+                        <option value="Intel"></option><option value="AMD"></option><option value="NVIDIA"></option>
+                        <option value="ASUS"></option><option value="MSI"></option><option value="Gigabyte"></option>
+                        <option value="ASRock"></option><option value="Corsair"></option><option value="G.Skill"></option>
+                        <option value="TeamGroup"></option><option value="Kingston"></option><option value="Crucial"></option>
+                        <option value="ADATA"></option><option value="Western Digital"></option><option value="Seagate"></option>
+                        <option value="Samsung"></option><option value="Seasonic"></option><option value="Cooler Master"></option>
+                        <option value="DeepCool"></option><option value="NZXT"></option><option value="Lian Li"></option>
+                        <option value="Thermaltake"></option><option value="Acer"></option><option value="HP"></option>
+                        <option value="Dell"></option><option value="Lenovo"></option><option value="Logitech"></option>
+                        <option value="Fantech"></option><option value="Redragon"></option>
+                    </datalist>
+                    <datalist id="supplierList">
+                        @foreach (var sup in Model.InventorySupplierOptions)
+                        {
+                            <option value="@sup"></option>
+                        }
+                    </datalist>
+                    <datalist id="locationList">
+                        @foreach (var loc in Model.InventoryLocationOptions)
+                        {
+                            <option value="@loc"></option>
+                        }
+                    </datalist>
                 </div>
                 <div class="modal-footer py-2">
                     <button type="button" class="btn btn-sm btn-outline-secondary rounded-3 px-3" data-bs-dismiss="modal">Cancel</button>
@@ -1295,23 +1432,55 @@
         });
     })();
 
+    function updateBrandList() {
+        const checked = document.querySelector('#partForm input[name="deviceType"]:checked');
+        const device = checked ? checked.value : 'Universal';
+        const listId = device === 'Phone' ? 'brands-phone'
+            : device === 'Laptop' ? 'brands-laptop'
+            : device === 'Computer' ? 'brands-computer'
+            : 'brands-all';
+        const brand = document.getElementById('partBrand');
+        if (brand) brand.setAttribute('list', listId);
+    }
+
+    function updatePartPreview() {
+        const qtyEl = document.getElementById('partQty');
+        const costEl = document.getElementById('partCost');
+        const preview = document.getElementById('partPreview');
+        if (!qtyEl || !costEl || !preview) return;
+        if (qtyEl.disabled) {
+            preview.textContent = 'Editing item details only — stock changes are recorded as goods receipts, issues, and count corrections.';
+            return;
+        }
+        const qty = Number(qtyEl.value || 0);
+        const cost = Number(costEl.value || 0);
+        preview.textContent = 'Starting stock value: ₱' + (qty * cost).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function setPartDevice(value) {
+        const radio = document.querySelector('#partForm input[name="deviceType"][value="' + value + '"]');
+        if (radio) radio.checked = true;
+        updateBrandList();
+    }
+
     function openPartModal(btn) {
         const form = document.getElementById('partForm');
         form.reset();
         document.getElementById('partId').value = '0';
-        document.getElementById('partModalTitle').textContent = 'Add part';
+        document.getElementById('partModalTitle').textContent = 'New inventory item';
         document.getElementById('partQtyWrap').classList.remove('d-none');
         document.getElementById('partQty').disabled = false;
         document.getElementById('partQty').value = '0';
-        document.getElementById('partDevice').value = 'Universal';
+        setPartDevice('Universal');
+        document.getElementById('partBrand').value = '';
         document.getElementById('partCategory').value = 'Other';
         document.getElementById('partReorder').value = '3';
         document.getElementById('partCost').value = '0.00';
         if (btn) {
             document.getElementById('partId').value = btn.dataset.id || '0';
-            document.getElementById('partModalTitle').textContent = 'Edit part';
+            document.getElementById('partModalTitle').textContent = 'Edit inventory item';
             document.getElementById('partName').value = btn.dataset.name || '';
-            document.getElementById('partDevice').value = btn.dataset.device || 'Universal';
+            setPartDevice(btn.dataset.device || 'Universal');
             document.getElementById('partCategory').value = btn.dataset.category || 'Other';
             document.getElementById('partBrand').value = btn.dataset.brand || '';
             document.getElementById('partModels').value = btn.dataset.models || '';
@@ -1323,6 +1492,7 @@
             document.getElementById('partQtyWrap').classList.add('d-none');
             document.getElementById('partQty').disabled = true;
         }
+        updatePartPreview();
         bootstrap.Modal.getOrCreateInstance(document.getElementById('partModal')).show();
     }
 

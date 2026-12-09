@@ -1852,6 +1852,10 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                     InventoryLowStockCount = allParts.Count(p => p.IsLowStock),
                     InventoryOutOfStockCount = allParts.Count(p => p.IsOutOfStock),
                     InventoryStockValue = allParts.Sum(p => p.StockValue),
+                    InventorySupplierOptions = allParts.Select(p => p.Supplier).Where(s => !string.IsNullOrWhiteSpace(s))
+                        .Select(s => s!.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(s => s).ToList(),
+                    InventoryLocationOptions = allParts.Select(p => p.StorageLocation).Where(s => !string.IsNullOrWhiteSpace(s))
+                        .Select(s => s!.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(s => s).ToList(),
                     Couriers = couriers,
                     Deliveries = deliveries,
                     CourierCount = couriers.Count(c => c.IsActive),

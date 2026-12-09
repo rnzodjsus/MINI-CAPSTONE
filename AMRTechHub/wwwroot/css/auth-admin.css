@@ -1263,6 +1263,32 @@ a:focus-visible, button:focus-visible, .btn:focus-visible, .nav-link:focus-visib
 .inv-btn-del { border: 1px solid #F3C6C6; color: #B91C1C; background: #FFF7F7; }
 .inv-btn-del:hover { background: #FEECEC; color: #991B1B; }
 
+.inv-form-section {
+    border: 1px solid #E1ECE5;
+    border-radius: 12px;
+    background: #FBFDFB;
+    padding: 0.8rem 0.9rem 0.7rem;
+    margin-bottom: 0.85rem;
+}
+.inv-form-heading {
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #0F5C54;
+    margin-bottom: 0.55rem;
+}
+.inv-device-pills > .btn { flex: 1 1 0; font-weight: 600; }
+.inv-preview {
+    border: 1px dashed #8AD3B4;
+    border-radius: 10px;
+    background: #ECFDF5;
+    color: #047857;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 0.5rem 0.8rem;
+}
+
 /* ===================== Staff filter board ===================== */
 .filter-board { padding: 0.35rem 0.9rem; }
 .filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.35rem; padding: 0.35rem 0; }
