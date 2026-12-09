@@ -879,94 +879,159 @@
                 <h6 class="fw-800 mb-0"><i class="bi bi-table me-2" style="color:#0F5C54;"></i>Detailed Repair &amp; Payment Ledger</h6>
                 <span class="small text-muted" id="repRowCountLabel">Showing @Model.AllTickets.Count record(s)</span>
             </div>
-            <div class="table-responsive">
-                <table class="table table-sm table-hover align-middle small" id="summaryReportTable">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Ticket</th>
-                            <th>Date</th>
-                            <th>Customer</th>
-                            <th>Device &amp; Service</th>
-                            <th>Status</th>
-                            <th>Payment</th>
-                            <th class="text-end">Paid (₱)</th>
-                            <th class="text-end">Total Bill (₱)</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var t in Model.AllTickets)
-                        {
-                            string normPay = t.PaymentStatus == "Paid"
-                                ? "Paid"
-                                : t.PaymentStatus == "Paid in Advance"
-                                    ? "Paid in Advance"
-                                    : (t.PaymentStatus == "Pending Cash Verification" ? "Pending Cash Verification" : "Unpaid");
-                            decimal amountPaidDisplay = t.PaymentStatus == "Paid" ? t.EstimatedTotal : t.TotalPaid;
+            <div class="rep-ledger-grid" id="summaryReportTable">
+                @foreach (var t in Model.AllTickets)
+                {
+                    string normPay = t.PaymentStatus == "Paid"
+                        ? "Paid"
+                        : t.PaymentStatus == "Paid in Advance"
+                            ? "Paid in Advance"
+                            : (t.PaymentStatus == "Pending Cash Verification" ? "Pending Cash Verification" : "Unpaid");
+                    decimal amountPaidDisplay = t.PaymentStatus == "Paid" ? t.EstimatedTotal : t.TotalPaid;
+                    string payMethod = string.IsNullOrWhiteSpace(t.PaymentMethod) ? "Unassigned" : t.PaymentMethod;
 
-                            <tr class="rep-ticket-row"
-                                data-code="@t.TicketCode"
-                                data-date="@t.CreatedAt.ToString("yyyy-MM-dd")"
-                                data-datedisplay="@t.CreatedAt.ToString("MMM dd, yyyy")"
-                                data-customer="@t.CustomerName"
-                                data-contact="@t.CustomerContact"
-                                data-devicemodel="@t.DeviceModel"
-                                data-service="@t.ServiceCategory"
-                                data-status="@t.Status"
-                                data-payment="@normPay"
-                                data-method="@(string.IsNullOrWhiteSpace(t.PaymentMethod) ? "Unassigned" : t.PaymentMethod)"
-                                data-devicetype="@t.DeviceType"
-                                data-total="@t.EstimatedTotal.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
-                                data-paid="@amountPaidDisplay.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
-                                data-cash="@t.CashTendered.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
-                                data-digital="@t.DigitalPaid.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)">
-                                <td class="fw-bold text-nowrap">@t.TicketCode</td>
-                                <td class="text-nowrap">@t.CreatedAt.ToString("MMM dd, yyyy")</td>
-                                <td>
-                                    <div class="fw-semibold">@t.CustomerName</div>
-                                    <div class="text-muted text-micro">@t.CustomerContact</div>
-                                </td>
-                                <td>
-                                    <div class="fw-semibold">@t.DeviceModel <span class="text-muted">(@t.DeviceType)</span></div>
-                                    <div class="text-muted text-micro">@t.ServiceCategory</div>
-                                </td>
-                                <td>
-                                    <span class="badge rounded-pill @(t.Status == "Completed" ? "bg-success" : (t.Status == "Cancelled" ? "bg-danger" : "bg-dark"))">
-                                        @t.Status
-                                    </span>
-                                    @if (t.Status == "Cancelled")
-                                    {
-                                        <div class="text-danger mt-1" style="font-size:0.7rem;">
-                                            Reason: @(string.IsNullOrWhiteSpace(t.CancellationReason) ? "none provided" : t.CancellationReason)
-                                        </div>
-                                    }
-                                </td>
-                                <td>
-                                    <span class="badge rounded-pill @(t.PaymentStatus == "Paid" ? "bg-success" : t.PaymentStatus == "Pending Cash Verification" ? "bg-warning text-dark" : t.PaymentStatus == "Paid in Advance" ? "bg-info-subtle text-info-emphasis border border-info-subtle" : "bg-danger-subtle text-danger border border-danger-subtle")">
-                                        @(t.PaymentStatus == "Paid" ? $"Paid ({t.PaymentMethod})" : t.PaymentStatus == "Incomplete Payment" ? "Incomplete Payment" : t.PaymentStatus == "Paid in Advance" ? $"Paid in Advance ({t.PaymentMethod})" : t.PaymentStatus)
-                                    </span>
-                                    @if (t.Status != "Cancelled" && t.PaymentStatus != "Paid" && t.PaymentStatus != "Paid in Advance" && t.RemainingBalance > 0)
-                                    {
-                                        <button type="button" class="btn btn-sm btn-link no-print p-0 ms-1 align-baseline"
-                                                data-bs-toggle="modal" data-bs-target="#paymentRecordModal"
-                                                data-ticket-id="@t.TicketId" data-ticket-code="@t.TicketCode"
-                                                data-remaining="@t.RemainingBalance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)">
-                                            Record
-                                        </button>
-                                    }
-                                </td>
-                                <td class="text-end fw-semibold text-success text-nowrap">₱@amountPaidDisplay.ToString("N2")</td>
-                                <td class="text-end fw-bold text-nowrap">₱@t.EstimatedTotal.ToString("N2")</td>
-                            </tr>
-                        }
-                    </tbody>
-                    <tfoot class="table-light fw-bold">
-                        <tr>
-                            <td colspan="6" class="text-end">Filtered Totals:</td>
-                            <td class="text-end text-success text-nowrap" id="repFootPaid">₱@Model.ProjectedRevenue.ToString("N2")</td>
-                            <td class="text-end text-nowrap" id="repFootTotal">₱@Model.AllTickets.Where(t => t.Status != "Cancelled").Sum(t => t.EstimatedTotal).ToString("N2")</td>
-                        </tr>
-                    </tfoot>
-                </table>
+                    string repAccent = t.Status switch
+                    {
+                        "Completed" => "rep-accent-green",
+                        "Cancelled" => "rep-accent-red",
+                        "Booked" => "rep-accent-blue",
+                        "Diagnostics" => "rep-accent-info",
+                        "In Repair" => "rep-accent-amber",
+                        "Ready for Pickup" => "rep-accent-mint",
+                        _ => "rep-accent-slate"
+                    };
+
+                    string repairBadgeCls = t.Status switch
+                    {
+                        "Completed" => "badge rounded-pill bg-success",
+                        "Cancelled" => "badge rounded-pill bg-danger-subtle text-danger-emphasis border border-danger-subtle",
+                        "Booked" => "badge rounded-pill bg-primary-subtle text-primary-emphasis border border-primary-subtle",
+                        "Diagnostics" => "badge rounded-pill bg-info-subtle text-info-emphasis border border-info-subtle",
+                        "In Repair" => "badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle",
+                        "Ready for Pickup" => "badge rounded-pill bg-success-subtle text-success-emphasis border border-success-subtle",
+                        _ => "badge rounded-pill bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle"
+                    };
+
+                    string payBadgeCls = t.PaymentStatus switch
+                    {
+                        "Paid" => "badge rounded-pill bg-success",
+                        "Paid in Advance" => "badge rounded-pill bg-info-subtle text-info-emphasis border border-info-subtle",
+                        "Pending Cash Verification" => "badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle",
+                        "Incomplete Payment" => "badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle",
+                        _ => "badge rounded-pill bg-danger-subtle text-danger-emphasis border border-danger-subtle"
+                    };
+
+                    string payBadgeText = t.PaymentStatus switch
+                    {
+                        "Paid" => payMethod == "Unassigned" ? "Paid" : $"Paid · {payMethod}",
+                        "Paid in Advance" => $"Paid in advance · {payMethod}",
+                        "Pending Cash Verification" => "Awaiting verification",
+                        "Incomplete Payment" => "Incomplete payment",
+                        _ => "Unpaid"
+                    };
+
+                    bool showRecordButton = t.Status != "Cancelled" && t.PaymentStatus != "Paid" && t.PaymentStatus != "Paid in Advance" && t.RemainingBalance > 0;
+                    decimal cardBalance = t.Status == "Cancelled" ? 0 : Math.Max(t.EstimatedTotal - amountPaidDisplay, 0);
+
+                    <article class="rep-ticket-row rep-ledger-card @repAccent" aria-label="Ticket @t.TicketCode"
+                             data-code="@t.TicketCode"
+                             data-date="@t.CreatedAt.ToString("yyyy-MM-dd")"
+                             data-datedisplay="@t.CreatedAt.ToString("MMM dd, yyyy")"
+                             data-customer="@t.CustomerName"
+                             data-contact="@t.CustomerContact"
+                             data-devicemodel="@t.DeviceModel"
+                             data-service="@t.ServiceCategory"
+                             data-status="@t.Status"
+                             data-payment="@normPay"
+                             data-method="@payMethod"
+                             data-devicetype="@t.DeviceType"
+                             data-total="@t.EstimatedTotal.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                             data-paid="@amountPaidDisplay.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                             data-cash="@t.CashTendered.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                             data-digital="@t.DigitalPaid.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)">
+                        <div class="rep-ledger-head">
+                            <div>
+                                <div class="rep-ledger-code">@t.TicketCode</div>
+                                <div class="rep-ledger-date">@t.CreatedAt.ToString("MMM dd, yyyy")</div>
+                            </div>
+                            <span class="rep-ledger-device-chip">@t.DeviceType</span>
+                        </div>
+
+                        <div class="rep-ledger-customer">
+                            <div class="fw-semibold">@t.CustomerName</div>
+                            <div class="text-muted text-micro">@t.CustomerContact</div>
+                        </div>
+
+                        <div class="rep-ledger-device">
+                            <div class="fw-semibold small">@t.DeviceModel</div>
+                            <div class="text-muted text-micro">@t.ServiceCategory</div>
+                        </div>
+
+                        <div class="rep-ledger-statuses">
+                            <span class="rep-ledger-status-label">Repair status</span>
+                            <div class="rep-ledger-status-row">
+                                <span class="@repairBadgeCls">@t.Status</span>
+                            </div>
+                            @if (t.Status == "Cancelled")
+                            {
+                                <div class="rep-ledger-note">
+                                    Reason: @(string.IsNullOrWhiteSpace(t.CancellationReason) ? "none provided" : t.CancellationReason)
+                                </div>
+                            }
+                            <span class="rep-ledger-status-label">Payment status</span>
+                            <div class="rep-ledger-status-row">
+                                <span class="@payBadgeCls">@payBadgeText</span>
+                                @if (showRecordButton)
+                                {
+                                    <button type="button" class="btn btn-sm btn-brand-outline no-print rep-ledger-record"
+                                            data-bs-toggle="modal" data-bs-target="#paymentRecordModal"
+                                            data-ticket-id="@t.TicketId" data-ticket-code="@t.TicketCode"
+                                            data-remaining="@t.RemainingBalance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)">
+                                        <i class="bi bi-cash-coin me-1"></i>Record
+                                    </button>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="rep-ledger-amounts">
+                            <div class="rep-ledger-amount">
+                                <span class="rep-ledger-amount-label">Paid</span>
+                                <span class="rep-ledger-amount-value text-success">₱@amountPaidDisplay.ToString("N2")</span>
+                            </div>
+                            <div class="rep-ledger-amount">
+                                <span class="rep-ledger-amount-label">Balance</span>
+                                @if (t.Status == "Cancelled")
+                                {
+                                    <span class="rep-ledger-amount-value text-muted">—</span>
+                                }
+                                else
+                                {
+                                    <span class="rep-ledger-amount-value @(cardBalance > 0 ? "text-danger" : "text-muted")">₱@cardBalance.ToString("N2")</span>
+                                }
+                            </div>
+                            <div class="rep-ledger-amount rep-ledger-amount-total">
+                                <span class="rep-ledger-amount-label">Total bill</span>
+                                <span class="rep-ledger-amount-value">₱@t.EstimatedTotal.ToString("N2")</span>
+                            </div>
+                        </div>
+                    </article>
+                }
+                @if (Model.AllTickets.Count == 0)
+                {
+                    <p class="text-muted small mb-0">No repair records yet.</p>
+                }
+            </div>
+
+            <div class="rep-ledger-totals">
+                <span class="rep-ledger-totals-title">Filtered totals</span>
+                <div class="rep-ledger-totals-item">
+                    <span class="rep-ledger-amount-label">Paid</span>
+                    <span class="fw-bold text-success text-nowrap" id="repFootPaid">₱@Model.ProjectedRevenue.ToString("N2")</span>
+                </div>
+                <div class="rep-ledger-totals-item">
+                    <span class="rep-ledger-amount-label">Total bill</span>
+                    <span class="fw-bold text-nowrap" id="repFootTotal">₱@Model.AllTickets.Where(t => t.Status != "Cancelled").Sum(t => t.EstimatedTotal).ToString("N2")</span>
+                </div>
             </div>
 
             <!-- Print-Only Sign-Off Footer -->
