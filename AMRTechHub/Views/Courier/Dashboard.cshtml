@@ -269,6 +269,7 @@
                                     var mapTo = job.IsReturn ? job.PickupAddress : DatabaseHelper.ShopMapQuery;
                                     <div class="loko-map mt-3"
                                          data-route-map
+                                         data-delivery-id="@job.DeliveryId"
                                          data-from="@mapFrom"
                                          data-to="@mapTo"
                                          data-from-label="@(job.IsReturn ? DatabaseHelper.ShopMapLabel : job.CustomerName)"
@@ -392,4 +393,52 @@
     <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
             integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
     <script src="~/js/route-map.js" asp-append-version="true"></script>
+    <script>
+        (function () {
+            var maps = Array.prototype.slice.call(document.querySelectorAll('[data-route-map][data-delivery-id]'));
+            if (!maps.length) return;
+
+            function setState(text, off) {
+                maps.forEach(function (el) {
+                    if (window.LokoRouteMap) window.LokoRouteMap.markLive(el, text, off);
+                });
+            }
+
+            if (!navigator.geolocation) {
+                setState('Location unavailable', true);
+                return;
+            }
+
+            var tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
+            var token = tokenInput ? tokenInput.value : '';
+            var lastSent = {};
+
+            function share(position) {
+                var lat = Math.round(position.coords.latitude * 1e5) / 1e5;
+                var lon = Math.round(position.coords.longitude * 1e5) / 1e5;
+                var accuracy = position.coords.accuracy;
+                var now = Date.now();
+                maps.forEach(function (el) {
+                    if (window.LokoRouteMap) {
+                        window.LokoRouteMap.applyRiderLocation(el, lat, lon, accuracy);
+                        window.LokoRouteMap.markLive(el, 'Sharing live location', false);
+                    }
+                    var id = el.dataset.deliveryId;
+                    if (!id || now - (lastSent[id] || 0) < 8000) return;
+                    lastSent[id] = now;
+                    fetch('/Courier/ShareLocation', {
+                        method: 'POST',
+                        headers: { 'RequestVerificationToken': token },
+                        body: new URLSearchParams({ deliveryId: id, lat: lat, lon: lon, accuracy: accuracy })
+                    }).then(function (r) {
+                        if (!r.ok) lastSent[id] = 0;
+                    }).catch(function () { lastSent[id] = 0; });
+                });
+            }
+
+            navigator.geolocation.watchPosition(share, function (err) {
+                setState(err && err.code === 1 ? 'Location permission off' : 'Location unavailable', true);
+            }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 25000 });
+        })();
+    </script>
 }

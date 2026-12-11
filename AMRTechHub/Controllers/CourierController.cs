@@ -217,6 +217,29 @@ namespace AMRTechHub.Controllers
             return RedirectToAction("Dashboard");
         }
 
+        // The rider's phone streams its GPS fix here while a job is active. The fix is
+        // relayed to that customer's live map only, and is never stored in the database.
+        [HttpPost]
+        public async Task<IActionResult> ShareLocation(int deliveryId, double lat, double lon, double accuracy = 0)
+        {
+            if (!TryGetCourier(out int courierId))
+                return Unauthorized(new { ok = false });
+
+            if (double.IsNaN(lat) || double.IsNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180)
+                return BadRequest(new { ok = false });
+            if (double.IsNaN(accuracy) || accuracy < 0) accuracy = 0;
+
+            var delivery = _db.GetDeliveryById(deliveryId);
+            if (delivery == null || delivery.CourierUserId != courierId ||
+                delivery.Status is not ("Accepted" or "Picked Up"))
+                return StatusCode(StatusCodes.Status403Forbidden, new { ok = false });
+
+            if (delivery.CustomerUserId is int customerId)
+                await _live.NotifyRiderLocationAsync(customerId, deliveryId, Math.Round(lat, 5), Math.Round(lon, 5), Math.Round(accuracy, 1));
+
+            return Ok(new { ok = true });
+        }
+
         [HttpPost]
         public async Task<IActionResult> MessageCustomer(int deliveryId, string? message)
         {

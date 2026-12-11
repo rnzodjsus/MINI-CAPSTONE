@@ -642,6 +642,9 @@
     .loko-step.current .loko-step-dot {
         animation: none !important;
     }
+    .loko-map-live-dot {
+        animation: none !important;
+    }
     .loko-kpi,
     .loko-job,
     .fulfill-option,
@@ -713,6 +716,45 @@
 
 .loko-map-marker.pickup { background: #008A59; }
 .loko-map-marker.dropoff { background: #EA580C; }
+.loko-map-marker.rider { background: #2563EB; }
+
+.loko-map-live {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #1D4ED8;
+    background: #EFF6FF;
+    border: 1px solid #BFDBFE;
+}
+
+.loko-map-live.off {
+    color: #92400E;
+    background: #FFF7ED;
+    border-color: #FDE3C9;
+}
+
+.loko-map-live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #2563EB;
+    animation: lokoLivePulse 1.6s ease-in-out infinite;
+}
+
+.loko-map-live.off .loko-map-live-dot {
+    background: #EA580C;
+    animation: none;
+}
+
+@keyframes lokoLivePulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45); }
+    50% { box-shadow: 0 0 0 5px rgba(37, 99, 235, 0); }
+}
 
 .loko-map .leaflet-container {
     font-family: inherit;

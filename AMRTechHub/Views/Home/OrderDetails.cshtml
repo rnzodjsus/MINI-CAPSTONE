@@ -255,6 +255,7 @@
             {
                 <div class="loko-map mt-3"
                      data-route-map
+                     data-delivery-id="@dlv.DeliveryId"
                      data-from="@dlv.PickupAddress"
                      data-to="@DatabaseHelper.ShopMapQuery"
                      data-from-label="@($"Pickup — {dlv.CustomerName}")"
@@ -367,6 +368,7 @@
                 {
                     <div class="loko-map mt-3"
                          data-route-map
+                         data-delivery-id="@rdv.DeliveryId"
                          data-from="@DatabaseHelper.ShopMapQuery"
                          data-to="@rdv.PickupAddress"
                          data-from-label="@DatabaseHelper.ShopMapLabel"
@@ -811,4 +813,33 @@ else if (Model.Ticket.Status == "Completed" && !Model.Ticket.IsWalkIn && (Model.
     <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
             integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
     <script src="~/js/route-map.js" asp-append-version="true"></script>
+    <script>
+        (function () {
+            var maps = Array.prototype.slice.call(document.querySelectorAll('[data-route-map][data-delivery-id]'));
+            if (!maps.length) return;
+
+            function show(el, lat, lon, accuracy) {
+                if (window.LokoRouteMap) window.LokoRouteMap.applyRiderLocation(el, lat, lon, accuracy || 0);
+            }
+
+            maps.forEach(function (el) {
+                var id = el.dataset.deliveryId;
+                if (!id) return;
+                fetch('/Home/RiderLocation?deliveryId=' + encodeURIComponent(id))
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (data) { if (data && data.found) show(el, data.lat, data.lon, data.accuracy); })
+                    .catch(function () { });
+            });
+
+            if (window.amrLiveConnection) {
+                window.amrLiveConnection.on('riderLocation', function (payload) {
+                    if (!payload) return;
+                    maps.forEach(function (el) {
+                        if (parseInt(el.dataset.deliveryId, 10) === payload.deliveryId)
+                            show(el, payload.lat, payload.lon, payload.accuracy);
+                    });
+                });
+            }
+        })();
+    </script>
 }

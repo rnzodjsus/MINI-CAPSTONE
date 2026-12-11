@@ -11,6 +11,7 @@
     var geoCache = new Map();
     var geoChain = Promise.resolve();
     var lastGeoAt = 0;
+    var mapStates = new WeakMap();
 
     function wait(ms) {
         return new Promise(function (resolve) { setTimeout(resolve, ms); });
@@ -106,6 +107,78 @@
         });
     }
 
+    function liveChip(el, text, off) {
+        var bar = el.querySelector('.loko-map-bar');
+        if (!bar) return;
+        var chip = bar.querySelector('.loko-map-live');
+        if (!chip) {
+            chip = document.createElement('span');
+            chip.className = 'loko-map-live';
+            chip.innerHTML = '<span class="loko-map-live-dot"></span><span></span>';
+            bar.appendChild(chip);
+        }
+        var label = chip.querySelector('span:last-child');
+        if (label) label.textContent = text;
+        chip.classList.toggle('off', !!off);
+    }
+
+    // Draws/moves the rider's live GPS dot. Safe to call before the map is ready —
+    // the last fix is queued and applied once Leaflet is initialized.
+    function applyRiderLocation(el, lat, lon, accuracy) {
+        if (!el || !Number.isFinite(lat) || !Number.isFinite(lon)) return;
+        el._riderAt = Date.now();
+
+        var state = mapStates.get(el);
+        if (!state) {
+            el._pendingRider = { lat: lat, lon: lon, accuracy: accuracy };
+            liveChip(el, 'Live rider');
+            return;
+        }
+
+        var map = state.map;
+        var ll = [lat, lon];
+        var radius = Number.isFinite(accuracy) && accuracy > 0 ? Math.min(accuracy, 300) : 0;
+
+        function drawAccuracy() {
+            state.accuracy = L.circle(ll, {
+                radius: radius, color: '#2563EB', weight: 1, opacity: 0.5,
+                fillColor: '#3B82F6', fillOpacity: 0.12
+            }).addTo(map);
+        }
+
+        if (!state.rider) {
+            if (radius) drawAccuracy();
+            state.rider = L.marker(ll, {
+                icon: pin('rider', 'bi-scooter'),
+                zIndexOffset: 1000,
+                title: 'Lokomove rider'
+            }).addTo(map).bindTooltip('Lokomove rider', { direction: 'top', offset: [0, -14] });
+        } else {
+            state.rider.setLatLng(ll);
+            if (state.accuracy && radius) {
+                state.accuracy.setLatLng(ll);
+                state.accuracy.setRadius(radius);
+            } else if (state.accuracy) {
+                map.removeLayer(state.accuracy);
+                state.accuracy = null;
+            } else if (radius) {
+                drawAccuracy();
+            }
+            if (!map.getBounds().contains(ll)) map.panTo(ll);
+        }
+        liveChip(el, 'Live rider');
+    }
+
+    // Follows the rider only when the dot leaves the visible area, so the route stays in view.
+    setInterval(function () {
+        document.querySelectorAll('[data-route-map]').forEach(function (el) {
+            if (el._riderAt && Date.now() - el._riderAt > 90000) {
+                var seen = new Date(el._riderAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                liveChip(el, 'Last seen ' + seen, true);
+            }
+        });
+    }, 30000);
+
     function initMap(el) {
         if (el.dataset.mapReady === '1' || !window.L) return;
         el.dataset.mapReady = '1';
@@ -131,6 +204,13 @@
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
         }).addTo(map);
         map.setView([14.86, 120.96], 11);
+
+        mapStates.set(el, { map: map, rider: null, accuracy: null });
+        if (el._pendingRider) {
+            var pending = el._pendingRider;
+            el._pendingRider = null;
+            applyRiderLocation(el, pending.lat, pending.lon, pending.accuracy);
+        }
 
         Promise.all([queuedGeocode(addressQueries(fromAddress)), queuedGeocode(addressQueries(toAddress))])
             .then(async function (points) {
@@ -174,6 +254,11 @@
     }
 
     window.initRouteMaps = initAll;
+    window.LokoRouteMap = {
+        init: initAll,
+        applyRiderLocation: applyRiderLocation,
+        markLive: function (el, text, off) { liveChip(el, text || 'Live rider', off); }
+    };
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initAll);
     } else {

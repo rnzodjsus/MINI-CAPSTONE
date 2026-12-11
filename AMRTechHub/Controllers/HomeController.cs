@@ -574,6 +574,30 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             return Json(new { notifications = counts.Notifications, chats = counts.Chats });
         }
 
+        // Latest known rider GPS fix for a delivery, scoped to its customer (staff/admin
+        // can inspect too, as can the assigned rider). Used when the map first loads;
+        // later updates arrive over SignalR.
+        [HttpGet]
+        public IActionResult RiderLocation(int deliveryId)
+        {
+            int? userId = HttpContext.Session.GetInt32("UserId");
+            string? role = HttpContext.Session.GetString("UserRole");
+            if (!userId.HasValue) return NotFound();
+
+            var delivery = _db.GetDeliveryById(deliveryId);
+            if (delivery == null || delivery.Status is not ("Accepted" or "Picked Up"))
+                return NotFound();
+
+            bool allowed = IsStaffOrAdmin(role)
+                || (role == "Customer" && delivery.CustomerUserId == userId.Value)
+                || (role == "Courier" && delivery.CourierUserId == userId.Value);
+            if (!allowed) return NotFound();
+
+            var location = _live.GetRiderLocation(deliveryId);
+            if (location == null) return Json(new { found = false });
+            return Json(new { found = true, lat = location.Lat, lon = location.Lon, accuracy = location.Accuracy, at = location.At.ToString("o") });
+        }
+
         [HttpGet]
         public IActionResult Chat(int? userId)
         {
