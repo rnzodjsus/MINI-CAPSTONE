@@ -189,12 +189,18 @@
                                     </span>
                                     <span class="badge rounded-pill" style="background:#F1F7F4;color:#2F5D50;"><i class="bi bi-phone me-1"></i>@job.DeviceModel</span>
                                     <span class="badge rounded-pill" style="background:#F1F7F4;color:#2F5D50;"><i class="bi bi-tools me-1"></i>@job.ServiceCategory</span>
-                                    @if (job.IsReturn && job.CollectsPayment)
-                                    {
-                                        <span class="badge rounded-pill bg-success-subtle text-success-emphasis border border-success-subtle">
-                                            <i class="bi bi-wallet2 me-1"></i>Collect ₱@job.CollectionAmount.ToString("0.00") • @job.CollectionMethod
-                                        </span>
-                                    }
+                                </div>
+
+                                <div class="d-flex align-items-center gap-2 rounded-3 px-3 py-2 mb-3" style="background:#ECFDF3;border:1px dashed #34C38F;">
+                                    <i class="bi @(job.IsCashOnDelivery ? "bi-cash-stack" : "bi-wallet2") fs-5" style="color:#008A59;"></i>
+                                    <div class="flex-grow-1">
+                                        <div class="fw-800 small text-dark">@job.RiderCollectLabel</div>
+                                        <div class="text-micro text-muted">
+                                            @(job.IsReturn
+                                                ? $"Repair balance ₱{job.RepairAmountCollected:N2} + rider fee ₱{job.Fee:N2}"
+                                                : $"Pickup fee ₱{job.Fee:N2} — yours to keep")
+                                        </div>
+                                    </div>
                                 </div>
 
                                 <div class="d-flex flex-wrap gap-2">
@@ -255,10 +261,10 @@
                                     <span class="badge rounded-pill @(job.IsReturn ? "bg-warning-subtle text-warning-emphasis border border-warning-subtle" : "bg-primary-subtle text-primary-emphasis border border-primary-subtle")">
                                         <i class="bi @(job.IsReturn ? "bi-box-arrow-up" : "bi-box-arrow-in-down") me-1"></i>@job.ModeLabel
                                     </span>
-                                    @if (job.IsReturn && job.CollectsPayment)
+                                    @if (job.AmountToCollect > 0)
                                     {
                                         <span class="badge rounded-pill bg-success-subtle text-success-emphasis border border-success-subtle">
-                                            <i class="bi bi-wallet2 me-1"></i>Collect ₱@job.CollectionAmount.ToString("0.00") • @job.CollectionMethod
+                                            <i class="bi @(job.IsCashOnDelivery ? "bi-cash-stack" : "bi-wallet2") me-1"></i>@job.RiderCollectLabel
                                         </span>
                                     }
                                 </div>
@@ -296,14 +302,14 @@
                                     {
                                         <form asp-action="PickedUp" method="post">
                                             <input type="hidden" name="deliveryId" value="@job.DeliveryId" />
-                                            <button type="submit" class="loko-btn loko-btn-accent"><i class="bi bi-box-seam"></i> @(job.IsReturn ? "Collected from shop" : "Device picked up")</button>
+                                            <button type="submit" class="loko-btn loko-btn-accent"><i class="bi bi-box-seam"></i> @(job.IsReturn ? "Collected from shop" : $"Picked up • ₱{job.AmountToCollect:N2} received")</button>
                                         </form>
                                     }
                                     else if (job.Status == "Picked Up")
                                     {
                                         <form asp-action="Delivered" method="post">
                                             <input type="hidden" name="deliveryId" value="@job.DeliveryId" />
-                                            <button type="submit" class="loko-btn loko-btn-accept"><i class="bi bi-check2-circle"></i> @(job.IsReturn ? "Delivered to customer" : "Delivered to shop")</button>
+                                            <button type="submit" class="loko-btn loko-btn-accept"><i class="bi bi-check2-circle"></i> @(job.IsReturn ? (job.AmountToCollect > 0 ? $"Delivered • ₱{job.AmountToCollect:N2} received" : "Delivered to customer") : "Delivered to shop")</button>
                                         </form>
                                     }
                                     @if (job.CustomerUserId.HasValue)

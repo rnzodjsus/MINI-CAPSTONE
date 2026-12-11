@@ -251,9 +251,9 @@
                                             {
                                                 <span class="badge rounded-pill bg-success-subtle text-success-emphasis"><i class="bi bi-scooter me-1"></i>@d.CourierName</span>
                                             }
-                                            @if (d.IsReturn && d.CollectsPayment)
+                                            @if (d.AmountToCollect > 0)
                                             {
-                                                <span class="badge rounded-pill bg-success-subtle text-success-emphasis"><i class="bi bi-wallet2 me-1"></i>Collect ₱@d.CollectionAmount.ToString("N2") • @d.CollectionMethod</span>
+                                                <span class="badge rounded-pill bg-success-subtle text-success-emphasis"><i class="bi bi-wallet2 me-1"></i>@d.RiderCollectLabel</span>
                                             }
                                         </div>
                                     </div>

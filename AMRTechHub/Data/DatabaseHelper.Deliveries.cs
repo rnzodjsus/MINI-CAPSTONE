@@ -224,8 +224,8 @@ namespace AMRTechHub.Data
             using NpgsqlTransaction transaction = conn.BeginTransaction();
 
             using (NpgsqlCommand cmd = new(@"INSERT INTO Deliveries
-                    (TicketId, TicketCode, Mode, PickupAddress, PickupContact, PickupNotes, PreferredPickupDate, PreferredPickupTime, Status, Fee)
-                    VALUES (@TicketId, @TicketCode, 'Pickup', @Address, @Contact, @Notes, @Date, @Time, 'Pending Approval', @Fee)
+                    (TicketId, TicketCode, Mode, PickupAddress, PickupContact, PickupNotes, PreferredPickupDate, PreferredPickupTime, Status, Fee, CollectionMethod, CollectionAmount)
+                    VALUES (@TicketId, @TicketCode, 'Pickup', @Address, @Contact, @Notes, @Date, @Time, 'Pending Approval', @Fee, 'COD', @Fee)
                     ON CONFLICT (TicketId, Mode) DO NOTHING", conn, transaction))
             {
                 cmd.Parameters.AddWithValue("@TicketId", ticket.TicketId);
@@ -242,7 +242,7 @@ namespace AMRTechHub.Data
             if (ticket.UserId.HasValue)
             {
                 InsertNotification(conn, transaction, ticket.UserId.Value, "Lokomove pickup requested",
-                    $"{ticket.TicketCode}: your pickup request for {ticket.DeviceModel} at {pickupAddress.Trim()} was submitted. AMR Tech Hub will review it first — pickup fee ₱{LokomovePickupFee:N2} (paid to the rider). You will be notified once approved.",
+                    $"{ticket.TicketCode}: your pickup request for {ticket.DeviceModel} at {pickupAddress.Trim()} was submitted. AMR Tech Hub will review it first — pay the ₱{LokomovePickupFee:N2} pickup fee in cash (COD) to the rider at pickup. You will be notified once approved.",
                     "Delivery", $"/Home/OrderDetails?ticketCode={ticket.TicketCode}");
             }
             NotifyRole(conn, transaction, "Admin", "Pickup request needs approval",
@@ -523,7 +523,7 @@ namespace AMRTechHub.Data
             if (delivery.CustomerUserId.HasValue)
             {
                 InsertNotification(conn, transaction, delivery.CustomerUserId.Value, "Lokomove pickup approved",
-                    $"{delivery.TicketCode}: AMR Tech Hub approved your pickup request. We are matching a Lokomove rider now — pickup fee ₱{delivery.Fee:N2} is paid to the rider.",
+                    $"{delivery.TicketCode}: AMR Tech Hub approved your pickup request. We are matching a Lokomove rider now — please prepare ₱{delivery.AmountToCollect:N2} cash (COD) for the rider at pickup.",
                     "Delivery", $"/Home/OrderDetails?ticketCode={delivery.TicketCode}");
             }
             NotifyRole(conn, transaction, "Courier", "New Lokomove pickup job",
@@ -613,7 +613,8 @@ You can reply here anytime. See you soon!"
 I accepted your pickup for {delivery.DeviceModel}. I am on my way to:
 {delivery.PickupAddress}
 
-Please have the device ready and keep {delivery.PickupContact} reachable. Vehicle: {route}. Pickup fee: ₱{delivery.Fee:N2} (paid to me).
+Please have the device ready and keep {delivery.PickupContact} reachable. Vehicle: {route}.
+Payment: Cash on delivery — please prepare ₱{delivery.AmountToCollect:N2} cash for the pickup fee when I arrive.
 
 You can reply here anytime. See you soon!";
 
@@ -725,7 +726,7 @@ You can reply here anytime. See you soon!";
             {
                 InsertCourierChat(conn, transaction, courierUserId, delivery.CustomerUserId.Value, delivery.IsReturn
                     ? $"Hi {delivery.CustomerName}, I have your repaired {delivery.DeviceModel} with me now and I am heading to your address. Ticket {delivery.TicketCode}. Please prepare ₱{delivery.CollectionAmount:N2} ({delivery.CollectionMethod ?? "COD"}).\n\n— {riderName}, Lokomove"
-                    : $"Hi {delivery.CustomerName}, I have your {delivery.DeviceModel} with me now. I am heading straight to AMR Tech Hub. Ticket {delivery.TicketCode}.\n\n— {riderName}, Lokomove");
+                    : $"Hi {delivery.CustomerName}, I have your {delivery.DeviceModel} with me now and received the ₱{delivery.AmountToCollect:N2} pickup fee (COD). I am heading straight to AMR Tech Hub. Ticket {delivery.TicketCode}.\n\n— {riderName}, Lokomove");
                 InsertNotification(conn, transaction, delivery.CustomerUserId.Value,
                     delivery.IsReturn ? "Your repaired device is on the way" : "Device picked up by Lokomove",
                     delivery.IsReturn

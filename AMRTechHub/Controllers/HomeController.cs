@@ -120,7 +120,7 @@ namespace AMRTechHub.Controllers
                 ? string.Empty
                 : $@"
 
-Lokomove pickup: your request to collect the device at {delivery.PickupAddress} (contact {delivery.PickupContact}) is pending AMR Tech Hub approval. Once approved, a rider is matched and we will message you here — you can also reply to your rider in this chat. Pickup fee ₱{delivery.Fee:N2} is paid directly to the rider.";
+Lokomove pickup: your request to collect the device at {delivery.PickupAddress} (contact {delivery.PickupContact}) is pending AMR Tech Hub approval. Once approved, a rider is matched and we will message you here — you can also reply to your rider in this chat. Payment: Cash on delivery (COD) — prepare ₱{delivery.AmountToCollect:N2} cash for the rider at pickup.";
 
             string estimateLine = ticket.EstimatedTotal > 0
                 ? $"Estimated total: ₱{ticket.EstimatedTotal:N2}"

@@ -365,6 +365,13 @@ namespace AMRTechHub.Models
         public string ModeLabel => IsReturn ? "Return delivery" : "Home pickup";
         public decimal RepairAmountCollected => Math.Max(0m, CollectionAmount - Fee);
         public bool CollectsPayment => CollectionAmount > 0;
+        // Older pickup rows predate stored COD details; the rider still collects the fee in cash.
+        public decimal AmountToCollect => CollectionAmount > 0 ? CollectionAmount : (IsReturn ? 0m : Fee);
+        public string PayMethod => string.IsNullOrWhiteSpace(CollectionMethod) ? "COD" : CollectionMethod;
+        public bool IsCashOnDelivery => string.Equals(PayMethod, "COD", StringComparison.OrdinalIgnoreCase);
+        public string RiderCollectLabel => IsCashOnDelivery
+            ? $"Collect ₱{AmountToCollect:N2} cash (COD) {(IsReturn ? "on delivery" : "at pickup")}"
+            : $"Collect ₱{AmountToCollect:N2} via {PayMethod} on delivery";
         public string CollectionLabel => string.IsNullOrWhiteSpace(CollectionMethod)
             ? "Payment method not chosen"
             : $"{CollectionMethod} — collect ₱{CollectionAmount:N2}";
