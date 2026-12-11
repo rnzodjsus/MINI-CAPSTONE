@@ -15,9 +15,6 @@
     var channelScoped = Model.AllTickets.Where(t => Model.ChannelFilter == "All" ||
         (Model.ChannelFilter == "Walk-in" ? t.IsWalkIn : !t.IsWalkIn)).ToList();
     int DeviceCount(string device) => channelScoped.Count(t => t.DeviceType == device);
-    int StatusCount(string status) => channelScoped.Count(t =>
-        t.Status == status && (Model.DeviceTypeFilter == "All" || t.DeviceType == Model.DeviceTypeFilter));
-    int ScopedCount() => channelScoped.Count(t => Model.DeviceTypeFilter == "All" || t.DeviceType == Model.DeviceTypeFilter);
     string PaymentMethodIcon(string? method) => (method ?? string.Empty).ToLowerInvariant() switch
     {
         "cash" => "bi-cash-stack",
@@ -174,29 +171,6 @@
                 <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-search="@Model.SearchQuery" asp-route-statusFilter="@Model.StatusFilter" asp-route-channel="@Model.ChannelFilter" asp-route-deviceType="Computer"
                    class="btn btn-sm rounded-pill fw-semibold filter-pill @(Model.DeviceTypeFilter == "Computer" ? "btn-primary" : "btn-outline-primary")">
                     <i class="bi bi-pc-display me-1"></i>Computer (@DeviceCount("Computer"))
-                </a>
-            </div>
-            <div class="filter-row">
-                <span class="filter-label">Status</span>
-                <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-search="@Model.SearchQuery" asp-route-channel="@Model.ChannelFilter" asp-route-deviceType="@Model.DeviceTypeFilter"
-                   class="btn btn-sm rounded-pill fw-semibold filter-pill @(Model.StatusFilter == "All" ? "btn-dark" : "btn-outline-dark")">
-                    All (@ScopedCount())
-                </a>
-                <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-search="@Model.SearchQuery" asp-route-channel="@Model.ChannelFilter" asp-route-deviceType="@Model.DeviceTypeFilter" asp-route-statusFilter="Diagnostics"
-                   class="btn btn-sm rounded-pill fw-semibold filter-pill @(Model.StatusFilter == "Diagnostics" ? "btn-dark" : "btn-outline-dark")">
-                    <i class="bi bi-clipboard-pulse me-1"></i>Diagnostics (@StatusCount("Diagnostics"))
-                </a>
-                <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-search="@Model.SearchQuery" asp-route-channel="@Model.ChannelFilter" asp-route-deviceType="@Model.DeviceTypeFilter" asp-route-statusFilter="In Repair"
-                   class="btn btn-sm rounded-pill fw-semibold filter-pill @(Model.StatusFilter == "In Repair" ? "btn-warning text-dark" : "btn-outline-warning text-dark")">
-                    <i class="bi bi-tools me-1"></i>In Repair (@StatusCount("In Repair"))
-                </a>
-                <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-search="@Model.SearchQuery" asp-route-channel="@Model.ChannelFilter" asp-route-deviceType="@Model.DeviceTypeFilter" asp-route-statusFilter="Ready for Pickup"
-                   class="btn btn-sm rounded-pill fw-semibold filter-pill @(Model.StatusFilter == "Ready for Pickup" ? "btn-success" : "btn-outline-success")">
-                    <i class="bi bi-bag-check me-1"></i>Ready (@StatusCount("Ready for Pickup"))
-                </a>
-                <a asp-action="StaffInbox" asp-route-tab="tickets" asp-route-search="@Model.SearchQuery" asp-route-channel="@Model.ChannelFilter" asp-route-deviceType="@Model.DeviceTypeFilter" asp-route-statusFilter="Completed"
-                   class="btn btn-sm rounded-pill fw-semibold filter-pill @(Model.StatusFilter == "Completed" ? "btn-primary" : "btn-outline-primary")">
-                    <i class="bi bi-patch-check me-1"></i>Completed (@StatusCount("Completed"))
                 </a>
             </div>
         </div>
