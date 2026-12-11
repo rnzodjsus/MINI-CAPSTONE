@@ -418,6 +418,12 @@ body.auth-body > main.auth-stage {
 .auth-eye { position: absolute; right: 0.35rem; top: 50%; transform: translateY(-50%); background: transparent; border: 0; color: #7C908B; padding: 0.45rem 0.55rem; border-radius: 8px; }
 .auth-eye:hover { color: #0F5C54; background: #EDF5F3; }
 
+/* The app has its own eye toggle, so hide Edge's built-in password reveal */
+.auth-pass input::-ms-reveal,
+.auth-pass input::-ms-clear {
+    display: none;
+}
+
 .auth-phone { display: flex; align-items: stretch; }
 .auth-phone-prefix {
     display: inline-flex;
