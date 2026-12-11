@@ -265,10 +265,11 @@
                     </div>
 
                     <div class="col-lg-7">
-                        <form asp-action="UpdateTicket" method="post">
+                        <form asp-action="UpdateTicket" method="post" data-bench-form data-current-status="@t.Status">
                             <input type="hidden" name="ticketId" value="@t.TicketId" />
+                            <input type="hidden" name="status" value="@t.Status" />
                             <div class="mb-2">
-                                <label class="form-label small fw-semibold mb-1">Bench Status <span class="text-muted fw-normal">— tap a stage to update</span></label>
+                                <label class="form-label small fw-semibold mb-1">Bench Status <span class="text-muted fw-normal">— pick a stage, then Save</span></label>
                                 <div class="d-flex flex-wrap gap-1" role="group" aria-label="Bench status">
                                     @foreach (var st in allStatuses)
                                     {
@@ -284,8 +285,8 @@
                                             _ => "secondary"
                                         };
                                         string label = st == "Ready for Pickup" ? "Ready" : st;
-                                        <button type="submit" name="status" value="@st"
-                                                class="btn btn-sm rounded-pill fw-semibold @(isCurrent ? $"btn-{tone} {(tone == "warning" ? "text-dark" : "text-white")}" : $"btn-outline-{tone}")"
+                                        <button type="button" data-bench-status="@st" data-tone="@tone"
+                                                class="bench-status-btn btn btn-sm rounded-pill fw-semibold @(isCurrent ? $"btn-{tone} {(tone == "warning" ? "text-dark" : "text-white")}" : $"btn-outline-{tone}")"
                                                 aria-pressed="@(isCurrent ? "true" : "false")">
                                             @label
                                         </button>
@@ -315,10 +316,10 @@
 
                             <div class="d-flex justify-content-between align-items-center">
                                 <div class="d-flex align-items-center gap-2">
-                                    <button type="submit" name="status" value="@t.Status" class="btn btn-sm text-white fw-bold px-3" style="background-color:#0F5C54;">
-                                        <i class="bi bi-save me-1"></i> Save notes
+                                    <button type="submit" class="btn btn-sm text-white fw-bold px-3" style="background-color:#0F5C54;">
+                                        <i class="bi bi-save me-1"></i> Save update
                                     </button>
-                                    <span class="text-micro text-muted d-none d-md-inline">Tap a status above to change the bench stage.</span>
+                                    <span class="bench-save-hint text-micro text-muted d-none d-md-inline">Pick a stage above, then press Save to apply it.</span>
                                 </div>
                             </div>
                         </form>
@@ -1340,6 +1341,33 @@
 
     walkInModel.placeholder = walkInModelPlaceholder();
     refreshWalkInServiceOptions();
+
+    // Bench stages are a local selection; nothing posts until Save.
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('.bench-status-btn');
+        if (!btn) return;
+        const form = btn.closest('form[data-bench-form]');
+        if (!form) return;
+        const hidden = form.querySelector('input[name="status"]');
+        if (!hidden) return;
+
+        hidden.value = btn.dataset.benchStatus;
+        form.querySelectorAll('.bench-status-btn').forEach(function (b) {
+            const tone = b.dataset.tone;
+            const isOn = b === btn;
+            b.classList.remove('btn-' + tone, 'btn-outline-' + tone, 'text-white', 'text-dark');
+            b.classList.add(isOn ? 'btn-' + tone : 'btn-outline-' + tone);
+            if (isOn) b.classList.add(tone === 'warning' ? 'text-dark' : 'text-white');
+            b.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+        });
+
+        const hint = form.querySelector('.bench-save-hint');
+        if (hint) {
+            hint.textContent = hidden.value === form.dataset.currentStatus
+                ? 'Pick a stage above, then press Save to apply it.'
+                : 'Stage selected — press Save to apply.';
+        }
+    });
 
     document.addEventListener('DOMContentLoaded', () => {
         const initialStaffTab = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(ViewData["InitialStaffTab"]?.ToString() ?? "tickets"));
