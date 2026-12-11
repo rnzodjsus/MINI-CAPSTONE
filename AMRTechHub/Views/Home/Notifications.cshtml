@@ -1,21 +1,30 @@
 @model AMRTechHub.Models.NotificationCenterViewModel
 @{
     ViewData["Title"] = "Notifications - AMR Tech Hub";
+    bool isCourier = Context.Session.GetString("UserRole") == "Courier";
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
     <div>
         <h2 class="fw-800 mb-0"><i class="bi bi-bell me-2" style="color:#0F5C54;"></i>Notifications</h2>
-        <p class="text-muted small mb-0">Booking, repair, payment, account, and chat updates in one place.</p>
+        <p class="text-muted small mb-0">@(isCourier ? "New ride jobs, assignments, collection changes, and chat updates in one place." : "Booking, repair, payment, account, and chat updates in one place.")</p>
     </div>
-    @if (Model.UnreadCount > 0)
-    {
-        <form asp-action="MarkAllNotificationsRead" method="post">
-            <button type="submit" class="btn btn-outline-dark rounded-pill px-3 fw-semibold">
-                <i class="bi bi-check2-all me-1"></i> Mark all as read
-            </button>
-        </form>
-    }
+    <div class="d-flex flex-wrap gap-2">
+        @if (isCourier)
+        {
+            <a asp-controller="Courier" asp-action="Dashboard" class="btn btn-outline-success rounded-pill px-3 fw-semibold">
+                <i class="bi bi-scooter me-1"></i> Lokomove Rides
+            </a>
+        }
+        @if (Model.UnreadCount > 0)
+        {
+            <form asp-action="MarkAllNotificationsRead" method="post">
+                <button type="submit" class="btn btn-outline-dark rounded-pill px-3 fw-semibold">
+                    <i class="bi bi-check2-all me-1"></i> Mark all as read
+                </button>
+            </form>
+        }
+    </div>
 </div>
 
 <div class="card border-0 shadow-sm rounded-4 p-3 p-md-4 bg-white">
@@ -24,7 +33,7 @@
         <div class="text-center py-5">
             <i class="bi bi-bell-slash fs-1 text-muted"></i>
             <h5 class="fw-bold mt-3 mb-1">You're all caught up</h5>
-            <p class="text-muted small">New account, repair, payment, and chat notifications will appear here.</p>
+            <p class="text-muted small">@(isCourier ? "New Lokomove jobs and chat messages will appear here." : "New account, repair, payment, and chat notifications will appear here.")</p>
         </div>
     }
     else
@@ -35,6 +44,7 @@
                 string icon = notification.Category switch
                 {
                     "Chat" => "bi-chat-dots",
+                    "Delivery" => "bi-scooter",
                     "Booking" or "Repair Update" => "bi-tools",
                     "Payment" => "bi-wallet2",
                     "Account Deleted" => "bi-trash",

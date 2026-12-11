@@ -525,7 +525,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
         {
             int? userId = HttpContext.Session.GetInt32("UserId");
             string? role = HttpContext.Session.GetString("UserRole");
-            if (!userId.HasValue || (role != "Customer" && !IsStaffOrAdmin(role)))
+            if (!userId.HasValue || (role != "Customer" && role != "Courier" && !IsStaffOrAdmin(role)))
                 return RedirectToAction("Login");
 
             var paged = _db.GetNotificationsPage(userId.Value, page, 20);
@@ -547,8 +547,10 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             var notification = _db.GetNotifications(userId.Value).FirstOrDefault(n => n.NotificationId == id);
             if (notification == null) return RedirectToAction("Notifications");
             _db.MarkNotificationRead(userId.Value, id);
-            if (!string.IsNullOrEmpty(notification.LinkUrl) && notification.LinkUrl.StartsWith("/Home/"))
-                return Redirect(notification.LinkUrl);
+            string? link = notification.LinkUrl;
+            if (!string.IsNullOrEmpty(link) && Url.IsLocalUrl(link) &&
+                (link.StartsWith("/Home/") || (link.StartsWith("/Courier/") && HttpContext.Session.GetString("UserRole") == "Courier")))
+                return Redirect(link);
             return RedirectToAction("Notifications");
         }
 
