@@ -165,10 +165,13 @@
                 <div class="auth-field">
                     <div class="auth-row-between">
                         <label class="auth-label mb-0" for="regPhoneInput">Mobile number</label>
-                        <span id="regPhoneCount" class="auth-hint">0 / 11 digits</span>
+                        <span id="regPhoneCount" class="auth-hint">PH (+63) · 0 / 10 digits</span>
                     </div>
-                    <input type="text" name="phone" id="regPhoneInput" inputmode="numeric" maxlength="11"
-                           class="auth-input" placeholder="09171234567" oninput="validatePhoneLive(this)" required />
+                    <div class="auth-phone">
+                        <span class="auth-phone-prefix" aria-hidden="true">+63</span>
+                        <input type="text" name="phone" id="regPhoneInput" inputmode="tel" maxlength="16"
+                               class="auth-input" placeholder="917 123 4567" oninput="validatePhoneLive(this)" required />
+                    </div>
                     <div id="regPhoneError" class="auth-error d-none"></div>
                 </div>
 
@@ -340,22 +343,23 @@
     }
 
     function validatePhoneLive(input) {
-        const raw = input.value;
+        const raw = input.value.trim();
         const errorBox = document.getElementById('regPhoneError');
         const countBox = document.getElementById('regPhoneCount');
-        const hasNonDigit = /[^0-9]/.test(raw);
-        const isValid = /^\d{11}$/.test(raw);
+        const normalized = window.AmrContact.normalizePhone(raw);
+        const digits = normalized ? normalized.slice(1) : raw.replace(/\D/g, '');
 
-        countBox.textContent = raw.length + ' / 11 digits';
-        countBox.className = isValid ? 'auth-hint text-success' : 'auth-hint';
+        countBox.textContent = 'PH (+63) \u00b7 ' + digits.length + ' / 10 digits';
+        countBox.className = normalized ? 'auth-hint text-success' : 'auth-hint';
 
-        if (hasNonDigit) {
+        if (raw.length === 0) {
+            input.classList.remove('is-invalid');
+            errorBox.classList.add('d-none');
+            return;
+        }
+        if (!normalized) {
             input.classList.add('is-invalid');
-            errorBox.textContent = 'Numbers only (0\u20139). Letters, spaces, and symbols are not allowed.';
-            errorBox.classList.remove('d-none');
-        } else if (raw.length > 0 && raw.length !== 11) {
-            input.classList.add('is-invalid');
-            errorBox.textContent = 'Phone number must be exactly 11 digits (e.g., 09171234567).';
+            errorBox.textContent = window.AmrContact.phoneException;
             errorBox.classList.remove('d-none');
         } else {
             input.classList.remove('is-invalid');
@@ -390,10 +394,19 @@
             return false;
         }
 
+        const emailInput = document.getElementById('regEmail');
+        if (!window.AmrContact.isEmail(emailInput.value)) {
+            emailInput.classList.add('is-invalid');
+            alert(window.AmrContact.emailException);
+            emailInput.focus();
+            return false;
+        }
+        emailInput.classList.remove('is-invalid');
+
         const phoneInput = document.getElementById('regPhoneInput');
-        if (!/^\d{11}$/.test(phoneInput.value.trim())) {
+        if (!window.AmrContact.normalizePhone(phoneInput.value)) {
             validatePhoneLive(phoneInput);
-            alert('Phone Number Exception: enter exactly 11 numeric digits (e.g., 09171234567).');
+            alert(window.AmrContact.phoneException);
             phoneInput.focus();
             return false;
         }

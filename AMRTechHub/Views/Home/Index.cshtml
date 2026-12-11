@@ -138,9 +138,9 @@
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-semibold small">Email or Phone *</label>
-                            <input type="text" name="customerContact" class="form-control"
+                            <input type="text" name="customerContact" id="customerContactInput" class="form-control"
                                    value="@(!string.IsNullOrEmpty(Model.CurrentUserEmail) ? Model.CurrentUserEmail : Model.CurrentUserPhone)"
-                                   placeholder="alex.rivera@example.com" required />
+                                   placeholder="alex.rivera@example.com or 09171234567" required />
                         </div>
 
                         <div class="col-md-4">
@@ -251,9 +251,12 @@
                                     </div>
                                     <div class="col-md-6">
                                         <label class="form-label fw-semibold small" for="pickupContactInput">Pickup contact number *</label>
-                                        <input type="text" name="pickupContact" id="pickupContactInput" class="form-control"
-                                               inputmode="numeric" maxlength="11" placeholder="09171234567"
-                                               value="@Model.CurrentUserPhone" />
+                                        <div class="input-group">
+                                            <span class="input-group-text fw-semibold" style="background:#EDF5F3;color:#0F5C54;border-color:#D9E5E2;">+63</span>
+                                            <input type="text" name="pickupContact" id="pickupContactInput" class="form-control"
+                                                   inputmode="tel" maxlength="16" placeholder="917 123 4567"
+                                                   value="@(Model.CurrentUserPhone?.TrimStart('0'))" />
+                                        </div>
                                     </div>
                                     <div class="col-md-6">
                                         <label class="form-label fw-semibold small" for="pickupNotesInput">Landmark / notes <span class="text-muted fw-normal">(optional)</span></label>
@@ -859,8 +862,8 @@
             return false;
         }
         const contactValue = contact ? contact.value.trim() : '';
-        if (!/^\d{11}$/.test(contactValue)) {
-            showPickupError('Pickup contact number must be exactly 11 numeric digits (example: 09171234567).');
+        if (!window.AmrContact.normalizePhone(contactValue)) {
+            showPickupError('Pickup Exception: enter a valid PH mobile number (09XXXXXXXXX or +63 9XXXXXXXXX).');
             contact.focus();
             return false;
         }
@@ -875,6 +878,12 @@
         if (!validateBookingNameInput(nameInput)) {
             alert('Name Exception: Full Name may contain letters and spaces only. Numbers and symbols are not allowed.');
             nameInput.focus();
+            return false;
+        }
+        const contactInput = document.getElementById('customerContactInput');
+        if (!window.AmrContact.normalizeContact(contactInput.value)) {
+            alert(window.AmrContact.contactException);
+            contactInput.focus();
             return false;
         }
         const validDevice = checkCatalogValidationLive();

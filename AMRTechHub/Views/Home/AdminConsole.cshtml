@@ -418,7 +418,10 @@
                             </div>
                             <div class="col-6">
                                 <label class="form-label" for="teamPhone">Mobile number</label>
-                                <input type="text" name="phone" id="teamPhone" class="form-control" inputmode="numeric" maxlength="11" placeholder="09171234567" required />
+                                <div class="input-group">
+                                    <span class="input-group-text fw-semibold" style="background:#EDF5F3;color:#0F5C54;" aria-hidden="true">+63</span>
+                                    <input type="text" name="phone" id="teamPhone" class="form-control" inputmode="tel" maxlength="16" placeholder="917 123 4567" required />
+                                </div>
                             </div>
                             <div class="col-6">
                                 <label class="form-label" for="teamRole">Account type</label>

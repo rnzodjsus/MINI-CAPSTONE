@@ -299,10 +299,17 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 return RedirectToAction("Login");
             }
 
-            string cleanPhone = (phone ?? string.Empty).Trim();
-            if (string.IsNullOrEmpty(cleanPhone) || !Regex.IsMatch(cleanPhone, @"^\d{11}$"))
+            if (!DatabaseHelper.IsValidEmail(email))
             {
-                TempData["Error"] = "Invalid Phone Number: must be exactly 11 numeric digits only (e.g., 09171234567). Letters, spaces, and symbols are not allowed.";
+                TempData["Error"] = DatabaseHelper.EmailException;
+                TempData["ShowCreateAccount"] = "true";
+                TempData["RegisteredEmail"] = email?.Trim() ?? string.Empty;
+                return RedirectToAction("Login");
+            }
+
+            if (!DatabaseHelper.TryNormalizePhone(phone, out string cleanPhone))
+            {
+                TempData["Error"] = DatabaseHelper.PhoneException;
                 TempData["ShowCreateAccount"] = "true";
                 TempData["RegisteredEmail"] = email?.Trim() ?? string.Empty;
                 return RedirectToAction("Login");
@@ -772,9 +779,9 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                     TempData["Error"] = "Pickup Exception: enter the complete house address (street, barangay, city) where the Lokomove rider should collect the device.";
                     return RedirectToAction("Index");
                 }
-                if (!Regex.IsMatch(cleanPickupContact, @"^\d{11}$"))
+                if (!DatabaseHelper.TryNormalizePhone(cleanPickupContact, out cleanPickupContact))
                 {
-                    TempData["Error"] = "Pickup Exception: the pickup contact number must be exactly 11 numeric digits (e.g., 09171234567).";
+                    TempData["Error"] = "Pickup Exception: enter a valid PH mobile number (09XXXXXXXXX or +63 9XXXXXXXXX).";
                     return RedirectToAction("Index");
                 }
             }
@@ -790,6 +797,21 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 string.IsNullOrWhiteSpace(issueDescription))
             {
                 TempData["Error"] = "Please complete all required booking fields.";
+                return RedirectToAction("Index");
+            }
+
+            string cleanContact = customerContact.Trim();
+            if (cleanContact.Contains('@'))
+            {
+                if (!DatabaseHelper.IsValidEmail(cleanContact))
+                {
+                    TempData["Error"] = DatabaseHelper.EmailException;
+                    return RedirectToAction("Index");
+                }
+            }
+            else if (!DatabaseHelper.TryNormalizePhone(cleanContact, out cleanContact))
+            {
+                TempData["Error"] = DatabaseHelper.PhoneException;
                 return RedirectToAction("Index");
             }
 
@@ -818,11 +840,11 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 }
                 int? userId = HttpContext.Session.GetInt32("UserId");
                 string ticketCode = _db.CreateRepairTicket(
-                    userId, customerName, customerContact, catalogDevice.DeviceType, catalogDevice.FullDisplayName,
+                    userId, customerName, cleanContact, catalogDevice.DeviceType, catalogDevice.FullDisplayName,
                     serviceCategory, issueDescription, preferredDate, preferredTime, preference
                 );
 
-                _messenger.SendToContact(customerContact, $"Repair booked: {ticketCode}",
+                _messenger.SendToContact(cleanContact, $"Repair booked: {ticketCode}",
                     wantsPickup
                         ? $"Hi {customerName.Trim()}, your {catalogDevice.FullDisplayName} is scheduled for '{serviceCategory}'. Your Lokomove pickup request for {cleanPickupAddress} is pending AMR Tech Hub approval — we'll notify you once it's approved and a rider is assigned. Tracking code: {ticketCode}."
                         : $"Hi {customerName.Trim()}, your {catalogDevice.FullDisplayName} is scheduled for '{serviceCategory}'. Tracking code: {ticketCode}. Track progress in the AMR Live Tracker.");
@@ -841,8 +863,8 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 int? chatRecipient = userId.HasValue && role == "Customer"
                     ? userId
                     : _db.GetAllUsers().FirstOrDefault(u => u.Role == "Customer" &&
-                        (string.Equals(u.Email, customerContact.Trim(), StringComparison.OrdinalIgnoreCase) ||
-                         string.Equals(u.Phone, customerContact.Trim(), StringComparison.OrdinalIgnoreCase)))?.UserId;
+                        (string.Equals(u.Email, cleanContact, StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(u.Phone, cleanContact, StringComparison.OrdinalIgnoreCase)))?.UserId;
                 if (createdTicket != null && chatRecipient.HasValue)
                 {
                     int? chatSender = _db.SendAutomatedChatMessage(chatRecipient.Value, BuildBookingChatMessage(createdTicket, pickup));
@@ -882,6 +904,21 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 return RedirectToAction("StaffInbox", new { tab = "walkin" });
             }
 
+            string cleanContact = customerContact.Trim();
+            if (cleanContact.Contains('@'))
+            {
+                if (!DatabaseHelper.IsValidEmail(cleanContact))
+                {
+                    TempData["Error"] = DatabaseHelper.EmailException;
+                    return RedirectToAction("StaffInbox", new { tab = "walkin" });
+                }
+            }
+            else if (!DatabaseHelper.TryNormalizePhone(cleanContact, out cleanContact))
+            {
+                TempData["Error"] = DatabaseHelper.PhoneException;
+                return RedirectToAction("StaffInbox", new { tab = "walkin" });
+            }
+
             var catalogDevice = _db.FindCatalogDevice(deviceType, deviceModel);
             if (catalogDevice == null)
             {
@@ -898,7 +935,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
 
             try
             {
-                string contact = customerContact.Trim();
+                string contact = cleanContact;
                 string preference = NormalizePaymentPreference(paymentPreference);
                 var linkedCustomer = _db.GetAllUsers().FirstOrDefault(u =>
                     u.Role == "Customer" &&
@@ -1609,6 +1646,13 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 }
             }
 
+            if (!string.IsNullOrWhiteSpace(deliveryContact) &&
+                !DatabaseHelper.TryNormalizeContact(deliveryContact, out _, out _))
+            {
+                TempData["Error"] = DatabaseHelper.ContactException;
+                return RedirectToAction("OrderDetails", new { ticketCode = ticket.TicketCode });
+            }
+
             try
             {
                 string contact = string.IsNullOrWhiteSpace(deliveryContact) ? ticket.CustomerContact : deliveryContact.Trim();
@@ -2055,10 +2099,14 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 return RedirectToAction("AdminConsole", new { tab = "team" });
             }
 
-            string cleanPhone = (phone ?? string.Empty).Trim();
-            if (!Regex.IsMatch(cleanPhone, @"^\d{11}$"))
+            if (!DatabaseHelper.IsValidEmail(email))
             {
-                TempData["Error"] = "Phone number must be exactly 11 numeric digits (e.g., 09171234567).";
+                TempData["Error"] = DatabaseHelper.EmailException;
+                return RedirectToAction("AdminConsole", new { tab = "team" });
+            }
+            if (!DatabaseHelper.TryNormalizePhone(phone, out string cleanPhone))
+            {
+                TempData["Error"] = DatabaseHelper.PhoneException;
                 return RedirectToAction("AdminConsole", new { tab = "team" });
             }
             string? passwordError = DatabaseHelper.ValidatePasswordStrength(password);
@@ -2095,16 +2143,15 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
 
             string cleanFirst = (firstName ?? string.Empty).Trim();
             string cleanLast = (lastName ?? string.Empty).Trim();
-            string cleanPhone = new string((phone ?? string.Empty).Where(char.IsDigit).ToArray());
             string cleanEmail = (email ?? string.Empty).Trim();
             if (!DatabaseHelper.IsValidName(cleanLast) || !DatabaseHelper.IsValidName(cleanFirst))
             {
                 TempData["Error"] = "Courier Exception: Last Name and First Name may contain letters and spaces only. Numbers and symbols are not allowed.";
                 return RedirectToAction("Couriers");
             }
-            if (cleanPhone.Length != 11)
+            if (!DatabaseHelper.TryNormalizePhone(phone, out string cleanPhone))
             {
-                TempData["Error"] = "Courier Exception: the phone number must be exactly 11 digits (e.g., 09171234567).";
+                TempData["Error"] = "Courier Exception: " + DatabaseHelper.PhoneException;
                 return RedirectToAction("Couriers");
             }
             if (string.IsNullOrWhiteSpace(password) || password.Length < 8)
@@ -2112,9 +2159,9 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 TempData["Error"] = "Courier Exception: the password must be at least 8 characters long.";
                 return RedirectToAction("Couriers");
             }
-            if (string.IsNullOrWhiteSpace(cleanEmail) || !cleanEmail.Contains('@'))
+            if (!DatabaseHelper.IsValidEmail(cleanEmail))
             {
-                TempData["Error"] = "Courier Exception: please enter a valid email address for the rider.";
+                TempData["Error"] = "Courier Exception: " + DatabaseHelper.EmailException;
                 return RedirectToAction("Couriers");
             }
             if (_db.GetAllUsers().Any(u => string.Equals(u.Email, cleanEmail, StringComparison.OrdinalIgnoreCase)))

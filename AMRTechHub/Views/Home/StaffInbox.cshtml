@@ -270,7 +270,7 @@
                             <div class="mb-2">
                                 <label class="form-label small fw-semibold mb-1">Bench Status <span class="text-muted fw-normal">— tap a stage to update</span></label>
                                 <div class="d-flex flex-wrap gap-1" role="group" aria-label="Bench status">
-                                    @foreach (var st in allStatuses.OrderByDescending(s => s == t.Status))
+                                    @foreach (var st in allStatuses)
                                     {
                                         bool isCurrent = t.Status == st;
                                         string tone = st switch
@@ -580,7 +580,11 @@
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold small" for="walkInContact">Contact Number or Email *</label>
                                 <input type="text" name="customerContact" id="walkInContact" class="form-control"
-                                       placeholder="09171234567 or customer@email.com" required />
+                                       inputmode="tel" maxlength="24"
+                                       placeholder="09171234567, +63 917 123 4567, or customer@email.com" required />
+                                <div id="walkInContactError" class="text-danger fw-semibold small mt-1 d-none">
+                                    <i class="bi bi-exclamation-circle-fill me-1"></i><span id="walkInContactErrorText"></span>
+                                </div>
                                 <div class="form-text text-micro">Linked automatically when it matches a registered customer account.</div>
                             </div>
 
@@ -1262,6 +1266,24 @@
             nameInput.focus();
             return false;
         }
+
+        const contactInput = document.getElementById('walkInContact');
+        const contactValue = contactInput.value.trim();
+        const contactError = document.getElementById('walkInContactError');
+        const contactErrorText = document.getElementById('walkInContactErrorText');
+        if (!window.AmrContact.normalizeContact(contactValue)) {
+            contactErrorText.textContent = contactValue.indexOf('@@') >= 0
+                ? window.AmrContact.emailException
+                : window.AmrContact.phoneException;
+            contactError.classList.remove('d-none');
+            contactInput.classList.add('is-invalid');
+            alert(contactErrorText.textContent);
+            contactInput.focus();
+            return false;
+        }
+        contactError.classList.add('d-none');
+        contactInput.classList.remove('is-invalid');
+
         const device = findWalkInDevice();
         if (!device) {
             walkInModel.classList.add('is-invalid');

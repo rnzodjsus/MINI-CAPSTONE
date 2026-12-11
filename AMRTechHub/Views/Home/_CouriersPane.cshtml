@@ -54,7 +54,10 @@
             </div>
             <div class="col-md-3">
                 <label class="form-label small fw-semibold">Mobile number *</label>
-                <input class="form-control" name="phone" required inputmode="numeric" maxlength="11" pattern="\d{11}" placeholder="09175550301" />
+                <div class="input-group">
+                    <span class="input-group-text fw-semibold" style="background:#EDF5F3;color:#0F5C54;" aria-hidden="true">+63</span>
+                    <input class="form-control" name="phone" required inputmode="tel" maxlength="16" placeholder="917 555 0301" title="PH mobile: 917 555 0301, 0917 555 0301, or +63 917 555 0301" />
+                </div>
             </div>
             <div class="col-md-2">
                 <label class="form-label small fw-semibold">Vehicle</label>

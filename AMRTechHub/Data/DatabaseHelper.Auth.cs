@@ -15,6 +15,62 @@ namespace AMRTechHub.Data
             return !string.IsNullOrWhiteSpace(name) && Regex.IsMatch(name.Trim(), @"^[\p{L}\s]+$");
         }
 
+        // Contact rules shared by every signup, intake, and booking form so phone
+        // and email input is rejected consistently and PH numbers are stored in
+        // the 11-digit local form (09XXXXXXXXX) that Users.Phone expects.
+        public const string PhoneException = "Phone Exception: enter a valid PH mobile number (09XXXXXXXXX, +63 9XXXXXXXXX, or 9XXXXXXXXX).";
+        public const string EmailException = "Email Exception: enter a valid email address (e.g., you@example.com).";
+        public const string ContactException = "Contact Exception: enter a valid email address or PH mobile number (09XXXXXXXXX or +63 9XXXXXXXXX).";
+
+        private static readonly Regex EmailPattern = new(
+            @"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?)+$",
+            RegexOptions.Compiled);
+
+        public static bool IsValidEmail(string? email)
+        {
+            if (string.IsNullOrWhiteSpace(email)) return false;
+            string value = email.Trim();
+            return value.Length <= 150 && EmailPattern.IsMatch(value);
+        }
+
+        // Accepts 09XXXXXXXXX, 9XXXXXXXXX, +63 9XXXXXXXXX, 63 9XXXXXXXXX, and
+        // +63 09XXXXXXXXX (separators allowed) and returns the 11-digit local form.
+        public static bool TryNormalizePhone(string? phone, out string normalized)
+        {
+            normalized = string.Empty;
+            if (string.IsNullOrWhiteSpace(phone)) return false;
+            string raw = phone.Trim();
+            if (raw.Length > 24) return false;
+            string digits = new(raw.Where(char.IsDigit).ToArray());
+            if (digits.StartsWith("0063")) digits = digits[2..];
+            if (digits.StartsWith("63") && digits.Length == 12) digits = digits[2..];
+            else if (digits.StartsWith("630") && digits.Length == 13) digits = digits[2..];
+            if (digits.Length == 10 && digits[0] == '9') digits = "0" + digits;
+            if (digits.Length == 11 && digits.StartsWith("09"))
+            {
+                normalized = digits;
+                return true;
+            }
+            return false;
+        }
+
+        // Ticket contact fields accept either an email address or a PH mobile number.
+        public static bool TryNormalizeContact(string? contact, out string normalized, out bool isEmail)
+        {
+            normalized = string.Empty;
+            isEmail = false;
+            if (string.IsNullOrWhiteSpace(contact)) return false;
+            string value = contact.Trim();
+            if (value.Contains('@'))
+            {
+                if (!IsValidEmail(value)) return false;
+                normalized = value;
+                isEmail = true;
+                return true;
+            }
+            return TryNormalizePhone(value, out normalized);
+        }
+
         // One shared password policy so every action that sets a password
         // (signup, forgot-password, admin reset, team provisioning) reports
         // the same Password Exception instead of silently accepting weak input.
@@ -343,10 +399,15 @@ namespace AMRTechHub.Data
                 return (false, "Name Exception: First, Middle, and Last Name may contain letters and spaces only. Numbers and symbols are not allowed.", null);
             }
 
-            string cleanPhone = (phone ?? string.Empty).Trim();
-            if (string.IsNullOrEmpty(cleanPhone) || !Regex.IsMatch(cleanPhone, @"^\d{11}$"))
+            string cleanEmail = (email ?? string.Empty).Trim();
+            if (!IsValidEmail(cleanEmail))
             {
-                return (false, "Invalid Phone Number: must be exactly 11 numeric digits only (e.g., 09171234567). Letters, spaces, and symbols are not allowed.", null);
+                return (false, EmailException, null);
+            }
+
+            if (!TryNormalizePhone(phone, out string cleanPhone))
+            {
+                return (false, PhoneException, null);
             }
 
             string? passwordError = ValidatePasswordStrength(password);
@@ -358,7 +419,7 @@ namespace AMRTechHub.Data
             string checkQuery = "SELECT COUNT(1) FROM Users WHERE LOWER(Email) = LOWER(@Email)";
             using (NpgsqlCommand checkCmd = new(checkQuery, conn))
             {
-                checkCmd.Parameters.AddWithValue("@Email", email.Trim());
+                checkCmd.Parameters.AddWithValue("@Email", cleanEmail);
                 int exists = Convert.ToInt32(checkCmd.ExecuteScalar());
                 if (exists > 0)
                 {
@@ -382,7 +443,7 @@ namespace AMRTechHub.Data
             cmd.Parameters.AddWithValue("@LastName", cleanLast);
             cmd.Parameters.AddWithValue("@FirstName", cleanFirst);
             cmd.Parameters.AddWithValue("@MiddleName", (object?)cleanMiddle ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("@Email", email.Trim());
+            cmd.Parameters.AddWithValue("@Email", cleanEmail);
             cmd.Parameters.AddWithValue("@Phone", cleanPhone);
             cmd.Parameters.AddWithValue("@Address", string.IsNullOrWhiteSpace(address) ? DBNull.Value : address.Trim());
             cmd.Parameters.AddWithValue("@StaffPosition", role != "Customer" && !string.IsNullOrWhiteSpace(staffPosition) ? staffPosition.Trim() : DBNull.Value);
@@ -390,9 +451,9 @@ namespace AMRTechHub.Data
             cmd.Parameters.AddWithValue("@Role", role);
 
             int newId = Convert.ToInt32(cmd.ExecuteScalar());
-            RecordLoginEvent(conn, newId, email, role, "Registered");
-            InsertAuditLog(conn, newId, formattedFull, role, "Account Registered", "Account", email.Trim(),
-                $"Created new {role} account: {cleanLast}, {cleanFirst} {cleanMiddle ?? ""} ({email.Trim()}, Phone: {cleanPhone}).");
+            RecordLoginEvent(conn, newId, cleanEmail, role, "Registered");
+            InsertAuditLog(conn, newId, formattedFull, role, "Account Registered", "Account", cleanEmail,
+                $"Created new {role} account: {cleanLast}, {cleanFirst} {cleanMiddle ?? ""} ({cleanEmail}, Phone: {cleanPhone}).");
             InsertNotification(conn, null, newId, "Welcome to AMR Tech Hub",
                 $"Your {role} account is ready. Book a repair or open the workspace to get started.",
                 "Account", portalPath);
@@ -404,7 +465,7 @@ namespace AMRTechHub.Data
                 saveCmd.ExecuteNonQuery();
             }
             if (role == "Customer")
-                NotifyRole(conn, null, "Staff", "New customer registered", $"{formattedFull} ({email.Trim()}) created a customer account.", "Account", "/Home/StaffInbox?tab=accounts");
+                NotifyRole(conn, null, "Staff", "New customer registered", $"{formattedFull} ({cleanEmail}) created a customer account.", "Account", "/Home/StaffInbox?tab=accounts");
 
             return (true, "You've created an account!", new UserAccount
             {
@@ -413,7 +474,7 @@ namespace AMRTechHub.Data
                 FirstName = cleanFirst,
                 MiddleName = cleanMiddle,
                 FullName = formattedFull,
-                Email = email.Trim(),
+                Email = cleanEmail,
                 Phone = cleanPhone,
                 Address = address?.Trim(),
                 StaffPosition = role == "Staff" ? staffPosition?.Trim() : null,
