@@ -10,15 +10,18 @@ namespace AMRTechHub.Data
 {
     public partial class DatabaseHelper
     {
-        // Names allow the alphanumeric form plus the marks that appear in real
-        // names (O'Brien, Dela Cruz-Santos, Jr.), but must contain a letter so
-        // a numeric-only string is not accepted as a person's name.
+        // Names are letters and single spaces only, in Title Case: every word
+        // starts with an uppercase letter followed by lowercase letters. Digits,
+        // dots, and marks are rejected so stored names stay readable and uniform.
         public static bool IsValidName(string? name)
         {
             if (string.IsNullOrWhiteSpace(name)) return false;
             string value = name.Trim();
-            return value.Length <= 80 && Regex.IsMatch(value, @"^(?=.*\p{L})[\p{L}\p{N}\s'.\-]+$");
+            return value.Length <= 80 && Regex.IsMatch(value, @"^(?:\p{Lu}\p{Ll}+)(?:\s\p{Lu}\p{Ll}+)*$");
         }
+
+        public const string NameRule = "use letters only — each word starts with a capital letter and the rest is lowercase (e.g., Juan Dela Cruz). Numbers, dots, and marks are not allowed.";
+        public const string NameException = "Name Exception: " + NameRule;
 
         // Contact rules shared by every signup, intake, and booking form so phone
         // and email input is rejected consistently and PH numbers are stored in
@@ -428,7 +431,7 @@ namespace AMRTechHub.Data
             }
             if (!IsValidName(lastName) || !IsValidName(firstName) || (!string.IsNullOrWhiteSpace(middleName) && !IsValidName(middleName)))
             {
-                return (false, "Name Exception: names may contain letters, numbers, spaces, and common marks ( . ' - ) — at least one letter is required.", null);
+                return (false, NameException, null);
             }
 
             string cleanEmail = (email ?? string.Empty).Trim();

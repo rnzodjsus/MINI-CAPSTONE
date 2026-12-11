@@ -131,9 +131,9 @@
                             <input type="text" name="customerName" id="customerNameInput" class="form-control"
                                    value="@(Model.CurrentUserRole == "Customer" ? Model.CurrentUserName : "")"
                                    placeholder="Alex Rivera" oninput="validateBookingNameInput(this)"
-                                   title="Letters, numbers, spaces, and . ' - marks (at least one letter)" required />
+                                   title="Letters only — capitalize each word (e.g., Alex Rivera). No numbers, dots, or marks." required />
                             <div id="bookingNameError" class="text-danger fw-semibold small mt-1 d-none">
-                                <i class="bi bi-exclamation-circle-fill me-1"></i>Name Exception: letters, numbers, spaces, and . ' - marks are allowed.
+                                <i class="bi bi-exclamation-circle-fill me-1"></i>Name Exception: use letters only — each word starts with a capital letter and the rest is lowercase (e.g., Juan Dela Cruz).
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -817,7 +817,7 @@
     }
 
     function validateBookingNameInput(input) {
-        const valid = /^(?=.*\p{L})[\p{L}\p{N}\s.'\-]+$/u.test(input.value.trim());
+        const valid = /^(?:\p{Lu}\p{Ll}+)(?:\s\p{Lu}\p{Ll}+)*$/u.test(input.value.trim());
         input.classList.toggle('is-invalid', !valid);
         document.getElementById('bookingNameError').classList.toggle('d-none', valid);
         return valid;
@@ -907,7 +907,7 @@
     function validateBookingForm() {
         const nameInput = document.getElementById('customerNameInput');
         if (!validateBookingNameInput(nameInput)) {
-            alert('Name Exception: names may contain letters, numbers, spaces, and common marks ( . \' - ), with at least one letter.');
+            alert('Name Exception: use letters only — each word starts with a capital letter and the rest is lowercase (e.g., Juan Dela Cruz). Numbers, dots, and marks are not allowed.');
             nameInput.focus();
             return false;
         }

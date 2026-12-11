@@ -26,7 +26,7 @@ namespace AMRTechHub.Data
         public string CreateRepairTicket(int? userId, string customerName, string customerContact, string deviceType, string deviceModel, string serviceCategory, string issueDescription, string? preferredDate, string? preferredTime, string? paymentPreference = null, string intakeChannel = "Booking")
         {
             if (!IsValidName(customerName))
-                throw new ArgumentException("Name Exception: names may contain letters, numbers, spaces, and common marks ( . ' - ) — at least one letter is required.");
+                throw new ArgumentException(NameException);
 
             // Strict validation: only existing brand & model in DeviceCatalog are allowed
             var catalogDevice = FindCatalogDevice(deviceType, deviceModel);

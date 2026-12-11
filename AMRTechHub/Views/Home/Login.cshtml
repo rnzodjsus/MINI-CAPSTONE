@@ -197,7 +197,7 @@
                 </label>
 
                 <div id="regNameError" class="auth-error d-none">
-                    Names may contain letters, numbers, spaces, and common marks ( . ' - ), with at least one letter.
+                    Use letters only — each word starts with a capital letter and the rest is lowercase (e.g., Juan Dela Cruz). Numbers, dots, and marks are not allowed.
                 </div>
 
                 <button type="submit" class="auth-submit">
@@ -330,13 +330,17 @@
         input.type = input.type === 'password' ? 'text' : 'password';
     }
 
+    function isTitleCaseName(value) {
+        return value.length === 0 || /^(?:\p{Lu}\p{Ll}+)(?:\s\p{Lu}\p{Ll}+)*$/u.test(value);
+    }
+
     function validateNameInput(input) {
         const value = input.value.trim();
-        const valid = value.length === 0 || /^[\p{L}\s]+$/u.test(value);
+        const valid = isTitleCaseName(value);
         input.classList.toggle('is-invalid', !valid);
         const namesValid = ['regLastName', 'regFirstName', 'regMiddleName'].every(function (id) {
             const v = document.getElementById(id).value.trim();
-            return v.length === 0 || /^[\p{L}\s]+$/u.test(v);
+            return isTitleCaseName(v);
         });
         document.getElementById('regNameError').classList.toggle('d-none', namesValid);
         return valid;
@@ -388,9 +392,9 @@
             alert('Please enter both First name and Last name.');
             return false;
         }
-        if (!/^(?=.*\p{L})[\p{L}\p{N}\s.'\-]+$/u.test(last) || !/^(?=.*\p{L})[\p{L}\p{N}\s.'\-]+$/u.test(first) || (middle && !/^(?=.*\p{L})[\p{L}\p{N}\s.'\-]+$/u.test(middle))) {
+        if (!isTitleCaseName(last) || !isTitleCaseName(first) || (middle && !isTitleCaseName(middle))) {
             document.getElementById('regNameError').classList.remove('d-none');
-            alert('Name Exception: names may contain letters, numbers, spaces, and common marks ( . \' - ), with at least one letter.');
+            alert('Name Exception: use letters only — each word starts with a capital letter and the rest is lowercase (e.g., Juan Dela Cruz). Numbers, dots, and marks are not allowed.');
             return false;
         }
 

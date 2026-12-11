@@ -425,15 +425,31 @@
 
     previewRemove.addEventListener('click', clearAttachment);
 
-    if (window.amrLiveConnection) {
-        window.amrLiveConnection.on('chatMessage', function (payload) {
-            if (!opened) { loadList(); return; }
-            if (selected && payload && payload.senderUserId === selected.userId && !threadEl.classList.contains('d-none')) {
+    // Live push: bind whenever the layout's SignalR connection becomes available
+    // so new messages refresh the list, badge, and open thread without a reload.
+    var liveBound = false;
+    function bindLiveUpdates() {
+        if (liveBound) return;
+        var connection = window.amrLiveConnection;
+        if (!connection || typeof connection.on !== 'function') return;
+        liveBound = true;
+        connection.on('chatMessage', function (payload) {
+            loadList();
+            if (opened && selected && payload && payload.senderUserId === selected.userId &&
+                !threadEl.classList.contains('d-none')) {
                 loadThread();
-            } else {
-                loadList();
             }
         });
+    }
+
+    bindLiveUpdates();
+    if (!liveBound) {
+        var liveWaits = 0;
+        var liveTimer = setInterval(function () {
+            liveWaits += 1;
+            bindLiveUpdates();
+            if (liveBound || liveWaits >= 20) clearInterval(liveTimer);
+        }, 1000);
     }
 
     autoSize();

@@ -30,9 +30,9 @@
         <div class="col-md-4 border-end">
             <div class="p-3 border-bottom bg-light">
                 <div class="fw-bold small">@(isSupport ? "Customers" : "Support team")</div>
-                <div class="text-muted" style="font-size:0.72rem;">@Model.Participants.Count available contact(s)</div>
+                <div class="text-muted" style="font-size:0.72rem;"><span id="chatParticipantCount">@Model.Participants.Count available contact(s)</span></div>
             </div>
-            <div class="participant-list" style="max-height:510px;overflow-y:auto;">
+            <div id="chatParticipantList" class="participant-list" style="max-height:510px;overflow-y:auto;">
                 @if (!Model.Participants.Any())
                 {
                     <p class="text-muted small p-3 mb-0">No contacts are available yet.</p>
@@ -150,6 +150,9 @@
 
     const chatForm = document.getElementById('chatForm');
     const chatInput = document.getElementById('chatMessageInput');
+    const participantListEl = document.getElementById('chatParticipantList');
+    const participantCountEl = document.getElementById('chatParticipantCount');
+    let participantSignature = '';
     const chatSendButton = document.getElementById('chatSendButton');
     const antiForgeryToken = document.querySelector('#chatForm input[name="__RequestVerificationToken"]')?.value ?? '';
     const renderedMessageIds = new Set();
@@ -356,6 +359,7 @@
             chatInput.value = '';
             clearAttachment();
             scrollChat();
+            refreshParticipants(true);
         } catch {
             alert('Message not sent. Please try again.');
         } finally {
@@ -399,6 +403,66 @@
 
     scrollChat();
 
+    function renderParticipants(list) {
+        if (!participantListEl) return;
+        const scrollTop = participantListEl.scrollTop;
+        participantListEl.replaceChildren();
+
+        if (!list.length) {
+            const empty = document.createElement('p');
+            empty.className = 'text-muted small p-3 mb-0';
+            empty.textContent = 'No contacts are available yet.';
+            participantListEl.appendChild(empty);
+        } else {
+            list.forEach(function (p) {
+                const link = document.createElement('a');
+                link.href = '/Home/Chat?userId=' + encodeURIComponent(p.userId);
+                link.className = 'd-block text-decoration-none text-dark p-3 border-bottom' +
+                    (p.userId === selectedUserId ? ' bg-success-subtle' : ' bg-light-hover');
+
+                const top = document.createElement('div');
+                top.className = 'd-flex justify-content-between align-items-center gap-2';
+                const name = document.createElement('span');
+                name.className = 'fw-bold small';
+                name.textContent = p.fullName;
+                top.appendChild(name);
+                if (p.unreadCount > 0) {
+                    const badge = document.createElement('span');
+                    badge.className = 'badge bg-danger rounded-pill';
+                    badge.textContent = p.unreadCount > 99 ? '99+' : String(p.unreadCount);
+                    top.appendChild(badge);
+                }
+
+                const snippet = document.createElement('div');
+                snippet.className = 'text-muted text-truncate mt-1';
+                snippet.style.fontSize = '0.75rem';
+                snippet.textContent = p.lastMessage || 'No messages yet';
+
+                link.appendChild(top);
+                link.appendChild(snippet);
+                participantListEl.appendChild(link);
+            });
+        }
+
+        participantListEl.scrollTop = scrollTop;
+        if (participantCountEl) participantCountEl.textContent = list.length + ' available contact(s)';
+    }
+
+    async function refreshParticipants(force) {
+        try {
+            const response = await fetch('/Home/ChatList', { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            if (!response.ok) return;
+            const list = await response.json();
+            if (!Array.isArray(list)) return;
+            const signature = JSON.stringify(list);
+            if (!force && signature === participantSignature) return;
+            participantSignature = signature;
+            renderParticipants(list);
+        } catch {
+            return;
+        }
+    }
+
     // Make order links tappable in already-rendered server-side bubbles.
     document.querySelectorAll('#chatMessages .chat-text').forEach(function (el) {
         const raw = el.textContent;
@@ -417,10 +481,13 @@
     }
     if (liveConnection) {
         liveConnection.on('chatMessage', function (payload) {
+            refreshParticipants(true);
             if (payload && payload.senderUserId === selectedUserId) checkForMessages();
         });
     }
 
-    setInterval(checkForMessages, 15000);
+    refreshParticipants();
+    setInterval(function () { refreshParticipants(); }, 10000);
+    setInterval(checkForMessages, 5000);
 </script>
 }

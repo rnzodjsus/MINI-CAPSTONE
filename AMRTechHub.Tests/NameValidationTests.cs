@@ -9,25 +9,31 @@ public class NameValidationTests
     [InlineData("Renzo")]
     [InlineData("Jose Maria De Jesus")]
     [InlineData("José")]
+    [InlineData("Ana Reyes")]
     [InlineData("  Ana  ")]
-    [InlineData("Maria123")]
-    [InlineData("Renzo2")]
-    [InlineData("Maria-Cruz")]
-    [InlineData("O'Brien")]
-    [InlineData("J.R. Santos")]
-    public void IsValidName_AcceptsAlphanumericAndCommonMarks(string name)
+    [InlineData("Juan Dela Cruz")]
+    public void IsValidName_AcceptsTitleCaseLettersOnly(string name)
     {
         Assert.True(DatabaseHelper.IsValidName(name));
     }
 
     [Theory]
+    [InlineData("maria cruz")]
+    [InlineData("Maria cruz")]
+    [InlineData("MARIA CRUZ")]
+    [InlineData("Maria  Cruz")]
+    [InlineData("Maria C")]
+    [InlineData("Maria123")]
     [InlineData("Maria!")]
+    [InlineData("Maria-Cruz")]
+    [InlineData("O'Brien")]
+    [InlineData("J.R. Santos")]
     [InlineData("12345")]
     [InlineData("---")]
     [InlineData("")]
     [InlineData("   ")]
     [InlineData(null)]
-    public void IsValidName_RejectsSymbolsDigitsOnlyAndEmpty(string? name)
+    public void IsValidName_RejectsWrongCaseDigitsAndMarks(string? name)
     {
         Assert.False(DatabaseHelper.IsValidName(name));
     }
