@@ -265,9 +265,10 @@
                     </div>
 
                     <div class="col-lg-7">
-                        <form asp-action="UpdateTicket" method="post" data-bench-form data-current-status="@t.Status">
+                        <form asp-action="UpdateTicket" method="post" data-bench-form data-current-status="@t.Status" data-ticket-code="@t.TicketCode">
                             <input type="hidden" name="ticketId" value="@t.TicketId" />
                             <input type="hidden" name="status" value="@t.Status" />
+                            <input type="hidden" name="cancelReason" value="" />
                             <div class="mb-2">
                                 <label class="form-label small fw-semibold mb-1">Bench Status <span class="text-muted fw-normal">— pick a stage, then Save</span></label>
                                 <div class="d-flex flex-wrap gap-1" role="group" aria-label="Bench status">
@@ -1052,6 +1053,35 @@
     </div>
 
 </div>
+
+<!-- Bench cancellation reason -->
+<div class="modal fade" id="benchCancelModal" tabindex="-1" aria-labelledby="benchCancelTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header align-items-start">
+                <div>
+                    <h5 class="modal-title fw-bold" id="benchCancelTitle"><i class="bi bi-x-octagon-fill me-2 text-danger"></i>Cancel this repair?</h5>
+                    <div class="small text-muted mt-1" id="benchCancelContext">This will mark the ticket as Cancelled.</div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label small fw-semibold" for="benchCancelReason">Reason for cancellation</label>
+                <textarea id="benchCancelReason" class="form-control" rows="3" maxlength="200"
+                          placeholder="e.g., Customer declined the repair quote."></textarea>
+                <div class="invalid-feedback d-none" id="benchCancelReasonError">Please enter a short reason before cancelling.</div>
+                <div class="form-text">The reason appears on the cancelled ticket only.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Keep ticket</button>
+                <button type="button" class="btn btn-danger rounded-pill px-3 fw-semibold" onclick="confirmBenchCancel()">
+                    <i class="bi bi-x-octagon me-1"></i> Apply cancellation
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
 <script>
     function filterWorkspaceCards(input, gridId) {
@@ -1343,15 +1373,35 @@
     refreshWalkInServiceOptions();
 
     // Bench stages are a local selection; nothing posts until Save.
-    document.addEventListener('click', function (e) {
-        const btn = e.target.closest('.bench-status-btn');
-        if (!btn) return;
-        const form = btn.closest('form[data-bench-form]');
-        if (!form) return;
+    const benchCancelModalEl = document.getElementById('benchCancelModal');
+    const benchCancelInput = document.getElementById('benchCancelReason');
+    const benchCancelError = document.getElementById('benchCancelReasonError');
+    const benchCancelContext = document.getElementById('benchCancelContext');
+    let pendingBenchForm = null;
+    let pendingBenchBtn = null;
+
+    function openBenchCancelModal(form, btn) {
+        if (!benchCancelModalEl) return;
+        pendingBenchForm = form;
+        pendingBenchBtn = btn;
+        if (benchCancelInput) {
+            benchCancelInput.value = '';
+            benchCancelInput.classList.remove('is-invalid');
+        }
+        if (benchCancelError) benchCancelError.classList.add('d-none');
+        if (benchCancelContext) {
+            const code = form.dataset.ticketCode || 'this ticket';
+            benchCancelContext.innerHTML = 'This will mark ticket <strong>' + code + '</strong> as Cancelled. Add a reason so the team and customer know why.';
+        }
+        bootstrap.Modal.getOrCreateInstance(benchCancelModalEl).show();
+    }
+
+    function applyBenchSelection(form, btn) {
         const hidden = form.querySelector('input[name="status"]');
         if (!hidden) return;
-
         hidden.value = btn.dataset.benchStatus;
+        const reasonField = form.querySelector('input[name="cancelReason"]');
+        if (reasonField && btn.dataset.benchStatus !== 'Cancelled') reasonField.value = '';
         form.querySelectorAll('.bench-status-btn').forEach(function (b) {
             const tone = b.dataset.tone;
             const isOn = b === btn;
@@ -1363,10 +1413,61 @@
 
         const hint = form.querySelector('.bench-save-hint');
         if (hint) {
+            const cancelling = hidden.value === 'Cancelled' && reasonField && reasonField.value.trim().length > 0;
             hint.textContent = hidden.value === form.dataset.currentStatus
                 ? 'Pick a stage above, then press Save to apply it.'
-                : 'Stage selected — press Save to apply.';
+                : cancelling
+                    ? 'Cancellation reason captured — press Save to apply.'
+                    : 'Stage selected — press Save to apply.';
         }
+    }
+
+    function confirmBenchCancel() {
+        if (!pendingBenchForm || !pendingBenchBtn) return;
+        const value = benchCancelInput ? benchCancelInput.value.trim() : '';
+        if (!value) {
+            if (benchCancelError) benchCancelError.classList.remove('d-none');
+            if (benchCancelInput) {
+                benchCancelInput.classList.add('is-invalid');
+                benchCancelInput.focus();
+            }
+            return;
+        }
+        const reasonField = pendingBenchForm.querySelector('input[name="cancelReason"]');
+        if (reasonField) reasonField.value = value;
+        applyBenchSelection(pendingBenchForm, pendingBenchBtn);
+        bootstrap.Modal.getOrCreateInstance(benchCancelModalEl).hide();
+    }
+
+    if (benchCancelInput) {
+        benchCancelInput.addEventListener('input', function () {
+            this.classList.remove('is-invalid');
+            if (benchCancelError) benchCancelError.classList.add('d-none');
+        });
+    }
+
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('.bench-status-btn');
+        if (!btn) return;
+        const form = btn.closest('form[data-bench-form]');
+        if (!form) return;
+        if (btn.dataset.benchStatus === 'Cancelled') {
+            openBenchCancelModal(form, btn);
+            return;
+        }
+        applyBenchSelection(form, btn);
+    });
+
+    // A Cancelled save must carry a reason; ask for it instead of posting.
+    document.addEventListener('submit', function (e) {
+        const form = e.target.closest('form[data-bench-form]');
+        if (!form) return;
+        const statusField = form.querySelector('input[name="status"]');
+        if (!statusField || statusField.value !== 'Cancelled') return;
+        const reasonField = form.querySelector('input[name="cancelReason"]');
+        if (reasonField && reasonField.value.trim().length > 0) return;
+        e.preventDefault();
+        openBenchCancelModal(form, form.querySelector('[data-bench-status="Cancelled"]'));
     });
 
     document.addEventListener('DOMContentLoaded', () => {

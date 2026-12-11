@@ -1549,13 +1549,21 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
 
         [HttpPost]
         [RequireRole("Staff", "Admin")]
-        public async Task<IActionResult> UpdateTicket(int ticketId, string status, string technicianNotes, string? quoteDescription, decimal quoteAmount)
+        public async Task<IActionResult> UpdateTicket(int ticketId, string status, string technicianNotes, string? quoteDescription, decimal quoteAmount, string? cancelReason)
         {
             if (!IsStaffOrAdmin(HttpContext.Session.GetString("UserRole")))
                 return RedirectToAction("Login");
 
             try
             {
+                string cleanCancelReason = (cancelReason ?? string.Empty).Trim();
+                if (cleanCancelReason.Length > 200) cleanCancelReason = cleanCancelReason[..200];
+                if (string.Equals(status, "Cancelled", StringComparison.OrdinalIgnoreCase) && cleanCancelReason.Length == 0)
+                {
+                    TempData["Error"] = "Cancellation Exception: add a short reason before marking a ticket as Cancelled.";
+                    return RedirectToAction("StaffInbox");
+                }
+
                 if (!string.IsNullOrWhiteSpace(quoteDescription) && quoteAmount <= 0)
                 {
                     TempData["Error"] = "Add-on cost must be greater than ₱0.00 when entering a mid-repair quote.";
@@ -1565,14 +1573,19 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 int? staffId = HttpContext.Session.GetInt32("UserId");
                 string staffName = HttpContext.Session.GetString("UserName") ?? "Staff";
                 var priorTicket = _db.GetTicketById(ticketId);
-                bool sentQuote = _db.UpdateTicketByStaff(ticketId, status, technicianNotes, quoteDescription, quoteAmount, staffId, staffName);
+                bool sentQuote = _db.UpdateTicketByStaff(ticketId, status, technicianNotes, quoteDescription, quoteAmount, staffId, staffName, cleanCancelReason);
+                bool cancelledByBench = string.Equals(status, "Cancelled", StringComparison.OrdinalIgnoreCase);
+                if (cancelledByBench)
+                    _db.CancelDeliveryForTicket(ticketId, staffId, staffName, "Staff");
                 var updatedTicket = _db.GetTicketById(ticketId);
                 if (updatedTicket != null)
                 {
                     string subject = sentQuote ? $"Add-on quote for {updatedTicket.TicketCode}" : $"Repair update: {updatedTicket.TicketCode}";
                     string body = sentQuote
                         ? $"{updatedTicket.TicketCode} has a new add-on quote: {quoteDescription?.Trim()} (+₱{quoteAmount:N2}). Approve or decline it in Live Tracker."
-                        : $"{updatedTicket.TicketCode} was updated to '{status}'. {technicianNotes}".Trim();
+                        : cancelledByBench
+                            ? $"{updatedTicket.TicketCode} was cancelled. Reason: {cleanCancelReason}"
+                            : $"{updatedTicket.TicketCode} was updated to '{status}'. {technicianNotes}".Trim();
                     _messenger.SendToContact(updatedTicket.CustomerContact, subject, body);
                     if (updatedTicket.UserId.HasValue)
                         await _live.NotifyUserAsync(updatedTicket.UserId.Value, subject);
@@ -1604,7 +1617,9 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                         : string.Empty;
                     TempData["Success"] = sentQuote
                         ? $"Ticket updated to '{status}' and mid-repair quote request sent to customer!"
-                        : $"Ticket updated to '{status}'.{returnNote}";
+                        : cancelledByBench
+                            ? $"Ticket cancelled. Reason: {cleanCancelReason}"
+                            : $"Ticket updated to '{status}'.{returnNote}";
                 }
                 else
                 {

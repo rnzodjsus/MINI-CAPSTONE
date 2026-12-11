@@ -504,7 +504,7 @@ namespace AMRTechHub.Data
             transaction.Commit();
         }
 
-        public bool UpdateTicketByStaff(int ticketId, string status, string technicianNotes, string? quoteDescription, decimal quoteAmount, int? staffId = null, string staffName = "Staff")
+        public bool UpdateTicketByStaff(int ticketId, string status, string technicianNotes, string? quoteDescription, decimal quoteAmount, int? staffId = null, string staffName = "Staff", string? cancelReason = null)
         {
             using NpgsqlConnection conn = new(_connectionString);
             conn.Open();
@@ -533,6 +533,18 @@ namespace AMRTechHub.Data
             bool hasValidQuoteInput = !string.IsNullOrWhiteSpace(cleanDesc) && quoteAmount > 0;
             bool isNewOrChangedQuote = hasValidQuoteInput &&
                 (existingQuoteStatus == "None" || !string.Equals(existingDesc, cleanDesc, StringComparison.Ordinal) || existingAmt != quoteAmount);
+
+            bool isCancel = string.Equals(status, "Cancelled", StringComparison.OrdinalIgnoreCase);
+            string cleanNotes = string.IsNullOrWhiteSpace(technicianNotes) ? string.Empty : technicianNotes.Trim();
+            string cleanReason = (cancelReason ?? string.Empty).Trim();
+            if (cleanReason.Length > 200) cleanReason = cleanReason[..200];
+            if (isCancel)
+            {
+                string marker = cleanReason.Length > 0 ? $" [Cancel reason: {cleanReason}]" : " [Cancelled]";
+                int room = Math.Max(0, 500 - marker.Length);
+                string baseNotes = cleanNotes.Length > room ? cleanNotes[..room].TrimEnd() : cleanNotes;
+                cleanNotes = (baseNotes + marker).Trim();
+            }
 
             string query;
             using NpgsqlCommand cmd = new();
@@ -563,19 +575,29 @@ namespace AMRTechHub.Data
             cmd.CommandText = query;
             cmd.Parameters.AddWithValue("@TicketId", ticketId);
             cmd.Parameters.AddWithValue("@Status", status);
-            cmd.Parameters.AddWithValue("@TechnicianNotes", string.IsNullOrWhiteSpace(technicianNotes) ? DBNull.Value : technicianNotes.Trim());
+            cmd.Parameters.AddWithValue("@TechnicianNotes", string.IsNullOrEmpty(cleanNotes) ? DBNull.Value : cleanNotes);
             cmd.ExecuteNonQuery();
 
-            string detailMsg = isNewOrChangedQuote
-                ? $"Updated {ticketCode} status to '{status}' and sent add-on quote '{cleanDesc}' (+₱{quoteAmount:N2})."
-                : $"Updated {ticketCode} bench status to '{status}'.";
+            string detailMsg;
+            if (isNewOrChangedQuote)
+                detailMsg = $"Updated {ticketCode} status to '{status}' and sent add-on quote '{cleanDesc}' (+₱{quoteAmount:N2}).";
+            else if (isCancel)
+                detailMsg = cleanReason.Length > 0
+                    ? $"Cancelled {ticketCode} from the bench. Reason: {cleanReason}"
+                    : $"Cancelled {ticketCode} from the bench.";
+            else
+                detailMsg = $"Updated {ticketCode} bench status to '{status}'.";
             InsertAuditLog(conn, staffId, staffName, "Staff", "Ticket Updated", "RepairTicket", ticketCode, detailMsg);
             if (customerId.HasValue)
             {
-                string title = isNewOrChangedQuote ? "New add-on quote needs your approval" : $"Repair status: {status}";
+                string title = isNewOrChangedQuote ? "New add-on quote needs your approval"
+                    : isCancel ? "Repair cancelled"
+                    : $"Repair status: {status}";
                 string message = isNewOrChangedQuote
                     ? $"{ticketCode} has a new add-on quote: {cleanDesc} (+₱{quoteAmount:N2}). Open Live Tracker to approve or decline it."
-                    : $"{ticketCode} was updated to '{status}' by {staffName}. Open Live Tracker for the latest technician notes.";
+                    : isCancel
+                        ? $"{ticketCode} was cancelled by {staffName}." + (cleanReason.Length > 0 ? $" Reason: {cleanReason}" : string.Empty)
+                        : $"{ticketCode} was updated to '{status}' by {staffName}. Open Live Tracker for the latest technician notes.";
                 InsertNotification(conn, null, customerId.Value, title, message, "Repair Update", $"/Home/LiveTracker?ticketCode={ticketCode}");
             }
 
