@@ -13,6 +13,8 @@ namespace AMRTechHub.Data
     {
         public const decimal LokomovePickupFee = 99.00m;
         public const decimal LokomoveReturnFee = 99.00m;
+        public const string ShopMapQuery = "Pandi, Bulacan, Philippines";
+        public const string ShopMapLabel = "AMR Tech Hub";
         public static readonly string[] ReturnPaymentMethods = { "COD", "E-Wallet", "Debit Card" };
 
         private const string DeliverySelect = @"SELECT d.DeliveryId, d.TicketId, d.TicketCode, d.CourierUserId,

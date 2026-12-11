@@ -1,4 +1,5 @@
 @model AMRTechHub.Models.CourierDashboardViewModel
+@using AMRTechHub.Data
 @{
     ViewData["Title"] = "Lokomove Rider";
     var p = Model.Profile;
@@ -262,6 +263,23 @@
                                     }
                                 </div>
 
+                                @if (job.Status == "Accepted" || job.Status == "Picked Up")
+                                {
+                                    var mapFrom = job.IsReturn ? DatabaseHelper.ShopMapQuery : job.PickupAddress;
+                                    var mapTo = job.IsReturn ? job.PickupAddress : DatabaseHelper.ShopMapQuery;
+                                    <div class="loko-map mt-3"
+                                         data-route-map
+                                         data-from="@mapFrom"
+                                         data-to="@mapTo"
+                                         data-from-label="@(job.IsReturn ? DatabaseHelper.ShopMapLabel : job.CustomerName)"
+                                         data-to-label="@(job.IsReturn ? job.CustomerName : DatabaseHelper.ShopMapLabel)"
+                                         data-from-icon="@(job.IsReturn ? "bi-shop" : "bi-house-door-fill")"
+                                         data-to-icon="@(job.IsReturn ? "bi-house-door-fill" : "bi-shop")">
+                                        <div class="loko-map-canvas" role="img" aria-label="Route map for @job.TicketCode"></div>
+                                        <div class="loko-map-bar"><i class="bi bi-signpost-2"></i><span data-map-summary>Loading route…</span></div>
+                                    </div>
+                                }
+
                                 <div class="d-flex flex-wrap gap-2 mt-3">
                                     @if (job.Status == "Assigned")
                                     {
@@ -365,3 +383,13 @@
         </div>
     </div>
 </div>
+
+@section Styles {
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous" />
+}
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+    <script src="~/js/route-map.js" asp-append-version="true"></script>
+}

@@ -251,6 +251,21 @@
                 </div>
             </div>
 
+            @if (!lokoCancelled && (dlv.Status == "Accepted" || dlv.Status == "Picked Up"))
+            {
+                <div class="loko-map mt-3"
+                     data-route-map
+                     data-from="@dlv.PickupAddress"
+                     data-to="@DatabaseHelper.ShopMapQuery"
+                     data-from-label="@($"Pickup — {dlv.CustomerName}")"
+                     data-to-label="@DatabaseHelper.ShopMapLabel"
+                     data-from-icon="bi-house-door-fill"
+                     data-to-icon="bi-shop">
+                    <div class="loko-map-canvas" role="img" aria-label="Route map from the pickup address to AMR Tech Hub"></div>
+                    <div class="loko-map-bar"><i class="bi bi-signpost-2"></i><span data-map-summary>Loading route…</span></div>
+                </div>
+            }
+
             @if (!lokoCancelled && dlv.CourierUserId.HasValue)
             {
                 <div class="d-flex flex-wrap gap-2 mt-3">
@@ -347,6 +362,21 @@
                         }
                     </div>
                 </div>
+
+                @if (rdv.Status == "Accepted" || rdv.Status == "Picked Up")
+                {
+                    <div class="loko-map mt-3"
+                         data-route-map
+                         data-from="@DatabaseHelper.ShopMapQuery"
+                         data-to="@rdv.PickupAddress"
+                         data-from-label="@DatabaseHelper.ShopMapLabel"
+                         data-to-label="@($"Deliver to {rdv.CustomerName}")"
+                         data-from-icon="bi-shop"
+                         data-to-icon="bi-house-door-fill">
+                        <div class="loko-map-canvas" role="img" aria-label="Route map from AMR Tech Hub to your address"></div>
+                        <div class="loko-map-bar"><i class="bi bi-signpost-2"></i><span data-map-summary>Loading route…</span></div>
+                    </div>
+                }
 
                 <div class="mt-3 p-3 rounded-4 border" style="border-color:#E3F0EA !important;background:#F8FDFB;">
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -772,3 +802,13 @@ else if (Model.Ticket.Status == "Completed" && !Model.Ticket.IsWalkIn && (Model.
         }
     }
 </script>
+
+@section Styles {
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous" />
+}
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+    <script src="~/js/route-map.js" asp-append-version="true"></script>
+}
