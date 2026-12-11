@@ -140,7 +140,13 @@
                             <label class="form-label fw-semibold small">Email or Phone *</label>
                             <input type="text" name="customerContact" id="customerContactInput" class="form-control"
                                    value="@(!string.IsNullOrEmpty(Model.CurrentUserEmail) ? Model.CurrentUserEmail : Model.CurrentUserPhone)"
-                                   placeholder="alex.rivera@example.com or 09171234567" required />
+                                   placeholder="alex.rivera@example.com or 09171234567"
+                                   oninput="validateBookingContactLive(this)" onblur="validateBookingContactLive(this)"
+                                   aria-describedby="bookingContactError" required />
+                            <div class="form-text text-micro">Enter a valid email, or a PH mobile: 0917 123 4567, 917 123 4567, or +63 917 123 4567.</div>
+                            <div id="bookingContactError" class="text-danger fw-semibold small mt-1 d-none">
+                                <i class="bi bi-exclamation-circle-fill me-1"></i><span id="bookingContactErrorText"></span>
+                            </div>
                         </div>
 
                         <div class="col-md-4">
@@ -817,6 +823,31 @@
         return valid;
     }
 
+    function validateBookingContactLive(input) {
+        const value = input.value.trim();
+        const errorBox = document.getElementById('bookingContactError');
+        const errorText = document.getElementById('bookingContactErrorText');
+        if (!value) {
+            input.classList.remove('is-invalid');
+            errorBox.classList.add('d-none');
+            return false;
+        }
+        const looksLikeEmail = value.indexOf('@@') >= 0;
+        const valid = looksLikeEmail
+            ? window.AmrContact.isEmail(value)
+            : !!window.AmrContact.normalizePhone(value);
+        input.classList.toggle('is-invalid', !valid);
+        if (valid) {
+            errorBox.classList.add('d-none');
+        } else {
+            errorText.textContent = looksLikeEmail
+                ? window.AmrContact.emailException
+                : window.AmrContact.phoneException;
+            errorBox.classList.remove('d-none');
+        }
+        return valid;
+    }
+
     function toggleFulfillment() {
         const chosen = document.querySelector('input[name="fulfillment"]:checked');
         const pickup = chosen && chosen.value === 'LokomovePickup';
@@ -881,9 +912,9 @@
             return false;
         }
         const contactInput = document.getElementById('customerContactInput');
-        if (!window.AmrContact.normalizeContact(contactInput.value)) {
-            alert(window.AmrContact.contactException);
+        if (!validateBookingContactLive(contactInput)) {
             contactInput.focus();
+            contactInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
             return false;
         }
         const validDevice = checkCatalogValidationLive();
