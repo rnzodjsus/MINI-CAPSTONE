@@ -131,9 +131,9 @@
                             <input type="text" name="customerName" id="customerNameInput" class="form-control"
                                    value="@(Model.CurrentUserRole == "Customer" ? Model.CurrentUserName : "")"
                                    placeholder="Alex Rivera" oninput="validateBookingNameInput(this)"
-                                   title="Letters and spaces only" required />
+                                   title="Letters, numbers, spaces, and . ' - marks (at least one letter)" required />
                             <div id="bookingNameError" class="text-danger fw-semibold small mt-1 d-none">
-                                <i class="bi bi-exclamation-circle-fill me-1"></i>Name Exception: letters and spaces only.
+                                <i class="bi bi-exclamation-circle-fill me-1"></i>Name Exception: letters, numbers, spaces, and . ' - marks are allowed.
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -320,8 +320,8 @@
                                     <label class="pay-option h-100 d-flex gap-2 w-100 mb-0">
                                         <input class="form-check-input mt-1" type="radio" name="paymentPreference" value="Advance – GCash" />
                                         <span>
-                                            <span class="fw-bold small d-block text-dark"><i class="bi bi-phone me-1" style="color:#0F5C54;"></i>GCash</span>
-                                            <span class="text-muted text-micro">Send an advance from your tracker.</span>
+                                            <span class="fw-bold small d-block text-dark"><i class="bi bi-phone me-1" style="color:#007DFE;"></i>GCash</span>
+                                            <span class="text-muted text-micro">Scan our QR or send an advance from your tracker.</span>
                                         </span>
                                         <i class="bi bi-check-circle-fill pay-check ms-auto"></i>
                                     </label>
@@ -817,7 +817,7 @@
     }
 
     function validateBookingNameInput(input) {
-        const valid = /^[\p{L}\s]+$/u.test(input.value.trim());
+        const valid = /^(?=.*\p{L})[\p{L}\p{N}\s.'\-]+$/u.test(input.value.trim());
         input.classList.toggle('is-invalid', !valid);
         document.getElementById('bookingNameError').classList.toggle('d-none', valid);
         return valid;
@@ -841,7 +841,7 @@
             errorBox.classList.add('d-none');
         } else {
             errorText.textContent = looksLikeEmail
-                ? window.AmrContact.emailException
+                ? window.AmrContact.emailExceptionFor(value)
                 : window.AmrContact.phoneException;
             errorBox.classList.remove('d-none');
         }
@@ -907,7 +907,7 @@
     function validateBookingForm() {
         const nameInput = document.getElementById('customerNameInput');
         if (!validateBookingNameInput(nameInput)) {
-            alert('Name Exception: Full Name may contain letters and spaces only. Numbers and symbols are not allowed.');
+            alert('Name Exception: names may contain letters, numbers, spaces, and common marks ( . \' - ), with at least one letter.');
             nameInput.focus();
             return false;
         }

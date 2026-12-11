@@ -438,13 +438,66 @@
                         }
                         else
                         {
-                            <div class="alert alert-info border-info rounded-3 small mb-2">
-                                <i class="bi bi-info-circle-fill me-1"></i>
-                                Advance payments are recorded by AMR staff. Show ticket <strong>@ticket.TicketCode</strong> at the counter or after your transfer, and staff will credit it to this repair.
-                            </div>
-                            <div class="small text-muted">
-                                GCash: <strong>0917-555-0199</strong> (AMR TECH HUB REPAIR SERVICES)
-                                &bull; Bank: <strong>BDO 0012-3456-7890</strong> / <strong>BPI 1234-5678-9012</strong>
+                            bool isGcashAdvance = ticket.PaymentPreference.Contains("GCash");
+                            <div class="rounded-4 overflow-hidden border mb-2" style="border-color:@(isGcashAdvance ? "#B9D9FF" : "#BCE3DA")!important;">
+                                <div class="d-flex align-items-center gap-2 px-3 py-2 text-white"
+                                     style="background:@(isGcashAdvance ? "linear-gradient(135deg,#007DFE,#0057D9)" : "linear-gradient(135deg,#0F5C54,#0A3F39)")">
+                                    @if (isGcashAdvance)
+                                    {
+                                        <span class="fw-800" style="font-size:1.05rem;letter-spacing:.02em;">GCash</span>
+                                        <span class="small opacity-75">| Advance payment</span>
+                                    }
+                                    else
+                                    {
+                                        <i class="bi bi-bank2"></i><span class="fw-bold small">Bank transfer advance</span>
+                                    }
+                                    <span class="ms-auto small opacity-75">Ticket @ticket.TicketCode</span>
+                                </div>
+                                <div class="p-3 bg-white">
+                                    @if (isGcashAdvance)
+                                    {
+                                        <div class="row g-3 align-items-center">
+                                            <div class="col-sm-5 text-center">
+                                                <a href="@Url.Action("PaymentQr", "Home", new { ticketCode = ticket.TicketCode })" target="_blank" rel="noopener">
+                                                    <img src="@Url.Action("PaymentQr", "Home", new { ticketCode = ticket.TicketCode })"
+                                                         alt="GCash scan-to-pay QR for @ticket.TicketCode"
+                                                         class="img-fluid rounded-3 border p-2" style="max-width:170px;background:#fff;" />
+                                                </a>
+                                                <div class="text-muted text-micro mt-1">Tap the QR to enlarge</div>
+                                            </div>
+                                            <div class="col-sm-7">
+                                                <div class="fw-bold small text-dark mb-1">
+                                                    <i class="bi bi-qr-code-scan me-1" style="color:#007DFE;"></i>Option 1 — Scan to pay
+                                                </div>
+                                                <ol class="small text-muted ps-3 mb-2">
+                                                    <li>Open GCash and tap <strong>Scan QR</strong> (or use your phone camera).</li>
+                                                    <li>Enter the amount and confirm.</li>
+                                                    <li>The payment posts to <strong>@ticket.TicketCode</strong> instantly.</li>
+                                                </ol>
+                                                <div class="fw-bold small text-dark mb-1">
+                                                    <i class="bi bi-send me-1" style="color:#007DFE;"></i>Option 2 — Send to
+                                                </div>
+                                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                                    <span class="badge rounded-pill px-3 py-2" style="background:#E8F2FF;color:#0057D9;font-size:0.85rem;">0917-555-0199</span>
+                                                    <span class="text-muted text-micro">AMR TECH HUB REPAIR SERVICES</span>
+                                                </div>
+                                                <div class="text-muted text-micro mt-1">
+                                                    After sending, tell the staff your GCash reference so they can credit it to this repair.
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="small text-dark">
+                                            <div class="mb-1"><i class="bi bi-bank me-1"></i><strong>BDO</strong> 0012-3456-7890</div>
+                                            <div><i class="bi bi-bank me-1"></i><strong>BPI</strong> 1234-5678-9012</div>
+                                        </div>
+                                        <div class="text-muted text-micro mt-2">
+                                            Transfer the advance, then show the deposit slip or reference to staff so they can credit ticket <strong>@ticket.TicketCode</strong>.
+                                        </div>
+                                    }
+                                </div>
                             </div>
                         }
                         }

@@ -94,9 +94,9 @@ public class AuthIntegrationTests : IClassFixture<TestDatabaseFixture>
     }
 
     [Fact]
-    public void Register_RejectsDigitsInName()
+    public void Register_RejectsSymbolsInName()
     {
-        var result = _fixture.Db.RegisterUser("Cruz2", "Maria", null, UniqueEmail(), "09171234567", null, null, Password, "Customer");
+        var result = _fixture.Db.RegisterUser("Cruz!", "Maria", null, UniqueEmail(), "09171234567", null, null, Password, "Customer");
 
         Assert.False(result.Success);
         Assert.Contains("Name Exception", result.Message);

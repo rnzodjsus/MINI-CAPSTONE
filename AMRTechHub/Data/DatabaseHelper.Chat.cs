@@ -28,7 +28,9 @@ namespace AMRTechHub.Data
         public static bool IsAllowedChatImageType(string? contentType) =>
             contentType != null && Array.IndexOf(AllowedChatImageTypes, contentType.ToLowerInvariant()) >= 0;
 
-        // Customers chat with the support side (Staff + Admin); support chats with customers.
+        // Customers chat with the support side (Staff + Admin) and only with a
+        // courier after that courier has accepted one of the customer's delivery
+        // orders; support chats with customers.
         public List<ChatParticipant> GetChatParticipants(int currentUserId, string? currentRole)
         {
             bool isCustomer = (currentRole ?? string.Empty) == "Customer";
@@ -47,7 +49,15 @@ namespace AMRTechHub.Data
                                  FROM Users u
                                  WHERE u.IsActive = TRUE
                                    AND u.UserId <> @CurrentUserId
-                                   AND ((@IsCustomer = TRUE AND u.Role IN ('Staff', 'Admin', 'Courier'))
+                                   AND ((@IsCustomer = TRUE AND (
+                                            u.Role IN ('Staff', 'Admin')
+                                            OR (u.Role = 'Courier' AND EXISTS (
+                                                SELECT 1
+                                                FROM Deliveries d
+                                                JOIN RepairTickets t ON t.TicketId = d.TicketId
+                                                WHERE d.CourierUserId = u.UserId
+                                                  AND d.AcceptedAt IS NOT NULL
+                                                  AND t.UserId = @CurrentUserId))))
                                      OR (@IsCustomer = FALSE AND u.Role = 'Customer'))
                                  ORDER BY 6 DESC, 5 DESC, 2";
             using NpgsqlCommand cmd = new(sql, conn);

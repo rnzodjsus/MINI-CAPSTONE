@@ -18,6 +18,14 @@
     int StatusCount(string status) => channelScoped.Count(t =>
         t.Status == status && (Model.DeviceTypeFilter == "All" || t.DeviceType == Model.DeviceTypeFilter));
     int ScopedCount() => channelScoped.Count(t => Model.DeviceTypeFilter == "All" || t.DeviceType == Model.DeviceTypeFilter);
+    string PaymentMethodIcon(string? method) => (method ?? string.Empty).ToLowerInvariant() switch
+    {
+        "cash" => "bi-cash-stack",
+        "e-wallet" => "bi-phone",
+        "bank transfer" => "bi-bank",
+        "debit card" => "bi-credit-card-2-front",
+        _ => "bi-wallet2"
+    };
     string PaymentBadgeClass(string status) => status switch
     {
         "Paid" => "bg-success",
@@ -231,7 +239,7 @@
                             @if (t.Status == "Completed" || t.PaymentStatus == "Paid in Advance")
                             {
                                 <span class="badge rounded-pill @(t.PaymentStatus == "Paid" ? "bg-success" : t.PaymentStatus == "Pending Cash Verification" ? "bg-warning text-dark" : t.PaymentStatus == "Paid in Advance" ? "bg-info-subtle text-info-emphasis border border-info-subtle" : "bg-danger-subtle text-danger border border-danger-subtle")">
-                                    @(t.PaymentStatus == "Paid" ? $"Paid ({t.PaymentMethod})" : t.PaymentStatus == "Incomplete Payment" ? "Incomplete Payment" : t.PaymentStatus == "Paid in Advance" ? $"Paid in Advance ({t.PaymentMethod})" : t.PaymentStatus)
+                                    <i class="bi @PaymentMethodIcon(t.PaymentMethod) me-1"></i>@(t.PaymentStatus == "Paid" ? $"Paid ({t.PaymentMethod})" : t.PaymentStatus == "Incomplete Payment" ? "Incomplete Payment" : t.PaymentStatus == "Paid in Advance" ? $"Paid in Advance ({t.PaymentMethod})" : t.PaymentStatus)
                                 </span>
                             }
                             <span class="fw-bold text-success ms-auto">₱@t.EstimatedTotal.ToString("N2")</span>
@@ -325,70 +333,102 @@
                             </div>
                         </form>
 
-                        <div class="d-flex flex-wrap justify-content-between align-items-center mt-2 pt-2 border-top gap-2">
-                            <div>
-                                @if (t.Status == "Completed" && t.PaymentStatus == "Incomplete Payment")
-                                {
-                                    <div class="d-flex flex-wrap align-items-center gap-2">
-                                        <span class="small text-danger fw-bold">
-                                            <i class="bi bi-exclamation-triangle-fill me-1"></i>
-                                            Incomplete: Paid ₱@t.TotalPaid.ToString("N2") (Cash ₱@t.CashTendered.ToString("N2") + Digital ₱@t.DigitalPaid.ToString("N2")) / ₱@t.EstimatedTotal.ToString("N2") — Balance ₱@t.RemainingBalance.ToString("N2")
+                        <div class="mt-3 pt-3 border-top">
+                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                                <div class="flex-grow-1">
+                                    @if (t.Status == "Completed" && t.PaymentStatus == "Incomplete Payment")
+                                    {
+                                        int paidPercent = t.EstimatedTotal > 0 ? (int)Math.Clamp(Math.Round(t.TotalPaid / t.EstimatedTotal * 100m), 0m, 100m) : 0;
+                                        <div class="alert alert-danger border-danger-subtle rounded-3 py-2 px-3 mb-0">
+                                            <div class="fw-bold small">
+                                                <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                                                Incomplete payment — ₱@t.RemainingBalance.ToString("N2") still due
+                                            </div>
+                                            <div class="text-micro mt-1">
+                                                Paid ₱@t.TotalPaid.ToString("N2") of ₱@t.EstimatedTotal.ToString("N2")
+                                                (Cash ₱@t.CashTendered.ToString("N2") &bull; Digital ₱@t.DigitalPaid.ToString("N2")).
+                                            </div>
+                                            <div class="progress mt-2" style="height:6px;">
+                                                <div class="progress-bar bg-danger" role="progressbar" style="width:@(paidPercent)%;"
+                                                     aria-valuenow="@paidPercent" aria-valuemin="0" aria-valuemax="100"></div>
+                                            </div>
+                                        </div>
+                                    }
+                                    else if (t.Status == "Completed" && (t.PaymentStatus == "Pending Cash Verification" || t.PaymentStatus == "Paid in Advance"))
+                                    {
+                                        <div class="alert alert-success border-success-subtle rounded-3 py-2 px-3 mb-0">
+                                            <div class="fw-bold small">
+                                                <i class="bi bi-cash-stack me-1"></i>
+                                                @(t.PaymentStatus == "Paid in Advance" ? "Advance received" : "Cash counted") — ₱@t.TotalPaid.ToString("N2") awaiting verification
+                                            </div>
+                                            <div class="text-micro mt-1">
+                                                Confirm the amount (and the digital reference if any), then verify the full settlement.
+                                                @if (!string.IsNullOrWhiteSpace(t.PaymentMethod))
+                                                {
+                                                    <span>Method: <strong>@t.PaymentMethod</strong></span>
+                                                    if (!string.IsNullOrWhiteSpace(t.PaymentReference))
+                                                    {
+                                                        <span> &bull; Ref: <strong>@t.PaymentReference</strong></span>
+                                                    }
+                                                }
+                                            </div>
+                                            <form asp-action="ConfirmCashPayment" method="post" class="mt-2">
+                                                <input type="hidden" name="ticketId" value="@t.TicketId" />
+                                                <button type="submit" class="btn btn-sm btn-success fw-bold rounded-pill px-3">
+                                                    <i class="bi bi-check2-circle me-1"></i> Verify full settlement (₱@t.TotalPaid.ToString("N2"))
+                                                </button>
+                                            </form>
+                                        </div>
+                                    }
+                                    else if (t.Status == "Completed" && t.PaymentStatus == "Paid")
+                                    {
+                                        <div class="alert alert-success border-success-subtle rounded-3 py-2 px-3 mb-0">
+                                            <div class="fw-bold small">
+                                                <i class="bi bi-patch-check-fill me-1"></i> Settled via @t.PaymentMethod
+                                            </div>
+                                            <div class="text-micro mt-1">Reference: <strong>@(string.IsNullOrWhiteSpace(t.PaymentReference) ? "N/A" : t.PaymentReference)</strong> &bull; Total paid ₱@t.TotalPaid.ToString("N2")</div>
+                                        </div>
+                                    }
+                                    else if (t.PaymentStatus == "Paid in Advance")
+                                    {
+                                        <span class="small text-info fw-semibold">
+                                            <i class="bi bi-wallet2 me-1"></i> Paid in advance — the full settlement is verified once the repair is Completed.
                                         </span>
-                                    </div>
-                                }
-                                else if (t.Status == "Completed" && (t.PaymentStatus == "Pending Cash Verification" || t.PaymentStatus == "Paid in Advance"))
-                                {
-                                    <form asp-action="ConfirmCashPayment" method="post" class="d-inline">
+                                    }
+                                    else if (t.Status == "Completed")
+                                    {
+                                        <span class="small text-muted">
+                                            <i class="bi bi-hourglass-split me-1"></i> Awaiting payment at the counter — use Record payment below once settled
+                                        </span>
+                                    }
+                                </div>
+                                <div class="d-flex align-items-center gap-3">
+                                    <a asp-action="OrderDetails" asp-route-ticketCode="@t.TicketCode" target="_blank"
+                                       class="btn btn-link btn-sm text-secondary text-decoration-none p-0">
+                                        <i class="bi bi-receipt me-1"></i> Order Details
+                                    </a>
+                                    <a asp-action="JobOrder" asp-route-ticketCode="@t.TicketCode" target="_blank"
+                                       class="btn btn-link btn-sm text-secondary text-decoration-none p-0">
+                                        <i class="bi bi-printer me-1"></i> Print Job Order
+                                    </a>
+                                </div>
+                            </div>
+
+                            @if (t.IsWalkIn && (t.Status == "Ready for Pickup" || t.Status == "Completed"))
+                            {
+                                <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                                    <form asp-action="NotifyWalkInPickup" method="post" class="m-0"
+                                          onsubmit="return confirm('Send a pickup notice to this walk-in customer?');">
                                         <input type="hidden" name="ticketId" value="@t.TicketId" />
-                                        <button type="submit" class="btn btn-sm btn-success fw-semibold rounded-pill px-3">
-                                            <i class="bi bi-check2-circle me-1"></i> Verify Full Settlement (₱@t.TotalPaid.ToString("N2"))
+                                        <button type="submit" class="btn btn-sm fw-semibold rounded-pill px-3 text-white" style="background-color:#0F5C54;">
+                                            <i class="bi bi-bell-fill me-1"></i> Notify Walk-In Customer
                                         </button>
                                     </form>
-                                }
-                                else if (t.Status == "Completed" && t.PaymentStatus == "Paid")
-                                {
-                                    <span class="small text-success fw-semibold">
-                                        <i class="bi bi-patch-check-fill me-1"></i> Settled via @t.PaymentMethod (@t.PaymentReference)
-                                    </span>
-                                }
-                                else if (t.PaymentStatus == "Paid in Advance")
-                                {
-                                    <span class="small text-info fw-semibold">
-                                        <i class="bi bi-wallet2 me-1"></i> Paid in advance — the full settlement is verified once the repair is Completed.
-                                    </span>
-                                }
-                                else if (t.Status == "Completed")
-                                {
-                                    <span class="small text-muted">
-                                        <i class="bi bi-hourglass-split me-1"></i> Awaiting payment at the counter — use Record payment below once settled
-                                    </span>
-                                }
-                                @if (t.IsWalkIn && (t.Status == "Ready for Pickup" || t.Status == "Completed"))
-                                {
-                                    <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
-                                        <form asp-action="NotifyWalkInPickup" method="post" class="m-0"
-                                              onsubmit="return confirm('Send a pickup notice to this walk-in customer?');">
-                                            <input type="hidden" name="ticketId" value="@t.TicketId" />
-                                            <button type="submit" class="btn btn-sm fw-semibold rounded-pill px-3 text-white" style="background-color:#0F5C54;">
-                                                <i class="bi bi-bell-fill me-1"></i> Notify Walk-In Customer
-                                            </button>
-                                        </form>
-                                        <a href="tel:@t.CustomerContact" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
-                                            <i class="bi bi-telephone me-1"></i> Call @t.CustomerContact
-                                        </a>
-                                    </div>
-                                }
-                            </div>
-                            <div class="d-flex align-items-center gap-3">
-                                <a asp-action="OrderDetails" asp-route-ticketCode="@t.TicketCode" target="_blank"
-                                   class="btn btn-link btn-sm text-secondary text-decoration-none p-0">
-                                    <i class="bi bi-receipt me-1"></i> Order Details
-                                </a>
-                                <a asp-action="JobOrder" asp-route-ticketCode="@t.TicketCode" target="_blank"
-                                   class="btn btn-link btn-sm text-secondary text-decoration-none p-0">
-                                    <i class="bi bi-printer me-1"></i> Print Job Order
-                                </a>
-                            </div>
+                                    <a href="tel:@t.CustomerContact" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                                        <i class="bi bi-telephone me-1"></i> Call @t.CustomerContact
+                                    </a>
+                                </div>
+                            }
 
                             @{
                                 bool canRecordPayment = t.Status != "Cancelled"
@@ -398,41 +438,88 @@
                             }
                             @if (canRecordPayment)
                             {
-                                <details class="mt-2">
-                                    <summary class="btn btn-sm btn-outline-success fw-semibold rounded-pill px-3" style="list-style:none;">
+                                <details class="mt-3">
+                                    <summary class="btn btn-success fw-bold rounded-pill px-3 shadow-sm" style="list-style:none;">
                                         <i class="bi bi-cash-coin me-1"></i> Record payment
+                                        <span class="badge bg-white text-success ms-1">₱@t.RemainingBalance.ToString("N2") due</span>
                                     </summary>
-                                    <form asp-action="RecordPayment" method="post" class="row g-2 align-items-end mt-1 p-3 rounded-4 bg-light border">
-                                        <input type="hidden" name="ticketId" value="@t.TicketId" />
-                                        <input type="hidden" name="returnTo" value="staff" />
-                                        <div class="col-sm-3">
-                                            <label class="form-label small fw-semibold mb-1">Method</label>
-                                            <select name="paymentMethod" class="form-select form-select-sm">
-                                                <option value="Cash">Cash at counter</option>
-                                                <option value="E-Wallet">GCash / Maya</option>
-                                                <option value="Bank Transfer">Bank transfer</option>
-                                                <option value="Debit Card">Debit card</option>
-                                            </select>
-                                        </div>
-                                        <div class="col-sm-3">
-                                            <label class="form-label small fw-semibold mb-1">Amount (₱)</label>
-                                            <input type="number" step="0.01" min="0.01" name="amount" class="form-control form-control-sm fw-bold" required
-                                                   value="@t.RemainingBalance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" />
-                                        </div>
-                                        <div class="col-sm-4">
-                                            <label class="form-label small fw-semibold mb-1">Reference</label>
-                                            <input type="text" name="paymentReference" maxlength="20" class="form-control form-control-sm"
-                                                   placeholder="GCash digits / bank ref / card slip" />
-                                        </div>
-                                        <div class="col-sm-2 d-grid">
-                                            <button type="submit" class="btn btn-sm text-white fw-bold" style="background-color:#0F5C54;">Save</button>
-                                        </div>
-                                        <div class="col-12">
-                                            <div class="text-muted text-micro">
-                                                Amount defaults to the remaining ₱@t.RemainingBalance.ToString("N2"). Cash is settled immediately; e-wallet, bank, and card need a reference.
+                                    <div class="mt-2 p-3 rounded-4 border" style="background:#F6FBF9;border-color:#CDE9E1!important;">
+                                        <div class="row g-3">
+                                            <div class="col-lg-7">
+                                                <form asp-action="RecordPayment" method="post">
+                                                    <input type="hidden" name="ticketId" value="@t.TicketId" />
+                                                    <input type="hidden" name="returnTo" value="staff" />
+                                                    <div class="text-uppercase fw-bold text-muted text-micro mb-2">Step 1 &middot; Choose how the customer is paying</div>
+                                                    <div class="row g-2 mb-3">
+                                                        <div class="col-6 col-md-3">
+                                                            <input type="radio" class="btn-check" name="paymentMethod" id="payCash-@t.TicketId" value="Cash" checked onchange="updatePaymentRefHint(this)" />
+                                                            <label class="btn btn-outline-success w-100 py-3 payment-method-btn" for="payCash-@t.TicketId">
+                                                                <i class="bi bi-cash-stack fs-5 d-block mb-1"></i><span class="small fw-bold">Cash</span>
+                                                            </label>
+                                                        </div>
+                                                        <div class="col-6 col-md-3">
+                                                            <input type="radio" class="btn-check" name="paymentMethod" id="payEwallet-@t.TicketId" value="E-Wallet" onchange="updatePaymentRefHint(this)" />
+                                                            <label class="btn btn-outline-primary w-100 py-3 payment-method-btn" for="payEwallet-@t.TicketId">
+                                                                <i class="bi bi-phone fs-5 d-block mb-1"></i><span class="small fw-bold">GCash / Maya</span>
+                                                            </label>
+                                                        </div>
+                                                        <div class="col-6 col-md-3">
+                                                            <input type="radio" class="btn-check" name="paymentMethod" id="payBank-@t.TicketId" value="Bank Transfer" onchange="updatePaymentRefHint(this)" />
+                                                            <label class="btn btn-outline-secondary w-100 py-3 payment-method-btn" for="payBank-@t.TicketId">
+                                                                <i class="bi bi-bank fs-5 d-block mb-1"></i><span class="small fw-bold">Bank transfer</span>
+                                                            </label>
+                                                        </div>
+                                                        <div class="col-6 col-md-3">
+                                                            <input type="radio" class="btn-check" name="paymentMethod" id="payCard-@t.TicketId" value="Debit Card" onchange="updatePaymentRefHint(this)" />
+                                                            <label class="btn btn-outline-dark w-100 py-3 payment-method-btn" for="payCard-@t.TicketId">
+                                                                <i class="bi bi-credit-card-2-front fs-5 d-block mb-1"></i><span class="small fw-bold">Debit card</span>
+                                                            </label>
+                                                        </div>
+                                                    </div>
+                                                    <div class="row g-2">
+                                                        <div class="col-sm-5">
+                                                            <label class="form-label small fw-semibold mb-1" for="payAmount-@t.TicketId">Step 2 &middot; Amount received (₱)</label>
+                                                            <input id="payAmount-@t.TicketId" type="number" step="0.01" min="0.01" name="amount"
+                                                                   class="form-control fw-bold" required
+                                                                   value="@t.RemainingBalance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" />
+                                                        </div>
+                                                        <div class="col-sm-7">
+                                                            <label class="form-label small fw-semibold mb-1" for="payRef-@t.TicketId">Step 3 &middot; Reference no.</label>
+                                                            <input id="payRef-@t.TicketId" type="text" name="paymentReference" maxlength="20" class="form-control"
+                                                                   placeholder="Not needed for cash" />
+                                                            <div class="form-text text-micro" data-ref-hint>Cash needs no reference — just count the cash and post.</div>
+                                                        </div>
+                                                    </div>
+                                                    <button type="submit" class="btn btn-success w-100 fw-bold rounded-3 mt-3">
+                                                        <i class="bi bi-check2-circle me-1"></i> Post payment of ₱@t.RemainingBalance.ToString("N2")
+                                                    </button>
+                                                    <div class="text-muted text-micro mt-2">
+                                                        <i class="bi bi-info-circle me-1"></i>Cash settles immediately. GCash / Maya, bank, and card payments are saved with their reference for verification.
+                                                    </div>
+                                                </form>
+                                            </div>
+                                            <div class="col-lg-5">
+                                                <div class="h-100 text-center p-3 rounded-4 border bg-white">
+                                                    <div class="d-flex align-items-center justify-content-center gap-2 mb-2">
+                                                        <span class="badge rounded-pill text-white px-2" style="background:#007DFE;">GCash</span>
+                                                        <span class="small fw-bold text-dark">Scan-to-Pay QR</span>
+                                                    </div>
+                                                    <a href="@Url.Action("PaymentQr", "Home", new { ticketCode = t.TicketCode })" target="_blank" rel="noopener">
+                                                        <img src="@Url.Action("PaymentQr", "Home", new { ticketCode = t.TicketCode })"
+                                                             alt="GCash scan-to-pay QR for @t.TicketCode"
+                                                             class="img-fluid rounded-3 border p-2" style="max-width:150px;background:#fff;" loading="lazy" />
+                                                    </a>
+                                                    <div class="small text-muted mt-2" style="line-height:1.35;">
+                                                        Let the customer scan this with their phone to pay the remaining ₱@t.RemainingBalance.ToString("N2") via GCash. The payment posts to this ticket automatically.
+                                                    </div>
+                                                    <a class="btn btn-sm btn-outline-primary rounded-pill mt-2"
+                                                       href="@Url.Action("PaymentQr", "Home", new { ticketCode = t.TicketCode })" target="_blank" rel="noopener">
+                                                        <i class="bi bi-upc-scan me-1"></i>Open full-size QR
+                                                    </a>
+                                                </div>
                                             </div>
                                         </div>
-                                    </form>
+                                    </div>
                                 </details>
                             }
                         </div>
@@ -669,8 +756,8 @@
                                         <label class="p-3 border rounded-3 bg-white h-100 d-flex gap-2 w-100 mb-0">
                                             <input class="form-check-input mt-1" type="radio" name="paymentPreference" value="Advance – GCash" onchange="toggleWalkInAdvance()" />
                                             <span>
-                                                <span class="fw-bold small d-block text-dark"><i class="bi bi-phone me-1" style="color:#0F5C54;"></i>GCash</span>
-                                                <span class="text-muted text-micro">Send an advance from the tracker.</span>
+                                                <span class="fw-bold small d-block text-dark"><i class="bi bi-phone me-1" style="color:#007DFE;"></i>GCash</span>
+                                                <span class="text-muted text-micro">Scan the tracker QR or send an advance.</span>
                                             </span>
                                         </label>
                                     </div>
@@ -1262,9 +1349,30 @@
         walkInEstimate.textContent = 'Custom repair \u2014 the standard diagnostic estimate applies until a quote is set.';
     }
 
+    function updatePaymentRefHint(radio) {
+        const form = radio && radio.closest('form');
+        if (!form) return;
+        const hint = form.querySelector('[data-ref-hint]');
+        const input = form.querySelector('input[name="paymentReference"]');
+        const copy = {
+            'Cash': 'Cash needs no reference — just count the cash and post.',
+            'E-Wallet': 'GCash / Maya: enter the 6–20 digit reference from the app receipt.',
+            'Bank Transfer': 'Bank: enter the 6–20 character bank reference (letters, numbers, dashes).',
+            'Debit Card': 'Card: enter the 4–20 character reference printed on the terminal slip.'
+        };
+        if (hint) hint.textContent = copy[radio.value] || 'Enter the payment reference.';
+        if (input) {
+            input.required = radio.value !== 'Cash';
+            input.placeholder = radio.value === 'E-Wallet' ? 'e.g., 1234567890123'
+                : radio.value === 'Bank Transfer' ? 'e.g., BDO-889122'
+                : radio.value === 'Debit Card' ? 'e.g., TERM 4412'
+                : 'Not needed for cash';
+        }
+    }
+
     function validateWalkInName(input) {
         const val = input.value.trim();
-        const valid = val.length === 0 || /^[\p{L}\s]+$/u.test(val);
+        const valid = val.length === 0 || /^(?=.*\p{L})[\p{L}\p{N}\s.'\-]+$/u.test(val);
         input.classList.toggle('is-invalid', !valid);
         document.getElementById('walkInNameError').classList.toggle('d-none', valid);
         return valid;
@@ -1291,9 +1399,9 @@
 
     function validateWalkInForm() {
         const nameInput = document.getElementById('walkInName');
-        if (!/^[\p{L}\s]+$/u.test(nameInput.value.trim())) {
+        if (!/^(?=.*\p{L})[\p{L}\p{N}\s.'\-]+$/u.test(nameInput.value.trim())) {
             validateWalkInName(nameInput);
-            alert('Name Exception: Full Name may contain letters and spaces only. Numbers and symbols are not allowed.');
+            alert('Name Exception: names may contain letters, numbers, spaces, and common marks ( . \' - ), with at least one letter.');
             nameInput.focus();
             return false;
         }
@@ -1304,7 +1412,7 @@
         const contactErrorText = document.getElementById('walkInContactErrorText');
         if (!window.AmrContact.normalizeContact(contactValue)) {
             contactErrorText.textContent = contactValue.indexOf('@@') >= 0
-                ? window.AmrContact.emailException
+                ? window.AmrContact.emailExceptionFor(contactValue)
                 : window.AmrContact.phoneException;
             contactError.classList.remove('d-none');
             contactInput.classList.add('is-invalid');

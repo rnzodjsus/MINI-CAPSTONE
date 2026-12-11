@@ -293,7 +293,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             if (!DatabaseHelper.IsValidName(lastName) || !DatabaseHelper.IsValidName(firstName) ||
                 (!string.IsNullOrWhiteSpace(middleName) && !DatabaseHelper.IsValidName(middleName)))
             {
-                TempData["Error"] = "Name Exception: First, Middle, and Last Name may contain letters and spaces only. Numbers and symbols are not allowed.";
+                TempData["Error"] = "Name Exception: names may contain letters, numbers, spaces, and common marks ( . ' - ) — at least one letter is required.";
                 TempData["ShowCreateAccount"] = "true";
                 TempData["RegisteredEmail"] = email?.Trim() ?? string.Empty;
                 return RedirectToAction("Login");
@@ -301,7 +301,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
 
             if (!DatabaseHelper.IsValidEmail(email))
             {
-                TempData["Error"] = DatabaseHelper.EmailException;
+                TempData["Error"] = DatabaseHelper.EmailExceptionFor(email);
                 TempData["ShowCreateAccount"] = "true";
                 TempData["RegisteredEmail"] = email?.Trim() ?? string.Empty;
                 return RedirectToAction("Login");
@@ -788,7 +788,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
 
             if (!DatabaseHelper.IsValidName(customerName))
             {
-                TempData["Error"] = "Name Exception: Full Name may contain letters and spaces only. Numbers and symbols are not allowed.";
+                TempData["Error"] = "Name Exception: names may contain letters, numbers, spaces, and common marks ( . ' - ) — at least one letter is required.";
                 return RedirectToAction("Index");
             }
 
@@ -805,7 +805,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             {
                 if (!DatabaseHelper.IsValidEmail(cleanContact))
                 {
-                    TempData["Error"] = DatabaseHelper.EmailException;
+                    TempData["Error"] = DatabaseHelper.EmailExceptionFor(cleanContact);
                     return RedirectToAction("Index");
                 }
             }
@@ -893,7 +893,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
 
             if (!DatabaseHelper.IsValidName(customerName))
             {
-                TempData["Error"] = "Name Exception: Full Name may contain letters and spaces only. Numbers and symbols are not allowed.";
+                TempData["Error"] = "Name Exception: names may contain letters, numbers, spaces, and common marks ( . ' - ) — at least one letter is required.";
                 return RedirectToAction("StaffInbox", new { tab = "walkin" });
             }
 
@@ -909,7 +909,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             {
                 if (!DatabaseHelper.IsValidEmail(cleanContact))
                 {
-                    TempData["Error"] = DatabaseHelper.EmailException;
+                    TempData["Error"] = DatabaseHelper.EmailExceptionFor(cleanContact);
                     return RedirectToAction("StaffInbox", new { tab = "walkin" });
                 }
             }
@@ -2110,13 +2110,13 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             if (!DatabaseHelper.IsValidName(lastName) || !DatabaseHelper.IsValidName(firstName) ||
                 (!string.IsNullOrWhiteSpace(middleName) && !DatabaseHelper.IsValidName(middleName)))
             {
-                TempData["Error"] = "Name Exception: First, Middle, and Last Name may contain letters and spaces only.";
+                TempData["Error"] = "Name Exception: names may contain letters, numbers, spaces, and common marks ( . ' - ) — at least one letter is required.";
                 return RedirectToAction("AdminConsole", new { tab = "team" });
             }
 
             if (!DatabaseHelper.IsValidEmail(email))
             {
-                TempData["Error"] = DatabaseHelper.EmailException;
+                TempData["Error"] = DatabaseHelper.EmailExceptionFor(email);
                 return RedirectToAction("AdminConsole", new { tab = "team" });
             }
             if (!DatabaseHelper.TryNormalizePhone(phone, out string cleanPhone))
@@ -2161,7 +2161,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             string cleanEmail = (email ?? string.Empty).Trim();
             if (!DatabaseHelper.IsValidName(cleanLast) || !DatabaseHelper.IsValidName(cleanFirst))
             {
-                TempData["Error"] = "Courier Exception: Last Name and First Name may contain letters and spaces only. Numbers and symbols are not allowed.";
+                TempData["Error"] = "Courier Exception: names may contain letters, numbers, spaces, and common marks ( . ' - ) — at least one letter is required.";
                 return RedirectToAction("Couriers");
             }
             if (!DatabaseHelper.TryNormalizePhone(phone, out string cleanPhone))
@@ -2176,7 +2176,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
             }
             if (!DatabaseHelper.IsValidEmail(cleanEmail))
             {
-                TempData["Error"] = "Courier Exception: " + DatabaseHelper.EmailException;
+                TempData["Error"] = "Courier Exception: " + DatabaseHelper.EmailExceptionFor(cleanEmail);
                 return RedirectToAction("Couriers");
             }
             if (_db.GetAllUsers().Any(u => string.Equals(u.Email, cleanEmail, StringComparison.OrdinalIgnoreCase)))

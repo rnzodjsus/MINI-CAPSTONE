@@ -10,17 +10,49 @@ namespace AMRTechHub.Data
 {
     public partial class DatabaseHelper
     {
+        // Names allow the alphanumeric form plus the marks that appear in real
+        // names (O'Brien, Dela Cruz-Santos, Jr.), but must contain a letter so
+        // a numeric-only string is not accepted as a person's name.
         public static bool IsValidName(string? name)
         {
-            return !string.IsNullOrWhiteSpace(name) && Regex.IsMatch(name.Trim(), @"^[\p{L}\s]+$");
+            if (string.IsNullOrWhiteSpace(name)) return false;
+            string value = name.Trim();
+            return value.Length <= 80 && Regex.IsMatch(value, @"^(?=.*\p{L})[\p{L}\p{N}\s'.\-]+$");
         }
 
         // Contact rules shared by every signup, intake, and booking form so phone
         // and email input is rejected consistently and PH numbers are stored in
         // the 11-digit local form (09XXXXXXXXX) that Users.Phone expects.
         public const string PhoneException = "Phone Exception: enter a valid PH mobile number (09XXXXXXXXX, +63 9XXXXXXXXX, or 9XXXXXXXXX).";
-        public const string EmailException = "Email Exception: enter a valid email address (e.g., you@example.com).";
+        public const string EmailException = "Email Exception: enter a valid email address (e.g., you@example.com). Gmail dots (juan.dela@gmail.com) and +tags (juan+amr@gmail.com) are accepted.";
         public const string ContactException = "Contact Exception: enter a valid email address or PH mobile number (09XXXXXXXXX or +63 9XXXXXXXXX).";
+
+        // Common Gmail misspellings that pass a generic email regex but almost
+        // always mean the sender typed the domain wrong.
+        private static readonly string[] GmailTypoDomains =
+        {
+            "gmial.com", "gmal.com", "gmai.com", "gmaill.com", "gnail.com",
+            "gmail.con", "gmail.co", "gmail.cm", "gmail.om", "gmailcom"
+        };
+
+        private static bool IsGmailTypoDomain(string value)
+        {
+            int at = value.LastIndexOf('@');
+            if (at < 0 || at == value.Length - 1) return false;
+            string domain = value[(at + 1)..].Trim().TrimEnd('.').ToLowerInvariant();
+            return Array.IndexOf(GmailTypoDomains, domain) >= 0;
+        }
+
+        public static string EmailExceptionFor(string? email)
+        {
+            string value = (email ?? string.Empty).Trim();
+            if (IsGmailTypoDomain(value))
+            {
+                string domain = value[(value.LastIndexOf('@') + 1)..].Trim().TrimEnd('.').ToLowerInvariant();
+                return $"Email Exception: '{domain}' looks like a misspelled Gmail address. Use @gmail.com — Gmail dots and +tags are accepted.";
+            }
+            return EmailException;
+        }
 
         private static readonly Regex EmailPattern = new(
             @"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?)+$",
@@ -30,7 +62,7 @@ namespace AMRTechHub.Data
         {
             if (string.IsNullOrWhiteSpace(email)) return false;
             string value = email.Trim();
-            return value.Length <= 150 && EmailPattern.IsMatch(value);
+            return value.Length <= 150 && EmailPattern.IsMatch(value) && !IsGmailTypoDomain(value);
         }
 
         // Accepts 09XXXXXXXXX, 9XXXXXXXXX, +63 9XXXXXXXXX, 63 9XXXXXXXXX, and
@@ -396,13 +428,13 @@ namespace AMRTechHub.Data
             }
             if (!IsValidName(lastName) || !IsValidName(firstName) || (!string.IsNullOrWhiteSpace(middleName) && !IsValidName(middleName)))
             {
-                return (false, "Name Exception: First, Middle, and Last Name may contain letters and spaces only. Numbers and symbols are not allowed.", null);
+                return (false, "Name Exception: names may contain letters, numbers, spaces, and common marks ( . ' - ) — at least one letter is required.", null);
             }
 
             string cleanEmail = (email ?? string.Empty).Trim();
             if (!IsValidEmail(cleanEmail))
             {
-                return (false, EmailException, null);
+                return (false, EmailExceptionFor(cleanEmail), null);
             }
 
             if (!TryNormalizePhone(phone, out string cleanPhone))

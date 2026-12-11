@@ -197,7 +197,7 @@
                 </label>
 
                 <div id="regNameError" class="auth-error d-none">
-                    Names may contain letters and spaces only. Numbers and symbols are not allowed.
+                    Names may contain letters, numbers, spaces, and common marks ( . ' - ), with at least one letter.
                 </div>
 
                 <button type="submit" class="auth-submit">
@@ -388,16 +388,16 @@
             alert('Please enter both First name and Last name.');
             return false;
         }
-        if (!/^[\p{L}\s]+$/u.test(last) || !/^[\p{L}\s]+$/u.test(first) || (middle && !/^[\p{L}\s]+$/u.test(middle))) {
+        if (!/^(?=.*\p{L})[\p{L}\p{N}\s.'\-]+$/u.test(last) || !/^(?=.*\p{L})[\p{L}\p{N}\s.'\-]+$/u.test(first) || (middle && !/^(?=.*\p{L})[\p{L}\p{N}\s.'\-]+$/u.test(middle))) {
             document.getElementById('regNameError').classList.remove('d-none');
-            alert('Name Exception: names may contain letters and spaces only.');
+            alert('Name Exception: names may contain letters, numbers, spaces, and common marks ( . \' - ), with at least one letter.');
             return false;
         }
 
         const emailInput = document.getElementById('regEmail');
         if (!window.AmrContact.isEmail(emailInput.value)) {
             emailInput.classList.add('is-invalid');
-            alert(window.AmrContact.emailException);
+            alert(window.AmrContact.emailExceptionFor(emailInput.value));
             emailInput.focus();
             return false;
         }
