@@ -327,7 +327,20 @@
 
     function togglePass(id) {
         const input = document.getElementById(id);
-        input.type = input.type === 'password' ? 'text' : 'password';
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+
+        const button = input.closest('.auth-pass')?.querySelector('.auth-eye');
+        const icon = button?.querySelector('i');
+        if (icon) {
+            icon.classList.toggle('bi-eye', !show);
+            icon.classList.toggle('bi-eye-slash', show);
+        }
+        if (button) {
+            button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+            button.setAttribute('aria-pressed', show ? 'true' : 'false');
+        }
+        input.focus();
     }
 
     function isTitleCaseName(value) {
