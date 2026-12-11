@@ -186,8 +186,17 @@ View your receipt here:
                 await _live.NotifyChatMessageAsync(customerUserId, chatSender.Value);
         }
 
-        private static string BuildReadyForPickupChatMessage(RepairTicket ticket) =>
-            $@"Good news, {ticket.CustomerName}! Your {ticket.DeviceModel} is now ready for pickup at AMR Tech Hub.
+        private static string BuildReadyForPickupChatMessage(RepairTicket ticket, Delivery? returnDelivery = null) =>
+            returnDelivery != null
+                ? $@"Good news, {ticket.CustomerName}! Your {ticket.DeviceModel} is repaired and ready.
+
+Ticket: {ticket.TicketCode}
+Service: {ticket.ServiceCategory}
+Total repair bill: ₱{ticket.EstimatedTotal:N2}
+
+Since Lokomove picked it up, a Lokomove rider will bring it back to {returnDelivery.PickupAddress} — no need to visit the shop. Please prepare ₱{returnDelivery.CollectionAmount:N2} via {returnDelivery.CollectionMethod} on handover (₱{returnDelivery.Fee:N2} rider fee included). You can change the payment method and track the rider here:
+/Home/OrderDetails?ticketCode={ticket.TicketCode}"
+                : $@"Good news, {ticket.CustomerName}! Your {ticket.DeviceModel} is now ready for pickup at AMR Tech Hub.
 
 Ticket: {ticket.TicketCode}
 Service: {ticket.ServiceCategory}
@@ -1619,27 +1628,34 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                     // Automated pickup notice with order details the moment the bench marks it Ready for Pickup.
                     bool becameReady = string.Equals(status, "Ready for Pickup", StringComparison.OrdinalIgnoreCase)
                         && !string.Equals(priorTicket?.Status, "Ready for Pickup", StringComparison.OrdinalIgnoreCase);
-                    if (becameReady && updatedTicket.UserId.HasValue)
-                        await SendAutoChatAsync(updatedTicket.UserId.Value, BuildReadyForPickupChatMessage(updatedTicket), staffId);
-
-                    // Completion notice — sent once, the first time the bench marks the repair Completed.
                     bool becameCompleted = string.Equals(status, "Completed", StringComparison.OrdinalIgnoreCase)
                         && !string.Equals(priorTicket?.Status, "Completed", StringComparison.OrdinalIgnoreCase);
+
                     Delivery? returnLeg = null;
-                    bool returnRequested = false;
-                    if (becameCompleted && !updatedTicket.IsWalkIn)
+                    bool returnCreated = false;
+                    if ((becameReady || becameCompleted) && !updatedTicket.IsWalkIn)
                     {
-                        var returnResult = _db.CreateReturnDelivery(updatedTicket);
-                        returnLeg = returnResult.Delivery;
-                        returnRequested = returnLeg != null;
+                        (returnLeg, returnCreated) = _db.CreateLokomoveReturn(updatedTicket);
+                        if (returnLeg?.Status is "Delivered" or "Cancelled") returnLeg = null;
                     }
+                    if (returnCreated && returnLeg != null)
+                    {
+                        if (returnLeg.CourierUserId.HasValue)
+                            await _live.NotifyUserAsync(returnLeg.CourierUserId.Value,
+                                $"{updatedTicket.TicketCode} is ready — return it to {updatedTicket.CustomerName}. Open Lokomove to accept.");
+                        else
+                            await _live.NotifyCouriersAsync($"New Lokomove return job: {updatedTicket.TicketCode} is ready at AMR Tech Hub.");
+                    }
+
+                    if (becameReady && updatedTicket.UserId.HasValue)
+                        await SendAutoChatAsync(updatedTicket.UserId.Value, BuildReadyForPickupChatMessage(updatedTicket, returnLeg), staffId);
                     if (becameCompleted && updatedTicket.UserId.HasValue)
                         await SendAutoChatAsync(updatedTicket.UserId.Value, BuildCompletedChatMessage(updatedTicket, returnLeg), staffId);
 
-                    string returnNote = becameCompleted && !updatedTicket.IsWalkIn
-                        ? (returnRequested
-                            ? $" A Lokomove rider will bring it back to the customer (₱{returnLeg!.CollectionAmount:N2} via {returnLeg.CollectionMethod})."
-                            : " No return address on file — the customer can book a return rider from their order details.")
+                    string returnNote = returnCreated && returnLeg != null
+                        ? returnLeg.CourierUserId.HasValue
+                            ? $" Lokomove return assigned to {returnLeg.CourierName ?? "the pickup rider"} — they were notified to bring it back (collect ₱{returnLeg.CollectionAmount:N2} via {returnLeg.CollectionMethod})."
+                            : $" Lokomove return job sent to all riders (collect ₱{returnLeg.CollectionAmount:N2} via {returnLeg.CollectionMethod})."
                         : string.Empty;
                     TempData["Success"] = sentQuote
                         ? $"Ticket updated to '{status}' and mid-repair quote request sent to customer!"

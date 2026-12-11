@@ -435,7 +435,7 @@
         </div>
     }
 }
-else if (Model.Ticket.Status == "Completed" && !Model.Ticket.IsWalkIn && (Model.IsOwner || Model.IsStaffViewer))
+else if ((Model.Ticket.Status == "Completed" || Model.Ticket.Status == "Ready for Pickup") && !Model.Ticket.IsWalkIn && (Model.IsOwner || Model.IsStaffViewer))
 {
     <div class="loko-card mb-4">
         <div class="loko-card-head" style="background:linear-gradient(135deg,#FFF7ED,#F2FDF8);">
