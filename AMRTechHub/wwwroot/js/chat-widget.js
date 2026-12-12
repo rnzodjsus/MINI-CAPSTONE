@@ -24,6 +24,7 @@
     var previewName = document.getElementById('chatWidgetPreviewName');
     var previewRemove = document.getElementById('chatWidgetPreviewRemove');
     var badgeEl = document.getElementById('chatBadge');
+    var avatarIcon = document.getElementById('chatWidgetAvatarIcon');
     var tokenInput = document.querySelector('#chatWidgetAntiForgery input[name="__RequestVerificationToken"]');
     var token = tokenInput ? tokenInput.value : '';
     var isSupport = widget.dataset.support === 'true';
@@ -77,7 +78,7 @@
         if (!participants.length) {
             var empty = document.createElement('div');
             empty.className = 'chat-widget-placeholder';
-            empty.textContent = isSupport ? 'No customer conversations yet.' : 'No support contacts are available yet.';
+            empty.textContent = isSupport ? 'No customer conversations yet.' : 'No contacts yet. Staff and your Lokomove riders will appear here.';
             listEl.appendChild(empty);
             return;
         }
@@ -97,6 +98,13 @@
             var name = document.createElement('span');
             name.className = 'chat-widget-row-name';
             name.textContent = p.fullName;
+            if (p.roleChip) {
+                var chip = document.createElement('span');
+                chip.className = 'chat-widget-role ' + (p.roleChipClass || '');
+                chip.textContent = p.roleChip;
+                name.appendChild(document.createTextNode(' '));
+                name.appendChild(chip);
+            }
             var snippet = document.createElement('span');
             snippet.className = 'chat-widget-row-snippet';
             snippet.textContent = snippetFor(p);
@@ -150,7 +158,8 @@
         threadEl.classList.remove('d-none');
         backBtn.classList.remove('d-none');
         titleEl.textContent = p.fullName;
-        subtitleEl.textContent = isSupport ? 'Customer' : 'AMR Tech Hub support';
+        subtitleEl.textContent = p.roleLabel || (isSupport ? 'Customer' : 'AMR Tech Hub support');
+        if (avatarIcon) avatarIcon.className = 'bi ' + (p.role === 'Courier' ? 'bi-scooter' : 'bi-headset');
 
         stopListPolling();
         loadThread();
@@ -207,6 +216,19 @@
 
         var bubble = document.createElement('div');
         bubble.className = 'chat-widget-bubble';
+
+        if (!m.isMine && (m.senderName || m.senderRoleChip)) {
+            var sender = document.createElement('div');
+            sender.className = 'chat-widget-bubble-sender';
+            if (m.senderName) sender.appendChild(document.createTextNode(m.senderName));
+            if (m.senderRoleChip) {
+                var chip = document.createElement('span');
+                chip.className = 'chat-widget-role ' + (m.senderRoleChipClass || '');
+                chip.textContent = m.senderRoleChip;
+                sender.appendChild(chip);
+            }
+            bubble.appendChild(sender);
+        }
 
         if (m.attachmentId && m.attachmentType && m.attachmentType.indexOf('image/') === 0) {
             var link = document.createElement('a');

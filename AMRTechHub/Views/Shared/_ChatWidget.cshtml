@@ -15,10 +15,10 @@
     <section id="chatWidgetPanel" class="chat-widget-panel" aria-label="Chat" hidden>
         <header class="chat-widget-header">
             <div class="d-flex align-items-center gap-2 overflow-hidden">
-                <span class="chat-widget-avatar"><i class="bi bi-headset"></i></span>
+                <span class="chat-widget-avatar"><i class="bi @(widgetRole == "Courier" ? "bi-scooter" : "bi-headset")" id="chatWidgetAvatarIcon"></i></span>
                 <div class="overflow-hidden">
                     <div class="chat-widget-title" id="chatWidgetTitle">Messages</div>
-                    <div class="chat-widget-subtitle" id="chatWidgetSubtitle">@(widgetIsSupport ? "Customer conversations" : "AMR Tech Hub support")</div>
+                    <div class="chat-widget-subtitle" id="chatWidgetSubtitle">@(widgetIsSupport ? "Customer conversations" : widgetRole == "Courier" ? "Customers on your rides" : "Support & Lokomove riders")</div>
                 </div>
             </div>
             <div class="d-flex align-items-center gap-1">

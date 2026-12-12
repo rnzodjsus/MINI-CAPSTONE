@@ -158,6 +158,8 @@ namespace AMRTechHub.Models
         public int SenderUserId { get; set; }
         public int RecipientUserId { get; set; }
         public string SenderName { get; set; } = string.Empty;
+        public string SenderRole { get; set; } = string.Empty;
+        public string SenderRoleChip => ChatRole.Chip(SenderRole);
         public string MessageText { get; set; } = string.Empty;
         public DateTime SentAt { get; set; }
         public DateTime? ReadAt { get; set; }
@@ -173,6 +175,9 @@ namespace AMRTechHub.Models
         public int UserId { get; set; }
         public string FullName { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
+        public string Role { get; set; } = string.Empty;
+        public string RoleLabel => ChatRole.Label(Role);
+        public string RoleChip => ChatRole.Chip(Role);
         public string LastMessage { get; set; } = "No messages yet";
         public DateTime LastMessageAt { get; set; }
         public int UnreadCount { get; set; }
@@ -186,8 +191,40 @@ namespace AMRTechHub.Models
         public int SelectedUserId { get; set; }
         public string SelectedUserName { get; set; } = string.Empty;
         public string SelectedUserEmail { get; set; } = string.Empty;
+        public string SelectedUserRole { get; set; } = string.Empty;
+        public string SelectedUserRoleLabel => ChatRole.Label(SelectedUserRole);
         public List<ChatParticipant> Participants { get; set; } = new();
         public List<ChatMessage> Messages { get; set; } = new();
+    }
+
+    public static class ChatRole
+    {
+        public static string Label(string? role) => role switch
+        {
+            "Courier" => "Lokomove rider",
+            "Staff" => "Shop staff",
+            "Admin" => "Shop admin",
+            "Customer" => "Customer",
+            _ => "User"
+        };
+
+        public static string Chip(string? role) => role switch
+        {
+            "Courier" => "Rider",
+            "Staff" => "Staff",
+            "Admin" => "Admin",
+            "Customer" => "Customer",
+            _ => "User"
+        };
+
+        // Bootstrap 5.3 styled chip for role badges in chat bubbles and lists.
+        public static string ChipClass(string? role) => role switch
+        {
+            "Courier" => "bg-warning-subtle text-warning-emphasis border border-warning-subtle",
+            "Staff" => "bg-primary-subtle text-primary-emphasis border border-primary-subtle",
+            "Admin" => "bg-danger-subtle text-danger-emphasis border border-danger-subtle",
+            _ => "bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle"
+        };
     }
 
     public class QrPayViewModel

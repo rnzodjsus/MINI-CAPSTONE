@@ -3,6 +3,7 @@
     ViewData["Title"] = "Customer & Staff Chat - AMR Tech Hub";
     ViewData["HideChatWidget"] = true;
     bool isSupport = Model.CurrentUserRole == "Staff" || Model.CurrentUserRole == "Admin";
+    bool isCourier = Model.CurrentUserRole == "Courier";
     string? returnPath = Context.Request.Query["returnPath"].FirstOrDefault();
     if (string.IsNullOrWhiteSpace(returnPath) || !returnPath.StartsWith("/Home/") ||
         returnPath.StartsWith("//", StringComparison.Ordinal) ||
@@ -14,7 +15,7 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
     <div>
-        <h2 class="fw-800 mb-0"><i class="bi bi-chat-dots me-2" style="color:#0F5C54;"></i>@(isSupport ? "Customer Chat" : "Chat with AMR Staff")</h2>
+        <h2 class="fw-800 mb-0"><i class="bi bi-chat-dots me-2" style="color:#0F5C54;"></i>@(isSupport ? "Customer Chat" : isCourier ? "Delivery Chat" : "Chat with AMR Staff")</h2>
         <p class="text-muted small mb-0">Messages are saved and checked for new updates automatically.</p>
     </div>
     <div class="d-flex gap-2">
@@ -29,7 +30,7 @@
     <div class="row g-0" style="min-height:560px;">
         <div class="col-md-4 border-end">
             <div class="p-3 border-bottom bg-light">
-                <div class="fw-bold small">@(isSupport ? "Customers" : "Support team")</div>
+                <div class="fw-bold small">@(isSupport ? "Customers" : isCourier ? "Customers on your rides" : "Support & riders")</div>
                 <div class="text-muted" style="font-size:0.72rem;"><span id="chatParticipantCount">@Model.Participants.Count available contact(s)</span></div>
             </div>
             <div id="chatParticipantList" class="participant-list" style="max-height:510px;overflow-y:auto;">
@@ -44,7 +45,9 @@
                         <a asp-action="Chat" asp-route-userId="@participant.UserId"
                            class="d-block text-decoration-none text-dark p-3 border-bottom @(participant.UserId == Model.SelectedUserId ? "bg-success-subtle" : "bg-light-hover")">
                             <div class="d-flex justify-content-between align-items-center gap-2">
-                                <span class="fw-bold small">@participant.FullName</span>
+                                <span class="fw-bold small">@participant.FullName
+                                    <span class="badge rounded-pill @ChatRole.ChipClass(participant.Role)" style="font-size:0.6rem;">@participant.RoleChip</span>
+                                </span>
                                 @if (participant.UnreadCount > 0)
                                 {
                                     <span class="badge bg-danger rounded-pill">@participant.UnreadCount</span>
@@ -71,7 +74,9 @@
                 <div class="p-3 border-bottom d-flex align-items-center gap-3">
                     <span class="brand-badge"><i class="bi bi-person"></i></span>
                     <div>
-                        <div class="fw-bold">@Model.SelectedUserName</div>
+                        <div class="fw-bold">@Model.SelectedUserName
+                            <span class="badge rounded-pill @ChatRole.ChipClass(Model.SelectedUserRole)" style="font-size:0.62rem;">@Model.SelectedUserRoleLabel</span>
+                        </div>
                         <div class="text-muted" style="font-size:0.75rem;">@Model.SelectedUserEmail</div>
                     </div>
                 </div>
@@ -91,7 +96,9 @@
                                      style="@(isMine ? "background-color:#0F5C54;max-width:78%;" : "max-width:78%;")">
                                     @if (!isMine)
                                     {
-                                        <div class="fw-bold small text-primary mb-1">@message.SenderName</div>
+                                        <div class="fw-bold small text-primary mb-1">@message.SenderName
+                                            <span class="badge rounded-pill @ChatRole.ChipClass(message.SenderRole)" style="font-size:0.58rem;">@message.SenderRoleChip</span>
+                                        </div>
                                     }
                                     @if (message.HasImageAttachment)
                                     {
@@ -280,6 +287,13 @@
             const sender = document.createElement('div');
             sender.className = 'fw-bold small text-primary mb-1';
             sender.textContent = message.senderName;
+            if (message.senderRoleChip) {
+                const chip = document.createElement('span');
+                chip.className = 'badge rounded-pill ms-1 ' + (message.senderRoleChipClass || '');
+                chip.style.fontSize = '0.58rem';
+                chip.textContent = message.senderRoleChip;
+                sender.appendChild(chip);
+            }
             bubble.appendChild(sender);
         }
 
@@ -425,6 +439,13 @@
                 const name = document.createElement('span');
                 name.className = 'fw-bold small';
                 name.textContent = p.fullName;
+                if (p.roleChip) {
+                    const chip = document.createElement('span');
+                    chip.className = 'badge rounded-pill ms-1 ' + (p.roleChipClass || '');
+                    chip.style.fontSize = '0.6rem';
+                    chip.textContent = p.roleChip;
+                    name.appendChild(chip);
+                }
                 top.appendChild(name);
                 if (p.unreadCount > 0) {
                     const badge = document.createElement('span');

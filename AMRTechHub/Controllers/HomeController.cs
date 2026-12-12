@@ -633,6 +633,7 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 SelectedUserId = selected?.UserId ?? 0,
                 SelectedUserName = selected?.FullName ?? "Select a conversation",
                 SelectedUserEmail = selected?.Email ?? string.Empty,
+                SelectedUserRole = selected?.Role ?? string.Empty,
                 Participants = participants,
                 Messages = selected == null ? new() : _db.GetChatMessages(currentUserId.Value, selected.UserId)
             };
@@ -673,6 +674,10 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 userId = p.UserId,
                 fullName = p.FullName,
                 email = p.Email,
+                role = p.Role,
+                roleLabel = p.RoleLabel,
+                roleChip = p.RoleChip,
+                roleChipClass = ChatRole.ChipClass(p.Role),
                 lastMessage = p.LastMessage,
                 lastMessageAt = p.LastMessageAt.ToString("MMM dd, hh:mm tt"),
                 unreadCount = p.UnreadCount
@@ -757,6 +762,9 @@ Please bring your tracking code and a valid ID when claiming the device. View yo
                 messageId = m.MessageId,
                 senderUserId = m.SenderUserId,
                 senderName = m.SenderName,
+                senderRole = m.SenderRole,
+                senderRoleChip = m.SenderRoleChip,
+                senderRoleChipClass = ChatRole.ChipClass(m.SenderRole),
                 messageText = m.MessageText,
                 sentAt = m.SentAt.ToString("MMM dd, yyyy hh:mm tt"),
                 isMine = m.SenderUserId == currentUserId.Value,

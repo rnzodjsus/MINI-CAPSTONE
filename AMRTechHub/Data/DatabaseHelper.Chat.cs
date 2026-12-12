@@ -30,13 +30,14 @@ namespace AMRTechHub.Data
 
         // Customers chat with the support side (Staff + Admin) and only with a
         // courier after that courier has accepted one of the customer's delivery
-        // orders; support chats with customers.
+        // orders. Couriers chat only with customers whose delivery they accepted;
+        // support chats with customers.
         public List<ChatParticipant> GetChatParticipants(int currentUserId, string? currentRole)
         {
             bool isCustomer = (currentRole ?? string.Empty) == "Customer";
             using NpgsqlConnection conn = new(_connectionString);
             conn.Open();
-            const string sql = @"SELECT u.UserId, u.FullName, u.Email,
+            const string sql = @"SELECT u.UserId, u.FullName, u.Email, u.Role,
                                         COALESCE((SELECT COALESCE(NULLIF(cm.MessageText, ''), 'Photo') FROM ChatMessages cm
                                                 WHERE (cm.SenderUserId = u.UserId AND cm.RecipientUserId = @CurrentUserId)
                                                    OR (cm.SenderUserId = @CurrentUserId AND cm.RecipientUserId = u.UserId)
@@ -58,11 +59,19 @@ namespace AMRTechHub.Data
                                                 WHERE d.CourierUserId = u.UserId
                                                   AND d.AcceptedAt IS NOT NULL
                                                   AND t.UserId = @CurrentUserId))))
-                                     OR (@IsCustomer = FALSE AND u.Role = 'Customer'))
-                                 ORDER BY 6 DESC, 5 DESC, 2";
+                                     OR (@IsCustomer = FALSE AND @CurrentRole = 'Courier' AND u.Role = 'Customer' AND EXISTS (
+                                            SELECT 1
+                                            FROM Deliveries d
+                                            JOIN RepairTickets t ON t.TicketId = d.TicketId
+                                            WHERE d.CourierUserId = @CurrentUserId
+                                              AND d.AcceptedAt IS NOT NULL
+                                              AND t.UserId = u.UserId))
+                                     OR (@IsCustomer = FALSE AND @CurrentRole <> 'Courier' AND u.Role = 'Customer'))
+                                 ORDER BY 7 DESC, 6 DESC, 2";
             using NpgsqlCommand cmd = new(sql, conn);
             cmd.Parameters.AddWithValue("@CurrentUserId", currentUserId);
             cmd.Parameters.AddWithValue("@IsCustomer", isCustomer);
+            cmd.Parameters.AddWithValue("@CurrentRole", currentRole ?? string.Empty);
             using NpgsqlDataReader r = cmd.ExecuteReader();
             List<ChatParticipant> participants = new();
             while (r.Read())
@@ -72,9 +81,10 @@ namespace AMRTechHub.Data
                     UserId = r.GetInt32(0),
                     FullName = r.GetString(1),
                     Email = r.GetString(2),
-                    LastMessage = r.GetString(3),
-                    LastMessageAt = r.GetDateTime(4),
-                    UnreadCount = Convert.ToInt32(r.GetInt64(5))
+                    Role = r.GetString(3),
+                    LastMessage = r.GetString(4),
+                    LastMessageAt = r.GetDateTime(5),
+                    UnreadCount = Convert.ToInt32(r.GetInt64(6))
                 });
             }
             return participants;
@@ -93,7 +103,7 @@ namespace AMRTechHub.Data
 
             List<ChatMessage> messages = new();
             const string sql = @"SELECT cm.MessageId, cm.SenderUserId, cm.RecipientUserId, u.FullName, cm.MessageText, cm.SentAt, cm.ReadAt,
-                                        a.AttachmentId, a.FileName, a.ContentType, a.SizeBytes
+                                        a.AttachmentId, a.FileName, a.ContentType, a.SizeBytes, u.Role
                                  FROM ChatMessages cm
                                  JOIN Users u ON u.UserId = cm.SenderUserId
                                  LEFT JOIN ChatAttachments a ON a.MessageId = cm.MessageId
@@ -120,7 +130,8 @@ namespace AMRTechHub.Data
                     AttachmentId = r.IsDBNull(7) ? null : r.GetInt32(7),
                     AttachmentName = r.IsDBNull(8) ? null : r.GetString(8),
                     AttachmentType = r.IsDBNull(9) ? null : r.GetString(9),
-                    AttachmentSize = r.IsDBNull(10) ? null : Convert.ToInt32(r.GetInt32(10))
+                    AttachmentSize = r.IsDBNull(10) ? null : Convert.ToInt32(r.GetInt32(10)),
+                    SenderRole = r.GetString(11)
                 });
             }
             return messages;
@@ -179,8 +190,31 @@ namespace AMRTechHub.Data
             bool supportToCustomer =
                 (senderIsSupport && recipientRole == "Customer") ||
                 (senderRole == "Customer" && recipientIsSupport);
-            if (string.IsNullOrEmpty(senderRole) || string.IsNullOrEmpty(recipientRole) || !supportToCustomer)
-                throw new InvalidOperationException("Chat is available only between an active customer and the support team.");
+
+            // Customers and the courier handling their delivery can chat directly,
+            // like a Lalamove rider/customer thread.
+            bool courierCustomer =
+                (senderRole == "Courier" && recipientRole == "Customer") ||
+                (senderRole == "Customer" && recipientRole == "Courier");
+            bool linkedDelivery = false;
+            if (courierCustomer)
+            {
+                int courierId = senderRole == "Courier" ? senderUserId : recipientUserId;
+                int customerId = senderRole == "Courier" ? recipientUserId : senderUserId;
+                using NpgsqlCommand link = new(@"SELECT 1
+                                                FROM Deliveries d
+                                                JOIN RepairTickets t ON t.TicketId = d.TicketId
+                                                WHERE d.CourierUserId = @CourierId
+                                                  AND d.AcceptedAt IS NOT NULL
+                                                  AND t.UserId = @CustomerId
+                                                LIMIT 1", conn, transaction);
+                link.Parameters.AddWithValue("@CourierId", courierId);
+                link.Parameters.AddWithValue("@CustomerId", customerId);
+                linkedDelivery = link.ExecuteScalar() != null;
+            }
+
+            if (string.IsNullOrEmpty(senderRole) || string.IsNullOrEmpty(recipientRole) || (!supportToCustomer && !linkedDelivery))
+                throw new InvalidOperationException("Chat is available between customers and the support team, and with the Lokomove rider handling your delivery.");
 
             ChatSendResult result = new();
             using (NpgsqlCommand cmd = new(@"INSERT INTO ChatMessages (SenderUserId, RecipientUserId, MessageText)
